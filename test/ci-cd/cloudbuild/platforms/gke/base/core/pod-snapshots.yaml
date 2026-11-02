@@ -13,6 +13,7 @@
 # limitations under the License.
 
 options:
+  automapSubstitutions: true
   logging: CLOUD_LOGGING_ONLY
 
 steps:
@@ -87,13 +88,39 @@ steps:
       - "Core Terraservice 'container_cluster'"
 
   - args:
+      - -c
+      - |
+        set -o errexit
+        set -o nounset
+        set -o pipefail
+        source /workspace/platforms/gke/base/_shared_config/scripts/set_environment_variables.sh
+        enabled="$(gcloud container clusters describe "${cluster_name}" \
+          --location="${cluster_region}" \
+          --project="${cluster_project_id}" \
+          --format="value(addonsConfig.podSnapshotConfig.enabled)")"
+        if [[ "${enabled}" != "True" ]]; then
+          echo "ERROR: Expected addonsConfig.podSnapshotConfig.enabled=True, got '${enabled}'"
+          exit 1
+        fi
+        export KUBECONFIG="${ACP_PLATFORM_BASE_DIR}/kubernetes/kubeconfig/${cluster_project_id}-${cluster_name}"
+        kubectl wait --for=condition=Established --timeout=120s \
+          crd/podsnapshots.podsnapshot.gke.io \
+          crd/podsnapshotpolicies.podsnapshot.gke.io \
+          crd/podsnapshotstorageconfigs.podsnapshot.gke.io
+    entrypoint: "bash"
+    id: "Verify GKE Pod Snapshots add-on and CRDs"
+    name: "${LOCATION}-docker.pkg.dev/${PROJECT_ID}/ci-cd/runner:latest"
+    waitFor:
+      - "Core Terraservice 'workloads/cluster_credentials'"
+
+  - args:
       - /workspace/platforms/gke/base/core
       - networking
     entrypoint: "test/ci-cd/scripts/terraservice/plan.sh"
     id: "Core Terraservice 'networking' check for changes"
     name: "${LOCATION}-docker.pkg.dev/${PROJECT_ID}/ci-cd/runner:latest"
     waitFor:
-      - "Core Terraservice 'workloads/cluster_credentials'"
+      - "Verify GKE Pod Snapshots add-on and CRDs"
 
   - args:
       - /workspace/platforms/gke/base/core

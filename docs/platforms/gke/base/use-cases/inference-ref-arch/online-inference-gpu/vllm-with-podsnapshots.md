@@ -91,13 +91,19 @@ and want scale-out to stop repeating the cold start.
   ```
 
   When `cluster_addons_pod_snapshots_enabled` is `true` (enabled by the
-  `inference-ref-arch` `deploy-standard.sh` and `deploy-ap.sh` scripts),
+  `inference-ref-arch` `deploy-standard.sh` and `deploy-ap.sh` scripts, or via
+  the deprecated `ira_online_gpu_pod_snapshots_enabled` fallback variable),
   deploying `terraform/online_gpu` creates a dedicated Cloud Storage bucket for
   Pod snapshots (`*-pod-snapshots`) with hierarchical namespace enabled and soft
   delete disabled (`retention_duration_seconds = 0`), and grants
   `roles/storage.objectUser` on that bucket to both the workload's Kubernetes
   service account and the GKE service agent
   (`service-${project_number}@container-engine-robot.iam.gserviceaccount.com`).
+  If you are upgrading an existing deployment, re-run `core/initialize` and the
+  cluster terraservice with `TF_VAR_cluster_addons_pod_snapshots_enabled=true`
+  (or pass `-var="ira_online_gpu_pod_snapshots_enabled=true"`) before
+  re-applying `terraform/online_gpu` so the existing snapshot bucket is
+  preserved.
 
 ## Verify the cluster for Pod snapshots
 

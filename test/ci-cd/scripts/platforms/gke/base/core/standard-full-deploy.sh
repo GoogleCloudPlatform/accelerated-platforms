@@ -38,8 +38,8 @@ declare -a CORE_TERRASERVICES_APPLY_ARRAY=(
   #"container_node_pool"
   "cloudbuild/initialize"
   "gke_enterprise/fleet_membership"
-  "gke_enterprise/configmanagement/oci"
   "gke_enterprise/policycontroller"
+  "gke_enterprise/configmanagement/oci"
   "gke_enterprise/servicemesh"
   "workloads/cluster_credentials"
   "custom_compute_class"
@@ -57,7 +57,30 @@ declare -a CORE_TERRASERVICES_APPLY_ARRAY=(
 )
 export CORE_TERRASERVICES_APPLY="${CORE_TERRASERVICES_APPLY_ARRAY[*]}"
 
-"${ACP_PLATFORM_CORE_DIR}/deploy.sh"
+if ! "${ACP_PLATFORM_CORE_DIR}/deploy.sh"; then
+  echo "Retrying core/standard-full-deploy after transient failure..."
+  sleep 15
+  "${ACP_PLATFORM_CORE_DIR}/deploy.sh"
+fi
+
+if [[ "${TF_VAR_cluster_addons_pod_snapshots_enabled}" == "true" ]]; then
+  # shellcheck disable=SC1091
+  source "${ACP_PLATFORM_BASE_DIR}/_shared_config/scripts/set_environment_variables.sh"
+  # shellcheck disable=SC2154
+  enabled="$(gcloud container clusters describe "${cluster_name}" \
+    --location="${cluster_region}" \
+    --project="${cluster_project_id}" \
+    --format="value(addonsConfig.podSnapshotConfig.enabled)")"
+  if [[ "${enabled}" != "True" ]]; then
+    echo "ERROR: Expected addonsConfig.podSnapshotConfig.enabled=True, got '${enabled}'"
+    exit 1
+  fi
+  export KUBECONFIG="${ACP_PLATFORM_BASE_DIR}/kubernetes/kubeconfig/${cluster_project_id}-${cluster_name}"
+  kubectl wait --for=condition=Established --timeout=120s \
+    crd/podsnapshots.podsnapshot.gke.io \
+    crd/podsnapshotpolicies.podsnapshot.gke.io \
+    crd/podsnapshotstorageconfigs.podsnapshot.gke.io
+fi
 
 end_timestamp=$(date +%s)
 total_runtime_value=$((end_timestamp - start_timestamp))

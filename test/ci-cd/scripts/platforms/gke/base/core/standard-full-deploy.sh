@@ -55,6 +55,7 @@ declare -a CORE_TERRASERVICES_APPLY_ARRAY=(
   "workloads/pathways"
 )
 export CORE_TERRASERVICES_APPLY="${CORE_TERRASERVICES_APPLY_ARRAY[*]}"
+export TF_VAR_cluster_enable_k8s_beta_apis="${TF_VAR_cluster_enable_k8s_beta_apis:-[\"certificates.k8s.io/v1beta1/clustertrustbundles\",\"certificates.k8s.io/v1beta1/podcertificaterequests\"]}"
 
 if ! "${ACP_PLATFORM_CORE_DIR}/deploy.sh"; then
   echo "Retrying core/standard-full-deploy after transient failure..."

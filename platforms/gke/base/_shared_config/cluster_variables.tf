@@ -145,10 +145,7 @@ variable "cluster_database_encryption_key_name" {
 }
 
 variable "cluster_enable_k8s_beta_apis" {
-  default = [
-    "certificates.k8s.io/v1beta1/clustertrustbundles",
-    "certificates.k8s.io/v1beta1/podcertificaterequests",
-  ]
+  default     = []
   description = "Kubernetes Beta APIs to enable on the cluster."
   type        = list(string)
 }

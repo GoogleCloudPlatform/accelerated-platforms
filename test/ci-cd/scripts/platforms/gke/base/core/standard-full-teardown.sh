@@ -30,7 +30,6 @@ ACP_PLATFORM_BASE_DIR="${ACP_REPO_DIR}/platforms/gke/base"
 ACP_PLATFORM_CORE_DIR="${ACP_PLATFORM_BASE_DIR}/core"
 
 declare -a CORE_TERRASERVICES_DESTROY_ARRAY=(
-  "workloads/agent_substrate"
   "workloads/agent_sandbox"
   "workloads/pathways"
   "workloads/priority_class"
@@ -55,7 +54,6 @@ declare -a CORE_TERRASERVICES_DESTROY_ARRAY=(
   "initialize"
 )
 export CORE_TERRASERVICES_DESTROY="${CORE_TERRASERVICES_DESTROY_ARRAY[*]}"
-export TF_VAR_cluster_enable_k8s_beta_apis="${TF_VAR_cluster_enable_k8s_beta_apis:-[\"certificates.k8s.io/v1beta1/clustertrustbundles\",\"certificates.k8s.io/v1beta1/podcertificaterequests\"]}"
 
 if ! "${ACP_PLATFORM_CORE_DIR}/teardown.sh"; then
   echo "Retrying core/standard-full-teardown after transient failure..."

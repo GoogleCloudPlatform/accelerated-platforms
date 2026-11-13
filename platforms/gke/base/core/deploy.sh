@@ -42,10 +42,6 @@ else
 fi
 echo "Core platform Terraservices to provision: ${terraservices[*]}"
 
-if [[ " ${terraservices[*]} " =~ [[:space:]]workloads/agent_substrate[[:space:]] ]]; then
-  export TF_VAR_cluster_enable_k8s_beta_apis="${TF_VAR_cluster_enable_k8s_beta_apis:-[\"certificates.k8s.io/v1beta1/clustertrustbundles\",\"certificates.k8s.io/v1beta1/podcertificaterequests\"]}"
-fi
-
 # shellcheck disable=SC1091
 source "${ACP_PLATFORM_BASE_DIR}/_shared_config/scripts/set_environment_variables.sh"
 

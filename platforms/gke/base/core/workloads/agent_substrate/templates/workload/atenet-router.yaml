@@ -79,7 +79,7 @@ data:
         resource_api_version: V3
         ads: {}
       ads_config:
-        api_type: GRPC
+        api_type: DELTA_GRPC
         transport_api_version: V3
         grpc_services:
         - envoy_grpc:
@@ -203,6 +203,12 @@ spec:
         - "--ateapi-ca-file=/run/servicedns-ca/trust-bundle.pem"
         - "--ateapi-client-cert=/run/podidentity.podcert.ate.dev/credential-bundle.pem"
         - "--drain-delay=13s"
+        securityContext:
+          allowPrivilegeEscalation: false
+          runAsNonRoot: true
+          capabilities:
+            drop:
+            - ALL
         env:
         - name: POD_NAME
           valueFrom:
@@ -254,6 +260,13 @@ spec:
         - "/usr/local/bin/envoy"
         - "-c"
         - "/etc/envoy/envoy.yaml"
+        securityContext:
+          allowPrivilegeEscalation: false
+          runAsNonRoot: true
+          runAsUser: 65532
+          capabilities:
+            drop:
+            - ALL
         lifecycle:
           preStop:
             exec:

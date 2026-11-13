@@ -1,4 +1,5 @@
 alpn
+apiconfig
 ateapi
 atecontroller
 atelet
@@ -17,6 +18,8 @@ dbname
 ecdsap
 endpointslices
 extproc
+fowner
+fsetid
 gomemlimit
 kata
 microvm
@@ -43,6 +46,7 @@ sqladmin
 sslmode
 statusz
 storageclasses
+textproto
 vhost
 virtiofsd
 workerpool

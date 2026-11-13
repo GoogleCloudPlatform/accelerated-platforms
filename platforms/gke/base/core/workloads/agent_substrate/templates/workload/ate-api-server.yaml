@@ -19,7 +19,6 @@ metadata:
   namespace: ${ate_kubernetes_namespace}
 data:
   authentication.yaml: |-
-    actorIdentityJWTProvider: kubernetes
     jwtProviders:
     - name: kubernetes
       issuer: https://container.googleapis.com/v1/projects/${cluster_project_id}/locations/${cluster_region}/clusters/${cluster_name}
@@ -28,13 +27,26 @@ data:
 apiVersion: v1
 kind: ConfigMap
 metadata:
+  name: ate-api-config
+  namespace: ${ate_kubernetes_namespace}
+data:
+  apiconfig.textproto: |-
+    logging: {
+      level: "info"
+    }
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
   name: ate-api-server-envvars
   namespace: ${ate_kubernetes_namespace}
 data:
-  ATE_API_ACTOR_JWT_ISSUER: "https://api.${ate_kubernetes_namespace}.svc"
+  ATE_API_ACTOR_JWT_ISSUER: "https://idp.${ate_kubernetes_namespace}.svc"
   ATE_API_POSTGRES_CLOUDSQL_INSTANCE: "${ate_cloudsql_connection_name}"
   ATE_API_POSTGRES_OWNER_ROLE: "substrate_owner"
   ATE_API_POSTGRES_READ_WRITE_ROLE: "substrate_readwrite"
+  ATE_API_SNAPSHOT_LOCATION: "gs://${ate_bucket_name}/"
+  ATE_API_SNAPSHOT_TRANSFER_SERVICE_ACCOUNT: "${ate_service_account_email}"
   CSQL_PROXY_AUTO_IAM_AUTHN: "true"
   CSQL_PROXY_HEALTH_CHECK: "true"
   CSQL_PROXY_HTTP_ADDRESS: "0.0.0.0"
@@ -72,8 +84,11 @@ rules:
 - apiGroups: [""]
   resources: ["pods"]
   verbs: ["get", "watch", "list"]
+- apiGroups: [""]
+  resources: ["nodes"]
+  verbs: ["get"]
 - apiGroups: ["ate.dev"]
-  resources: ["workerpools", "sandboxconfigs", "csidriverconfigs"]
+  resources: ["workerpools", "csidriverconfigs"]
   verbs: ["get", "watch", "list"]
 - apiGroups: ["storage.k8s.io"]
   resources: ["storageclasses"]
@@ -135,7 +150,7 @@ spec:
         value: "true"
       initContainers:
       - name: cloud-sql-proxy
-        image: gcr.io/cloud-sql-connectors/cloud-sql-proxy:2.25.2
+        image: gcr.io/cloud-sql-connectors/cloud-sql-proxy:2.26.3@sha256:f333a9c59890c3c67b8505166c5dbdcc0b29fca9173a2e09ca0446ab6997a736
         restartPolicy: Always
         args:
         - "$(ATE_API_POSTGRES_CLOUDSQL_INSTANCE)"
@@ -201,6 +216,12 @@ spec:
         args:
         - control
         - --socket=/run/objectstore-plugin/control.sock
+        - --exchange-listen=:8445
+        - --actor-jwt-issuer=$(ATE_API_ACTOR_JWT_ISSUER)
+        - --transfer-service-account=$(ATE_API_SNAPSHOT_TRANSFER_SERVICE_ACCOUNT)
+        ports:
+        - name: exchange
+          containerPort: 8445
         startupProbe:
           exec:
             command:
@@ -210,23 +231,46 @@ spec:
           periodSeconds: 2
           failureThreshold: 30
         securityContext:
+          allowPrivilegeEscalation: false
+          runAsNonRoot: true
           capabilities:
             drop:
             - ALL
         env:
         - name: ATE_STORAGE_BACKEND
           value: "gcs"
+        - name: ATE_API_ACTOR_JWT_ISSUER
+          valueFrom:
+            configMapKeyRef:
+              name: ate-api-server-envvars
+              key: ATE_API_ACTOR_JWT_ISSUER
+        - name: ATE_API_SNAPSHOT_TRANSFER_SERVICE_ACCOUNT
+          valueFrom:
+            configMapKeyRef:
+              name: ate-api-server-envvars
+              key: ATE_API_SNAPSHOT_TRANSFER_SERVICE_ACCOUNT
+        - name: POD_NAMESPACE
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.namespace
         envFrom:
         - configMapRef:
             name: ate-otel-config
         volumeMounts:
         - name: objectstore-plugin
           mountPath: /run/objectstore-plugin
+        - name: "servicedns"
+          mountPath: "/run/servicedns.podcert.ate.dev"
+          readOnly: true
+        - name: "podidentity"
+          mountPath: "/run/podidentity.podcert.ate.dev"
+          readOnly: true
       containers:
       - name: ate-api-server
         image: ${ate_image_repository}/ateapi:${ate_version}
         args:
         - "--grpc-server-cred-bundle=/run/servicedns.podcert.ate.dev/credential-bundle.pem"
+        - --config-file=/run/apiconfig.ate.dev/apiconfig.textproto
         - --authentication-config=/etc/ateapi/authentication/authentication.yaml
         - --postgres-read-write-connection-string=@env
         - --postgres-owner-connection-string=@env
@@ -242,6 +286,15 @@ spec:
         - --drain-delay=13s
         - --drain-timeout=15s
         - --objectstore-plugin-socket=/run/objectstore-plugin/control.sock
+        - --snapshot-location=@env
+        securityContext:
+          allowPrivilegeEscalation: false
+          runAsNonRoot: true
+          capabilities:
+            add:
+            - NET_BIND_SERVICE
+            drop:
+            - ALL
         env:
         - name: POD_NAME
           valueFrom:
@@ -280,6 +333,9 @@ spec:
           mountPath: "/run/actor-id-jwt-pool"
         - name: "actor-id-ca-pool"
           mountPath: "/run/actor-id-ca-pool"
+          readOnly: true
+        - name: "api-config"
+          mountPath: "/run/apiconfig.ate.dev"
           readOnly: true
         - name: "authentication-config"
           mountPath: "/etc/ateapi/authentication"
@@ -372,6 +428,9 @@ spec:
               items:
               - key: "pool"
                 path: "pool.json"
+      - name: "api-config"
+        configMap:
+          name: "ate-api-config"
       - name: "authentication-config"
         configMap:
           name: "ate-api-authentication"
@@ -406,3 +465,7 @@ spec:
     protocol: TCP
     port: 443
     targetPort: 443
+  - name: exchange
+    protocol: TCP
+    port: 8445
+    targetPort: 8445

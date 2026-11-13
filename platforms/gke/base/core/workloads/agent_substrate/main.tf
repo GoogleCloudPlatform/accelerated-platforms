@@ -197,7 +197,7 @@ KUBECONFIG=${self.input.kubeconfig_file} kubectl apply -f ${self.input.manifest_
 KUBECONFIG=${self.input.kubeconfig_file} kubectl rollout status deployment/podcertificate-controller -n podcertificate-controller-system --timeout=300s
 for i in $(seq 1 60); do
   count=$(KUBECONFIG=${self.input.kubeconfig_file} kubectl get clustertrustbundles.certificates.k8s.io -l podcert.ate.dev/canarying=live --no-headers 2>/dev/null | wc -l)
-  if [ "$count" -ge 2 ]; then
+  if [ "$count" -ge 3 ]; then
     break
   fi
   sleep 2
@@ -258,6 +258,7 @@ resource "terraform_data" "manifest" {
     command     = <<EOT
 set -e
 KUBECONFIG=${self.input.kubeconfig_file} kubectl apply -f ${self.input.manifests_dir}
+KUBECONFIG=${self.input.kubeconfig_file} kubectl rollout status deployment/ate-idp-server -n ${self.input.ate_kubernetes_namespace} --timeout=300s
 KUBECONFIG=${self.input.kubeconfig_file} kubectl rollout status deployment/ate-api-server -n ${self.input.ate_kubernetes_namespace} --timeout=300s
 KUBECONFIG=${self.input.kubeconfig_file} kubectl rollout status deployment/ate-controller -n ${self.input.ate_kubernetes_namespace} --timeout=300s
 KUBECONFIG=${self.input.kubeconfig_file} kubectl rollout status deployment/atenet-router -n ${self.input.ate_kubernetes_namespace} --timeout=300s

@@ -82,7 +82,7 @@ variable "ate_cloudsql_tier" {
 }
 
 variable "ate_image_repository" {
-  default     = "us-docker.pkg.dev/gke-substrate-release/substrate"
+  default     = "ghcr.io/agent-substrate/substrate"
   description = "The container image repository for Agent Substrate."
   type        = string
 }
@@ -109,7 +109,7 @@ variable "ate_service_account_project_id" {
 }
 
 variable "ate_version" {
-  default     = "v0.5.0-gke.0"
+  default     = "v1.0.0"
   description = "Version of Agent Substrate (https://github.com/agent-substrate/substrate) to install."
   type        = string
 }

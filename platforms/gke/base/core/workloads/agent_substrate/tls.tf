@@ -15,8 +15,8 @@
 locals {
   ca_pools = {
     "actor-id-ca-pool" = {
-      algorithm = "ED25519"
-      curve     = null
+      algorithm = "ECDSA"
+      curve     = "P256"
     }
     "egress-mitm-ca-pool" = {
       algorithm = "ECDSA"

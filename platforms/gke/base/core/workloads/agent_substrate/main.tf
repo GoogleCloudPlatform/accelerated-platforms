@@ -235,6 +235,7 @@ resource "terraform_data" "manifest" {
     google_project_iam_member.ate_api_server_cloudsql_client,
     google_project_iam_member.ate_api_server_cloudsql_instance_user,
     google_project_iam_member.atelet_artifact_registry_reader,
+    google_project_service.iamcredentials,
     google_service_account_iam_member.ate_api_server_token_creator,
     google_service_account_iam_member.ate_api_server_workload_identity,
     google_sql_database.ate,

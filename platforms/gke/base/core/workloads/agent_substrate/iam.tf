@@ -21,6 +21,12 @@ locals {
   atelet_wi_principal      = "principal://iam.googleapis.com/projects/${data.google_project.cluster.number}/locations/global/workloadIdentityPools/${data.google_project.cluster.project_id}.svc.id.goog/subject/ns/${var.ate_kubernetes_namespace}/sa/atelet"
 }
 
+resource "google_project_service" "iamcredentials" {
+  disable_on_destroy = false
+  project            = local.ate_service_account_project_id
+  service            = "iamcredentials.googleapis.com"
+}
+
 resource "google_service_account" "ate_api_server" {
   count = var.ate_service_account_name == null ? 1 : 0
 

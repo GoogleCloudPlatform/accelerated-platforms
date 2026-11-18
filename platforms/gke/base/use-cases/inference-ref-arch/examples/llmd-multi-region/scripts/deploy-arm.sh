@@ -101,6 +101,9 @@ podsnapshots_on() { [[ "${MR_POD_SNAPSHOTS_ENABLED}" == "true" && "${arm}" == "l
 
 check_podsnapshot_prereqs() {
   local key="${1}"
+  if [[ "${MR_GPU_COUNT}" != "1" || "${MR_TENSOR_PARALLEL_SIZE}" != "1" ]]; then
+    mr_die "GKE Pod snapshots require single-GPU pods (MR_GPU_COUNT=1 and MR_TENSOR_PARALLEL_SIZE=1); got MR_GPU_COUNT=${MR_GPU_COUNT}, MR_TENSOR_PARALLEL_SIZE=${MR_TENSOR_PARALLEL_SIZE}"
+  fi
   if ! mr_kubectl "${key}" get crd \
     podsnapshots.podsnapshot.gke.io \
     podsnapshotpolicies.podsnapshot.gke.io \
@@ -141,13 +144,25 @@ apply_model_servers() {
     mr_kubectl "${key}" annotate podsnapshotpolicy llmd-model-servers -n "${MR_NAMESPACE}" --overwrite \
       "acp-mr/pod-template-sha256=${sha}" || return 1
     if ! snapshot_available "${key}"; then
-      # Bootstrap: start from one cold pod, which is checkpointed; the HPA (and
-      # so the other replicas, restored from the snapshot) comes afterwards.
+      # Zero-downtime bootstrap: create a dedicated 1-replica snapshot-source
+      # Deployment with an identical container spec (for PodSnapshot hash
+      # matching) but acp-mr/arm=llmd-snapshot-source so the EPP never routes
+      # live traffic to it and any existing serving Deployment stays up.
       bootstrap="true"
       touch "${dir}/podsnapshot.bootstrap"
-      mr_kubectl "${key}" delete hpa -l "acp-mr/arm=${arm}" -n "${MR_NAMESPACE}" --ignore-not-found || return 1
-      mr_kubectl "${key}" delete deployment "$(model_server_deployment)" -n "${MR_NAMESPACE}" --ignore-not-found --wait=true || return 1
-      replicas_patch='[{"op": "replace", "path": "/spec/replicas", "value": 1}]'
+      "${MR_PYTHON}" -c 'import sys, yaml
+with open(sys.argv[1], encoding="utf-8") as f:
+    docs = [d for d in yaml.safe_load_all(f) if d and d.get("kind") == "Deployment" and d["metadata"]["name"] == sys.argv[2]]
+assert len(docs) == 1, "expected one model server Deployment"
+src = docs[0]
+src["metadata"]["name"] = sys.argv[2] + "-snapshot-source"
+src["spec"]["replicas"] = 1
+src["spec"]["selector"]["matchLabels"]["acp-mr/arm"] = "llmd-snapshot-source"
+src["spec"]["template"]["metadata"]["labels"]["acp-mr/arm"] = "llmd-snapshot-source"
+yaml.safe_dump(src, sys.stdout, sort_keys=False)' "${dir}/${arm}.rendered.yaml" "$(model_server_deployment)" >"${dir}/snapshot-source.yaml" || return 1
+      mr_kubectl "${key}" delete deployment gpu-hold -n "${MR_NAMESPACE}" --ignore-not-found --wait=true || return 1
+      mr_kubectl "${key}" apply -f "${dir}/snapshot-source.yaml" || return 1
+      return 0
     fi
   elif [[ "${arm}" == "llmd" ]] && mr_kubectl "${key}" get crd podsnapshotpolicies.podsnapshot.gke.io >/dev/null 2>&1; then
     mr_kubectl "${key}" delete podsnapshotpolicy llmd-model-servers -n "${MR_NAMESPACE}" --ignore-not-found || return 1
@@ -196,30 +211,24 @@ yaml.safe_dump(docs[0], sys.stdout)' "${dir}/${arm}.rendered.yaml" "$(model_serv
   fi
 }
 
-# After a Pod snapshot bootstrap: wait for the snapshot, then apply the HPA (or
-# scale directly to MR_REPLICAS_PER_REGION when HPA is disabled). If no
-# snapshot becomes available in time, the other replicas start cold (with a
-# warning), so that the region is never left with the single bootstrap
-# replica. Failing to restore the replica count is fatal.
+# After a Pod snapshot bootstrap: wait for AllSnapshotsAvailable (fail fast on
+# timeout rather than silently falling back to cold starts), delete the
+# designated snapshot-source Deployment to free its GPU, and roll out the
+# serving Deployment (restoring from the snapshot) + HPA.
 finish_snapshot_bootstrap() {
   local key="${1}" dir="${MR_WORK_DIR}/rendered/${1}/model-server"
+  local src_dep
+  src_dep="$(model_server_deployment)-snapshot-source"
   if ! mr_stage "pod_snapshot_available/${arm}" "region/${key}" \
     mr_wait_for "${MR_POD_SNAPSHOT_TIMEOUT_S}" 20 "Pod snapshot in ${key}" snapshot_available "${key}"; then
-    mr_log "WARNING: no Pod snapshot in ${key} after ${MR_POD_SNAPSHOT_TIMEOUT_S}s; the other replicas there start cold"
+    mr_kubectl "${key}" delete deployment "${src_dep}" -n "${MR_NAMESPACE}" --ignore-not-found || true
+    mr_log "ERROR: no Pod snapshot became available in ${key} within ${MR_POD_SNAPSHOT_TIMEOUT_S}s"
+    return 1
   fi
-  if [[ "${MR_HPA_ENABLED}" == "true" ]]; then
-    mr_kubectl "${key}" apply -f "${dir}/${arm}.hpa.yaml" || return 1
-    mr_wait_for 300 5 "HPA minimum replicas in ${key}" deployment_at_min "${key}" || return 1
-  else
-    mr_kubectl "${key}" scale deploy "$(model_server_deployment)" -n "${MR_NAMESPACE}" --replicas="${MR_REPLICAS_PER_REGION}" || return 1
-  fi
+  mr_kubectl "${key}" delete deployment "${src_dep}" -n "${MR_NAMESPACE}" --ignore-not-found --wait=true || return 1
+  rm -f "${dir}/podsnapshot.bootstrap"
+  apply_model_servers "${key}" || return 1
   mr_stage "arm_pods_restored/${arm}" "region/${key}" wait_ready "${key}"
-}
-
-deployment_at_min() {
-  local replicas
-  replicas="$(mr_kubectl "${1}" get deployment "$(model_server_deployment)" -n "${MR_NAMESPACE}" -o jsonpath='{.spec.replicas}')"
-  [[ -n "${replicas}" && "${replicas}" -ge "${MR_REPLICAS_PER_REGION}" ]]
 }
 
 apply_routers() {
@@ -245,8 +254,12 @@ model_server_deployment() {
 }
 
 wait_ready() {
-  local key="${1}"
-  mr_kubectl "${key}" rollout status "deploy/$(model_server_deployment)" -n "${MR_NAMESPACE}" --timeout=3600s
+  local key="${1}" target
+  target="$(model_server_deployment)"
+  if [[ -f "${MR_WORK_DIR}/rendered/${key}/model-server/podsnapshot.bootstrap" ]]; then
+    target="${target}-snapshot-source"
+  fi
+  mr_kubectl "${key}" rollout status "deploy/${target}" -n "${MR_NAMESPACE}" --timeout=3600s
 }
 
 collect_startup() {

@@ -68,10 +68,13 @@ delete_arm() {
         # Delete by label and known resource names so teardown does not depend
         # on network access to re-render the upstream Helm chart.
         mr_kubectl "${key}" delete \
-          deploy,svc,sa,secret,role,inferencepool,podmonitoring \
+          deploy,statefulset,svc,sa,secret,role,pdb,inferencepool,podmonitoring \
           -l "app.kubernetes.io/name=${release}-epp" -n "${MR_NAMESPACE}" \
           --ignore-not-found --wait=true
         mr_kubectl "${key}" delete \
+          "deploy/${release}-proxy" "svc/${release}-proxy" \
+          "statefulset/${release}-epp" "svc/${release}-epp-headless" \
+          "pdb/${release}-proxy" "pdb/${release}-epp" \
           "configmap/${release}-epp" "configmap/${release}-envoy" \
           "serviceaccount/${release}-metrics-reader-sa" \
           "role/${release}-metrics-reader-secret-read" \

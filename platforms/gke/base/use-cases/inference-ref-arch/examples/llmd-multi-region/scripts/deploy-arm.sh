@@ -88,6 +88,7 @@ apply_common() {
   mr_render_dir "${MR_EXAMPLE_DIR}/manifests/common" "${dst}"
   mr_kubectl "${key}" apply -f "${dst}/compute-class-bench.yaml" || return 1
   mr_kubectl "${key}" apply -f "${dst}/compute-class-gpu-obtainable.yaml" || return 1
+  mr_kubectl "${key}" apply -f "${dst}/priority-class-router.yaml" || return 1
   # vLLM metrics come from GKE automatic application monitoring. A second
   # PodMonitoring for the same pods would create a duplicate series per pod,
   # which breaks the HPA's per-pod metric.
@@ -225,13 +226,17 @@ apply_routers() {
   local key="${1}" release file
   for release in ${MR_LLMD_ROUTER_RELEASES}; do
     file="$(mr_render_router "${key}" "${release}")" || return 1
+    # Remove any legacy sidecar-mode EPP Deployment before applying the HA
+    # StatefulSet (<release>-epp) + Envoy proxy Deployment (<release>-proxy).
+    mr_kubectl "${key}" delete deploy "${release}-epp" -n "${MR_NAMESPACE}" --ignore-not-found || return 1
     mr_kubectl "${key}" apply --server-side --force-conflicts -f "${file}" || return 1
   done
   for release in ${MR_LLMD_ROUTER_RELEASES}; do
-    mr_kubectl "${key}" rollout status "deploy/${release}-epp" -n "${MR_NAMESPACE}" --timeout=900s || return 1
-    # Standalone Mode: expose the router proxy (Envoy + endpoint picker) as
-    # GKE standalone zonal NEGs via terraform/multi-region/helpers.sh.
-    expose_service_neg "${key}" "${MR_NAMESPACE}" "${release}-epp" "80" "$(mr_router_short_name "${release}")" >/dev/null || return 1
+    mr_kubectl "${key}" rollout status "statefulset/${release}-epp" -n "${MR_NAMESPACE}" --timeout=900s || return 1
+    mr_kubectl "${key}" rollout status "deploy/${release}-proxy" -n "${MR_NAMESPACE}" --timeout=900s || return 1
+    # HA Standalone Mode: expose the Envoy proxy Service (<release>-proxy:80)
+    # as GKE standalone zonal NEGs via terraform/multi-region/helpers.sh.
+    expose_service_neg "${key}" "${MR_NAMESPACE}" "${release}-proxy" "80" "$(mr_router_short_name "${release}")" >/dev/null || return 1
   done
 }
 

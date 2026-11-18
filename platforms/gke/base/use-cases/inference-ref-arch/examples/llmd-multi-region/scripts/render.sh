@@ -167,6 +167,11 @@ mr_render_router() {
     fi
   fi
 
+  if [[ "${MR_LLMD_FLOW_CONTROL}" == "true" ]]; then
+    "${MR_PYTHON}" "${MR_EXAMPLE_DIR}/scripts/llmd_flow_control.py" "${guide_values}" \
+      "${MR_LLMD_FC_MAX_CONCURRENCY}" "${MR_LLMD_FC_MAX_REQUESTS}" "${MR_LLMD_FC_REQUEST_TTL}" || return 1
+  fi
+
   helm template "${release}" "${chart}" \
     --namespace "${MR_NAMESPACE}" \
     -f "${cache}/recipes/router/base.values.yaml" \

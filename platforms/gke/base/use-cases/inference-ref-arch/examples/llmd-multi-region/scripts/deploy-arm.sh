@@ -155,7 +155,7 @@ with open(sys.argv[1], encoding="utf-8") as f:
     docs = [d for d in yaml.safe_load_all(f) if d and d.get("kind") == "Deployment" and d["metadata"]["name"] == sys.argv[2]]
 assert len(docs) == 1, "expected one model server Deployment"
 src = docs[0]
-src["metadata"]["name"] = sys.argv[2] + "-snapshot-source"
+src["metadata"]["name"] = sys.argv[2] + "-snap-src"
 src["spec"]["replicas"] = 1
 src["spec"]["selector"]["matchLabels"]["acp-mr/arm"] = "llmd-snapshot-source"
 src["spec"]["template"]["metadata"]["labels"]["acp-mr/arm"] = "llmd-snapshot-source"
@@ -192,15 +192,20 @@ yaml.safe_dump(src, sys.stdout, sort_keys=False)' "${dir}/${arm}.rendered.yaml" 
   if [[ "${hpa_owns_replicas}" == "true" ]]; then
     # Client-side apply deletes fields that are in the last-applied
     # configuration but not in the new one, so dropping spec.replicas from the
-    # manifest alone would reset an HPA-scaled Deployment to 1 replica. Record
-    # the replica-less manifest as the last-applied configuration first, so
-    # that the apply below leaves spec.replicas to the HPA.
-    "${MR_PYTHON}" -c 'import sys, yaml
-with open(sys.argv[1], encoding="utf-8") as f:
-    docs = [d for d in yaml.safe_load_all(f) if d and d.get("kind") == "Deployment" and d["metadata"]["name"] == sys.argv[2]]
-assert len(docs) == 1 and "replicas" not in docs[0]["spec"], "expected one replica-less model server Deployment"
-yaml.safe_dump(docs[0], sys.stdout)' "${dir}/${arm}.rendered.yaml" "$(model_server_deployment)" >"${dir}/${arm}.deployment.yaml" || return 1
-    mr_kubectl "${key}" apply set-last-applied --create-annotation=true -f "${dir}/${arm}.deployment.yaml" || return 1
+    # manifest alone would reset an HPA-scaled Deployment to 1 replica. Strip
+    # only spec.replicas from the existing last-applied configuration so that
+    # overlay transitions (e.g. startupProbe.httpGet -> startupProbe.exec for
+    # Pod snapshots) still delete removed fields cleanly.
+    local last_applied
+    last_applied="$(mr_kubectl "${key}" get deployment "$(model_server_deployment)" -n "${MR_NAMESPACE}" \
+      -o jsonpath='{.metadata.annotations.kubectl\.kubernetes\.io/last-applied-configuration}' 2>/dev/null || true)"
+    if [[ -n "${last_applied}" ]]; then
+      "${MR_PYTHON}" -c 'import json, sys
+doc = json.loads(sys.stdin.read())
+doc.get("spec", {}).pop("replicas", None)
+json.dump(doc, sys.stdout)' <<<"${last_applied}" >"${dir}/${arm}.deployment.yaml" || return 1
+      mr_kubectl "${key}" apply set-last-applied --create-annotation=true -f "${dir}/${arm}.deployment.yaml" || return 1
+    fi
   fi
   mr_kubectl "${key}" apply -f "${dir}/${arm}.rendered.yaml" || return 1
   if [[ "${MR_HPA_ENABLED}" == "true" && "${bootstrap}" != "true" ]]; then
@@ -218,7 +223,7 @@ yaml.safe_dump(docs[0], sys.stdout)' "${dir}/${arm}.rendered.yaml" "$(model_serv
 finish_snapshot_bootstrap() {
   local key="${1}" dir="${MR_WORK_DIR}/rendered/${1}/model-server"
   local src_dep
-  src_dep="$(model_server_deployment)-snapshot-source"
+  src_dep="$(model_server_deployment)-snap-src"
   if ! mr_stage "pod_snapshot_available/${arm}" "region/${key}" \
     mr_wait_for "${MR_POD_SNAPSHOT_TIMEOUT_S}" 20 "Pod snapshot in ${key}" snapshot_available "${key}"; then
     mr_kubectl "${key}" delete deployment "${src_dep}" -n "${MR_NAMESPACE}" --ignore-not-found || true
@@ -266,7 +271,7 @@ wait_ready() {
   local key="${1}" target
   target="$(model_server_deployment)"
   if [[ -f "${MR_WORK_DIR}/rendered/${key}/model-server/podsnapshot.bootstrap" ]]; then
-    target="${target}-snapshot-source"
+    target="${target}-snap-src"
   fi
   mr_kubectl "${key}" rollout status "deploy/${target}" -n "${MR_NAMESPACE}" --timeout=3600s
 }

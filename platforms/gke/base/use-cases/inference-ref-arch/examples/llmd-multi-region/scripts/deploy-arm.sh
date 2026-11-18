@@ -243,6 +243,15 @@ apply_routers() {
   for release in ${MR_LLMD_ROUTER_RELEASES}; do
     mr_kubectl "${key}" rollout status "statefulset/${release}-epp" -n "${MR_NAMESPACE}" --timeout=900s || return 1
     mr_kubectl "${key}" rollout status "deploy/${release}-proxy" -n "${MR_NAMESPACE}" --timeout=900s || return 1
+    # If upgrading from legacy sidecar mode, remove any stale ServiceNetworkEndpointGroup
+    # still labelled for <release>-epp before exposing <release>-proxy under the same NEG name.
+    local neg_name neg_svc
+    neg_name="$(mr_neg_name "${key}" "$(mr_router_short_name "${release}")")"
+    neg_svc="$(mr_kubectl "${key}" get svcneg "${neg_name}" -n "${MR_NAMESPACE}" \
+      -o jsonpath='{.metadata.labels.networking\.gke\.io/service-name}' 2>/dev/null || true)"
+    if [[ "${neg_svc}" == "${release}-epp" ]]; then
+      mr_kubectl "${key}" delete svcneg "${neg_name}" -n "${MR_NAMESPACE}" --ignore-not-found --wait=true --timeout=120s || return 1
+    fi
     # HA Standalone Mode: expose the Envoy proxy Service (<release>-proxy:80)
     # as GKE standalone zonal NEGs via terraform/multi-region/helpers.sh.
     expose_service_neg "${key}" "${MR_NAMESPACE}" "${release}-proxy" "80" "$(mr_router_short_name "${release}")" >/dev/null || return 1

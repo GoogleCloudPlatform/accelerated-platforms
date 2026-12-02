@@ -55,26 +55,16 @@ validate the results.
 
 ## Run the job
 
-- Select an accelerator.
+- Set the accelerator type. The inference server is provided for NVIDIA A100
+  40GB accelerators, and uses two of them on one node.
 
-  - **NVIDIA A100**:
+  ```shell
+  export ACCELERATOR_TYPE="a100"
+  ```
 
-    ```shell
-    export ACCELERATOR_TYPE="a100"
-    ```
-
-  - **NVIDIA Tesla L4 24GB**:
-
-    ```shell
-    export ACCELERATOR_TYPE="l4"
-    ```
-
-  The deployment for the NVIDIA A100 accelerators was run with the inference
-  server version of this guide. The deployment for the NVIDIA Tesla L4
-  accelerators uses the same version and was not run with it.
-
-  Ensure that you have enough quota in your project to provision the selected
-  accelerator type. For more information, see about viewing GPU quotas, see
+  Ensure that you have enough quota in your project to provision the
+  accelerators. For more information, see about viewing GPU quotas, see
+  [Allocation quotas: GPU quota](https://cloud.google.com/compute/resource-usage#gpu_quota).
 
 - Configure the Kubernetes manifest
 
@@ -133,8 +123,8 @@ validate the results.
   "message": "Accuracy of Gemma2 9B IT model on test dataset is 100.0%"
   "message": "Precision of Gemma2 9B IT model on test dataset is 100.0%"
   "message": "Correct Products Count: 3350"
-  "message": "Exact Answers Count: 3009"
-  "message": "Product details accuracy of Gemma2 9B IT model on test dataset is 98.24%"
+  "message": "Exact Answers Count: 3013"
+  "message": "Product details accuracy of Gemma2 9B IT model on test dataset is 98.22%"
   ```
 
   The test dataset of the evaluation is the validation and the test data sets of

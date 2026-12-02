@@ -347,16 +347,16 @@ accelerator.
 
 | Model         | Job  | Training Data Size | Test Data Size | True Positives | False Positives | No Product Details | Accuracy (match/total) | Precision (match/(total-false)) | Correct Products | Exact Answers | Product Details Accuracy |
 | :------------ | ---- | ------------------ | -------------- | -------------- | --------------- | ------------------ | ---------------------- | ------------------------------- | ---------------- | ------------- | ------------------------ |
-| Gemma 2 9b-it | base | 12931              | 3350           | 3350           | 0               | 0                  | 100.00%                | 100.00%                         | 3350             | 153           | 66.71%                   |
-| Gemma 2 9b-it | 1    | 12931              | 3350           | 3350           | 0               | 0                  | 100.00%                | 100.00%                         | 3350             | 3009          | 98.24%                   |
-| Gemma 2 9b-it | 2    | 12931              | 3350           | 3350           | 0               | 0                  | 100.00%                | 100.00%                         | 3350             | 2982          | 97.99%                   |
+| Gemma 2 9b-it | base | 12931              | 3350           | 3350           | 0               | 0                  | 100.00%                | 100.00%                         | 3350             | 157           | 66.74%                   |
+| Gemma 2 9b-it | 1    | 12931              | 3350           | 3350           | 0               | 0                  | 100.00%                | 100.00%                         | 3350             | 3013          | 98.22%                   |
+| Gemma 2 9b-it | 2    | 12931              | 3350           | 3350           | 0               | 0                  | 100.00%                | 100.00%                         | 3350             | 2979          | 98.00%                   |
 
 Every question of the dataset that is generated from templates names a product
 that also has a prompt in the training dataset. The accuracy and the precision
 are therefore close to 100% for every job. The exact answers and the product
 details accuracy show how well the model learned the details of the products.
 The base job, with a single epoch, reproduced two thirds of the product details
-and answered 153 of the 3,350 questions (4.6%) exactly. Job 1 and job 2 gave
+and answered 157 of the 3,350 questions (4.7%) exactly. Job 1 and job 2 gave
 similar results: about 98% of the product details, and 89% to 90% of the answers
 exact. The duration of the fine-tuning differs considerably: approximately 55
 minutes for the base job, 140 minutes for job 1 and 180 minutes for job 2.

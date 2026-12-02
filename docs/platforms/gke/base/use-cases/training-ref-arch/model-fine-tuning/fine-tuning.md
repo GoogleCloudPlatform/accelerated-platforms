@@ -68,41 +68,26 @@ The fine-tuned model can be deployed with an inference serving engine.
   "${ACP_REPO_DIR}/platforms/gke/base/use-cases/training-ref-arch/kubernetes-manifests/model-fine-tuning/fine-tuning/pytorch/configure.sh"
   ```
 
-- Select an accelerator.
+- Set the accelerator type. The job is provided for NVIDIA A100 40GB
+  accelerators, and uses two of them on one node.
 
-  - **NVIDIA A100**:
+  ```shell
+  export ACCELERATOR_TYPE="a100"
+  ```
 
-    ```shell
-    export ACCELERATOR_TYPE="a100"
-    ```
-
-  - **NVIDIA H100 80GB**:
-
-    ```shell
-    export ACCELERATOR_TYPE="h100"
-    ```
-
-  - **NVIDIA Tesla L4 24GB**:
-
-    ```shell
-    export ACCELERATOR_TYPE="l4"
-    ```
-
-  Ensure that you have enough quota in your project to provision the selected
-  accelerator type. For more information, see about viewing GPU quotas, see
+  Ensure that you have enough quota in your project to provision the
+  accelerators. For more information, see about viewing GPU quotas, see
   [Allocation quotas: GPU quota](https://cloud.google.com/compute/resource-usage#gpu_quota).
 
   The hyperparameters of the fine-tuning are environment variables of the job:
   `EPOCHS`, `LORA_R`, `LORA_ALPHA`, `LORA_DROPOUT`, `MAX_GRAD_NORM`,
   `LEARNING_RATE`, `WEIGHT_DECAY`, `WARMUP_RATIO`, `MAX_SEQ_LENGTH` and
-  `TRAIN_BATCH_SIZE`, the batch size for each GPU. The job for the NVIDIA A100
-  accelerators is configured with the
+  `TRAIN_BATCH_SIZE`, the batch size for each GPU. The job uses the
   [experimental values](/docs/platforms/gke/base/use-cases/training-ref-arch/model-fine-tuning/README.md#experimental-values)
   of job 1, and takes approximately 140 minutes with the data set that is
   generated from templates. Job 2 gave similar
   [results](/docs/platforms/gke/base/use-cases/training-ref-arch/model-fine-tuning/README.md#our-results)
-  in approximately 180 minutes. The jobs for the other accelerators use the
-  default values of the fine-tuning script, and were not run with this data set.
+  in approximately 180 minutes.
 
 - Optional: fine-tune from the beginning.
 

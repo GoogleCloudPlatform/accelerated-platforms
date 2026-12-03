@@ -25,8 +25,10 @@ trained LoRA adapter tensors under standard PEFT key names
 Face checkpoint.
 """
 
+import re
 from typing import Any
 
+from torch.distributed.tensor import DTensor, Replicate
 from torchtitan.experiments.tpu.examples.gemma4.state_dict_adapter import (
     Gemma4StateDictAdapter,
 )
@@ -34,6 +36,7 @@ from torchtitan.experiments.tpu.examples.gemma4.state_dict_adapter import (
 LORA_A = ".lora_a.weight"
 LORA_B = ".lora_b.weight"
 PEFT_PREFIX = "base_model.model."
+_FUSED_QKV_BASE_RE = re.compile(r"^layers\.(\d+)\.attention\.qkv_linear\.wqkv$")
 
 
 def is_lora_key(key: str) -> bool:
@@ -50,6 +53,17 @@ class LoraExportAdapter(Gemma4StateDictAdapter):
         super().__init__(model_config, hf_assets_path)
         self._initial_load_pending = self.expect_initial_hf_load
         self._base_fqn_to_index_mapping = self.fqn_to_index_mapping
+        # Per-layer (n_kv_heads, heads_per_kv, head_dim, is_k_eq_v) for splitting
+        # fused wqkv LoRA adapters into standard HF q_proj/k_proj(/v_proj) PEFT keys.
+        self._qkv_layer_specs: dict[int, tuple[int, int, int, bool]] = {}
+        for idx, layer_cfg in enumerate(getattr(model_config, "layers", ())):
+            qkv_cfg = layer_cfg.attention.qkv_linear
+            if hasattr(qkv_cfg, "n_heads") and hasattr(qkv_cfg, "n_kv_heads"):
+                n_kv = int(qkv_cfg.n_kv_heads)
+                heads_per_kv = int(qkv_cfg.n_heads) // n_kv
+                hd = int(qkv_cfg.head_dim)
+                is_k_eq_v = bool(getattr(qkv_cfg, "k_eq_v", False))
+                self._qkv_layer_specs[idx] = (n_kv, heads_per_kv, hd, is_k_eq_v)
 
     def _hf_name_of(self, titan_weight_key: str) -> str:
         """Resolves the Hugging Face weight FQN for one TorchTitan base weight."""
@@ -61,15 +75,81 @@ class LoraExportAdapter(Gemma4StateDictAdapter):
             )
         return next(iter(mapped))
 
+    def _split_fused_qkv_lora(
+        self,
+        layer_idx: int,
+        value: Any,
+        *,
+        is_lora_a: bool,
+        suffix: str,
+    ) -> dict[str, Any]:
+        """Splits a fused ``wqkv`` LoRA tensor into HF ``q_proj``/``k_proj``/``v_proj``."""
+        if layer_idx not in self._qkv_layer_specs:
+            raise KeyError(
+                f"Missing fused QKV geometry for layer {layer_idx}; "
+                "cannot split wqkv LoRA adapter to PEFT format."
+            )
+        n_kv, heads_per_kv, hd, is_k_eq_v = self._qkv_layer_specs[layer_idx]
+        proj_names = ("wq", "wk") if is_k_eq_v else ("wq", "wk", "wv")
+        peft_keys = [
+            PEFT_PREFIX
+            + self._hf_name_of(
+                f"layers.{layer_idx}.attention.qkv_linear.{proj}.weight"
+            )[: -len(".weight")]
+            + suffix
+            for proj in proj_names
+        ]
+
+        if is_lora_a:
+            # Q/K(/V) share the same down-projection A; emit independent clones so
+            # safetensors never sees aliased storage across projections.
+            return {k: value.contiguous().clone() for k in peft_keys}
+
+        # Gather sharded lora_b to Replicate before reshaping along (n_kv, R, hd),
+        # matching FusedQKVLinear._split_qkv_on_save.
+        tensor = value
+        if isinstance(tensor, DTensor):
+            tensor = tensor.redistribute(
+                tensor.device_mesh, [Replicate()] * tensor.device_mesh.ndim
+            )
+        r_dim = heads_per_kv + (1 if is_k_eq_v else 2)
+        expected_rows = n_kv * r_dim * hd
+        if tensor.shape[0] != expected_rows:
+            raise ValueError(
+                f"Layer {layer_idx} wqkv lora_b row count {tensor.shape[0]} "
+                f"does not match n_kv({n_kv}) * R({r_dim}) * head_dim({hd}) "
+                f"= {expected_rows}."
+            )
+        rank = tensor.shape[1]
+        w = tensor.reshape(n_kv, r_dim, hd, rank)
+        slices = [
+            w[:, :heads_per_kv].reshape(-1, rank).contiguous().clone(),
+            w[:, heads_per_kv].reshape(-1, rank).contiguous().clone(),
+        ]
+        if not is_k_eq_v:
+            slices.append(w[:, heads_per_kv + 1].reshape(-1, rank).contiguous().clone())
+        return dict(zip(peft_keys, slices))
+
     def lora_to_peft(self, state_dict: dict[str, Any]) -> dict[str, Any]:
         """Converts TorchTitan LoRA tensors in ``state_dict`` to PEFT keys."""
         out: dict[str, Any] = {}
         for key, value in state_dict.items():
             if key.endswith(LORA_A):
-                base, suffix = key[: -len(LORA_A)], ".lora_A.weight"
+                base, is_lora_a, suffix = key[: -len(LORA_A)], True, ".lora_A.weight"
             elif key.endswith(LORA_B):
-                base, suffix = key[: -len(LORA_B)], ".lora_B.weight"
+                base, is_lora_a, suffix = key[: -len(LORA_B)], False, ".lora_B.weight"
             else:
+                continue
+            fused_match = _FUSED_QKV_BASE_RE.match(base)
+            if fused_match is not None:
+                out.update(
+                    self._split_fused_qkv_lora(
+                        int(fused_match.group(1)),
+                        value,
+                        is_lora_a=is_lora_a,
+                        suffix=suffix,
+                    )
+                )
                 continue
             hf_weight = self._hf_name_of(base + ".weight")
             out[PEFT_PREFIX + hf_weight[: -len(".weight")] + suffix] = value

@@ -2,6 +2,7 @@ colocates
 debugmodel
 heldout
 iamtarun
+keq
 libgoogle
 libtcmalloc
 microbatch
@@ -9,9 +10,11 @@ multislice
 nnodes
 perftools
 procps
+qkv
 sdpa
 tflop
 tflops
 torchrun
 torchtitan
 vmem
+wqkv

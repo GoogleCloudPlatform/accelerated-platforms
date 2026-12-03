@@ -30,6 +30,10 @@ from torchtitan.components.metrics import MetricsProcessor
 from torchtitan.components.optimizer import LRSchedulersContainer, default_adamw
 from torchtitan.components.validate import Validator
 from torchtitan.config import derive
+from torchtitan.experiments.tpu.components.qkv import (
+    TpuPackedQKVConverter,
+    TpuPackedQKVLinear,
+)
 from torchtitan.experiments.tpu.examples import gemma4 as g4
 from torchtitan.experiments.tpu.examples.gemma4 import config_registry as g4_configs
 from torchtitan.experiments.tpu.examples.gemma4.model import (
@@ -50,7 +54,7 @@ from torchtitan.tools.logging import logger
 from torchtitan_tpu_sft import data, flavors
 from torchtitan_tpu_sft.lora_adapter import is_lora_key, lora_export_adapter
 
-LORA_TARGETS = ("wq", "wkv", "wo", "w1", "w2", "w3")
+LORA_TARGETS = ("wqkv", "wo", "w1", "w2", "w3")
 DEFAULT_LORA_RANK = 16
 DEFAULT_LORA_ALPHA = 32.0
 
@@ -58,17 +62,27 @@ DEFAULT_LORA_ALPHA = 32.0
 def _verify_lora_trainable_and_attention(
     optimizers: Any, model_parts: list[Any], parallel_dims: Any
 ) -> None:
-    """Asserts that only LoRA adapters are trainable and sliding-window attention stays active."""
+    """Asserts that only LoRA adapters are trainable, QKV adapters are live, and sliding-window attention stays active."""
     trainable, frozen = 0, 0
     unexpected_trainable: list[str] = []
     plain_attention_layers: list[str] = []
+    packed_qkv_layers: list[str] = []
+    wqkv_lora_a_layers: set[str] = set()
+    wqkv_lora_b_layers: set[str] = set()
+    total_layers = 0
 
     for model in model_parts:
+        if hasattr(model, "layers"):
+            total_layers += len(model.layers)
         for name, param in model.named_parameters():
             if not param.requires_grad:
                 frozen += param.numel()
             elif is_lora_key(name) or ".lora_a." in name or ".lora_b." in name:
                 trainable += param.numel()
+                if ".qkv_linear.wqkv.lora_a." in name:
+                    wqkv_lora_a_layers.add(name.split(".qkv_linear.", 1)[0])
+                elif ".qkv_linear.wqkv.lora_b." in name:
+                    wqkv_lora_b_layers.add(name.split(".qkv_linear.", 1)[0])
             else:
                 unexpected_trainable.append(name)
 
@@ -78,6 +92,8 @@ def _verify_lora_trainable_and_attention(
                 and type(module) is ScaledDotProductInnerAttention
             ):
                 plain_attention_layers.append(name)
+            if isinstance(module, TpuPackedQKVLinear):
+                packed_qkv_layers.append(name)
 
     if unexpected_trainable:
         raise RuntimeError(
@@ -86,6 +102,18 @@ def _verify_lora_trainable_and_attention(
         )
     if trainable == 0:
         raise RuntimeError("Zero LoRA parameters marked requires_grad=True.")
+    if packed_qkv_layers:
+        raise RuntimeError(
+            f"{len(packed_qkv_layers)} layers use TpuPackedQKVLinear under LoRA, "
+            f"which reads wqkv_packed.weight directly and bypasses LoRALinear: "
+            f"{packed_qkv_layers[:3]}"
+        )
+    wqkv_adapted = len(wqkv_lora_a_layers & wqkv_lora_b_layers)
+    if total_layers > 0 and wqkv_adapted != total_layers:
+        raise RuntimeError(
+            f"Expected trainable wqkv LoRA adapters on all {total_layers} layers, "
+            f"found {wqkv_adapted}."
+        )
     if plain_attention_layers:
         raise RuntimeError(
             f"{len(plain_attention_layers)} layers degraded to plain "
@@ -94,9 +122,10 @@ def _verify_lora_trainable_and_attention(
         )
 
     logger.info(
-        "[torchtitan_tpu_sft] Verified LoRA setup: trainable=%s, frozen=%s",
+        "[torchtitan_tpu_sft] Verified LoRA setup: trainable=%s, frozen=%s, wqkv_layers=%d",
         f"{trainable:,}",
         f"{frozen:,}",
+        wqkv_adapted,
     )
     g4.register_moe_load_balancing_hook(optimizers, model_parts, parallel_dims)
 
@@ -144,9 +173,14 @@ def build_gemma4_spec(
     fused_loss: bool = True,
 ) -> Any:
     """Builds a Gemma 4 ``ModelSpec`` with optional LoRA adapters and TPU kernel pins."""
+    # TpuPackedQKVLinear reads wqkv_packed.weight directly via F.linear and
+    # bypasses LoRALinear.forward; keep FusedQKVLinear/FusedQKVLinearKeqV for
+    # LoRA runs and enable packed QKV for full-parameter SFT.
+    converters = [TpuPackedQKVConverter.Config()] if lora_rank == 0 else None
     spec = g4.model_registry(
         flavor,
         attn_backend="sdpa",
+        converters=converters,
         enable_weight_tying=False,
     )
     if lora_rank > 0:
@@ -193,7 +227,7 @@ def _build_sft_config(
         dataset_split=dataset_split,
         holdout_rows=holdout_rows,
     )
-    cfg.optimizer = default_adamw(lr=lr, implementation="foreach")
+    cfg.optimizer = default_adamw(lr=lr)
     cfg.lr_scheduler = LRSchedulersContainer.Config(
         warmup_steps=10,
         decay_ratio=0.8,

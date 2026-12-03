@@ -113,11 +113,11 @@ flowchart LR
 ## Reference Sizing on TPU v6e-16 (`tpu-v6e-4x4`, 4 Hosts)
 
 Measured with `google/gemma-4-12B-it` across 16 TPU v6e chips (`4x4` ICI mesh),
-`torch==2.15.0`, `torch_tpu==0.3.0`, and `libtpu==0.0.50`:
+`torch==2.15.0`, `torch_tpu==0.3.0`, and `libtpu==0.0.51`:
 
 | Mode                  | Tokens / Chip / Step | Global Tokens / Step | Steady Step Time | Global Throughput | Peak HBM / Chip (`31.24 GiB` max) |
 | :-------------------- | :------------------- | :------------------- | :--------------- | :---------------- | :-------------------------------- |
-| LoRA SFT (`rank=16`)  | `2,048`              | `32,768`             | `0.69 s`         | `47,680 tok/s`    | `10.1–13.9 GiB`                   |
+| LoRA SFT (`rank=16`)  | `2,048`              | `32,768`             | `0.67 s`         | `48,608 tok/s`    | `10.1–13.9 GiB`                   |
 | LoRA SFT (`rank=16`)  | `8,192`              | `131,072`            | `2.17 s`         | `60,480 tok/s`    | `16.6–17.6 GiB`                   |
 | Full SFT (`12.9B` FT) | `2,048`              | `32,768`             | `1.36 s`         | `24,032 tok/s`    | `18.1–24.5 GiB`                   |
 

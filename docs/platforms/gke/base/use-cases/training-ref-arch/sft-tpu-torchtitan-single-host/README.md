@@ -112,13 +112,13 @@ flowchart LR
 
 ## Reference Sizing on TPU v6e-4 (`tpu-v6e-2x2`)
 
-Measured with `google/gemma-4-12B-it` (`11.96B` total parameters, `65.57M`
-trainable rank-16 LoRA parameters across `wq, wkv, wo, w1, w2, w3`),
-`torch==2.15.0`, `torch_tpu==0.3.0`, and `libtpu==0.0.50`:
+Measured with `google/gemma-4-12B-it` (`11.96B` total parameters, `60.16M`
+trainable rank-16 LoRA parameters across `wqkv, wo, w1, w2, w3`),
+`torch==2.15.0`, `torch_tpu==0.3.0`, and `libtpu==0.0.51`:
 
 | Tokens / Chip / Step | Global Tokens / Step | Steady Step Time | Throughput / Chip | Peak HBM / Chip (`31.24 GiB` max) |
 | :------------------- | :------------------- | :--------------- | :---------------- | :-------------------------------- |
-| `2,048`              | `8,192`              | `0.63 s`         | `3,246 tok/s`     | `22.5 GiB`                        |
+| `2,048`              | `8,192`              | `0.61 s`         | `3,358 tok/s`     | `22.5 GiB`                        |
 | `8,192`              | `32,768`             | `2.11 s`         | `3,881 tok/s`     | `24.9 GiB`                        |
 
 ## Clean up

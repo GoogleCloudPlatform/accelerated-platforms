@@ -14,7 +14,7 @@
 # limitations under the License.
 
 # Pinned PyPI package versions validated with torch==2.15.0, torch_tpu==0.3.0,
-# libtpu==0.0.50, and google-pytorch/torchtitan@a83bff73 on Cloud TPU v6e.
+# libtpu==0.0.51, and google-pytorch/torchtitan@e7c59538 on Cloud TPU v6e.
 # Note: fsspec is intentionally omitted because TorchTitan's TPU requirements
 # install gcsfs==2026.10.1 (requiring fsspec>=2026.9) prior to datasets==4.7.0.
 absl-py==2.5.1
@@ -62,7 +62,11 @@ gcsfs==2026.10.1
 google-api-core==2.44.0
 google-auth-oauthlib==1.5.0
 google-auth==2.62.2
+google-cloud-appengine-logging==1.11.0
+google-cloud-audit-log==0.6.3
 google-cloud-core==2.8.0
+google-cloud-logging==3.17.2
+google-cloud-monitoring==2.32.0
 google-cloud-storage-control==1.17.0
 google-cloud-storage==3.17.1
 google-crc32c==1.9.0
@@ -90,12 +94,13 @@ jaxlib==0.12.0.1
 jaxtyping==0.3.11
 Jinja2==3.1.6
 joblib==1.6.0
-libtpu==0.0.50
+libtpu==0.0.51
 lxml==6.1.3
 markdown-it-py==4.3.0
 Markdown==3.11.3
 MarkupSafe==3.0.3
 mdurl==0.1.2
+ml-goodput-measurement==0.2.3
 ml_dtypes==0.7.0
 more-itertools==11.2.1
 mpmath==1.3.0
@@ -177,7 +182,7 @@ torch==2.15.0
 torch_tpu==0.3.0
 torchao==0.17.0
 tqdm==4.70.1
-transformers==5.23.0
+transformers==5.24.1
 treescope==0.1.11
 triton==3.9.0
 typeguard==4.6.0

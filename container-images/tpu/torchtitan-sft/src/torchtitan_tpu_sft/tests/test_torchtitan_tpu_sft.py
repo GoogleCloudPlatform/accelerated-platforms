@@ -22,9 +22,13 @@ import unittest
 import safetensors.torch
 import torch
 from torchtitan.components.checkpointer import dcp as dcp_module
+from torchtitan.experiments.tpu.components.qkv import TpuPackedQKVLinear
 from torchtitan.experiments.tpu.examples import gemma4 as g4
 from torchtitan.experiments.tpu.examples.gemma4.model import (
     SlidingWindowScaledDotProductAttention,
+)
+from torchtitan.experiments.tpu.examples.gemma4.state_dict_adapter import (
+    Gemma4StateDictAdapter,
 )
 from torchtitan_tpu_sft import config_registry, data, flavors
 from torchtitan_tpu_sft.lora_adapter import lora_export_adapter
@@ -49,6 +53,20 @@ class TorchTitanTpuSftTest(unittest.TestCase):
         self.assertEqual(len(spec.model.layers), 48)
         lora_cfg = config_registry.gemma4_12b_lora_sft()
         self.assertEqual(len(lora_cfg.model_spec.model.layers), 48)
+        self.assertEqual(lora_cfg.optimizer.implementation, "fused")
+        self.assertFalse(
+            any(
+                isinstance(layer.attention.qkv_linear, TpuPackedQKVLinear.Config)
+                for layer in lora_cfg.model_spec.model.layers
+            )
+        )
+        full_cfg = config_registry.gemma4_12b_full_sft()
+        self.assertTrue(
+            all(
+                isinstance(layer.attention.qkv_linear, TpuPackedQKVLinear.Config)
+                for layer in full_cfg.model_spec.model.layers
+            )
+        )
 
     def test_tiny_lora_preserves_sliding_window_attention_and_peft_export(
         self,
@@ -64,11 +82,16 @@ class TorchTitanTpuSftTest(unittest.TestCase):
         for name, module in model.named_modules():
             if name.endswith("attention.inner_attention"):
                 self.assertIsInstance(module, SlidingWindowScaledDotProductAttention)
+            self.assertNotIsInstance(module, TpuPackedQKVLinear)
+
+        config_registry._verify_lora_trainable_and_attention(None, [model], None)
 
         adapter_cls = lora_export_adapter(expect_initial_hf_load=False)
         adapter = adapter_cls(spec.model, None)
         peft_sd = adapter.to_hf(model.state_dict())
-        self.assertGreater(len(peft_sd), 0)
+        # 5 sliding layers * 7 modules (q/k/v/o/gate/up/down) * 2 +
+        # 1 global K=V layer (layer 5) * 6 modules (q/k/o/gate/up/down) * 2 = 82.
+        self.assertEqual(len(peft_sd), 82)
         self.assertTrue(
             all(
                 k.startswith("base_model.model.model.language_model.")
@@ -76,6 +99,103 @@ class TorchTitanTpuSftTest(unittest.TestCase):
                 for k in peft_sd
             )
         )
+        self.assertIn(
+            "base_model.model.model.language_model.layers.0.self_attn.v_proj.lora_B.weight",
+            peft_sd,
+        )
+        self.assertNotIn(
+            "base_model.model.model.language_model.layers.5.self_attn.v_proj.lora_B.weight",
+            peft_sd,
+        )
+        # All exported PEFT tensors must own independent storage for safetensors.
+        storage_pointers = [t.untyped_storage().data_ptr() for t in peft_sd.values()]
+        self.assertEqual(len(storage_pointers), len(set(storage_pointers)))
+
+    def test_fused_qkv_lora_export_merge_matches_forward(self) -> None:
+        torch.manual_seed(0)
+        base_spec = g4.model_registry(
+            flavors.FLAVOR_12B_TINY, attn_backend="sdpa", enable_weight_tying=False
+        )
+        base_model = base_spec.model.build()
+        base_model.init_states()
+        base_adapter = Gemma4StateDictAdapter(base_spec.model, None)
+        base_hf_sd = {
+            k: v.detach().float().contiguous().clone()
+            for k, v in base_adapter.to_hf(base_model.state_dict()).items()
+        }
+
+        lora_spec = config_registry.build_gemma4_spec(
+            flavors.FLAVOR_12B_TINY,
+            lora_rank=4,
+            lora_alpha=8.0,
+            expect_initial_hf_load=True,
+            fused_loss=False,
+        )
+        lora_model = lora_spec.model.build()
+        lora_model.init_states()
+        lora_adapter = lora_spec.state_dict_adapter(lora_spec.model, None)
+        missing, unexpected = lora_model.load_state_dict(
+            lora_adapter.from_hf(base_hf_sd), strict=False
+        )
+        self.assertEqual(unexpected, [])
+        self.assertTrue(all(".lora_" in k for k in missing))
+
+        with torch.no_grad():
+            for name, param in lora_model.named_parameters():
+                if ".lora_a." in name or ".lora_b." in name:
+                    param.normal_(mean=0.0, std=0.05)
+
+        tokens = torch.randint(0, 2048, (16,), dtype=torch.long)
+        positions = torch.arange(16, dtype=torch.long)
+        with torch.no_grad():
+            logits_lora = lora_model(tokens, positions)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            base_dir = os.path.join(tmpdir, "base")
+            ckpt_dir = os.path.join(tmpdir, "ckpt")
+            out_dir = os.path.join(tmpdir, "export")
+            os.makedirs(base_dir)
+            os.makedirs(ckpt_dir)
+
+            safetensors.torch.save_file(
+                base_hf_sd, os.path.join(base_dir, "model.safetensors")
+            )
+            with open(
+                os.path.join(base_dir, "config.json"), "w", encoding="utf-8"
+            ) as cfg_file:
+                json.dump({"dtype": "float32"}, cfg_file)
+
+            peft_sd = lora_adapter.to_hf(lora_model.state_dict())
+            safetensors.torch.save_file(
+                peft_sd, os.path.join(ckpt_dir, "model-00001-of-00001.safetensors")
+            )
+
+            rc = merge_lora_main(
+                [
+                    "--base",
+                    base_dir,
+                    "--adapter",
+                    ckpt_dir,
+                    "--alpha",
+                    "8.0",
+                    "--out",
+                    out_dir,
+                ]
+            )
+            self.assertEqual(rc, 0)
+
+            merged_hf_sd = safetensors.torch.load_file(
+                os.path.join(out_dir, "merged", "model.safetensors")
+            )
+            merged_model = base_spec.model.build()
+            merged_model.init_states()
+            merged_model.load_state_dict(
+                base_adapter.from_hf(merged_hf_sd), strict=True
+            )
+            with torch.no_grad():
+                logits_merged = merged_model(tokens, positions)
+
+        torch.testing.assert_close(logits_lora, logits_merged, atol=1e-4, rtol=1e-4)
 
     def test_shared_prefix_masking_handles_thinking_channel_divergence(
         self,

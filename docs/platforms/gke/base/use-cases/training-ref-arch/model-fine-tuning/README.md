@@ -283,6 +283,10 @@ easier to compare different configurations and results.
 
 ![ml_flow_](images/MLFlow_experiment_tracking.png)
 
+These two charts are from earlier experiments and an earlier version of MLflow.
+Their durations and losses can't be compared with the results of the dataset
+that is generated from templates.
+
 Alternative solutions, such as MLflow and Weights & Biases, offer additional
 capabilities. While MLflow provides comprehensive pipeline features, our
 immediate requirements are satisfied by its core tracking functionality.

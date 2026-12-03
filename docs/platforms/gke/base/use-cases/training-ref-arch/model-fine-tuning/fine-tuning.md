@@ -151,7 +151,7 @@ learning code and for later visualizing the results.
 The
 [model_fine_tuning terraservice](/platforms/gke/base/use-cases/training-ref-arch/terraform/model_fine_tuning)
 in the
-[GKE Training reference implementation ](platforms/gke/base/use-cases/training-ref-arch/terraform/README.md)
+[GKE Training reference implementation](/platforms/gke/base/use-cases/training-ref-arch/terraform/README.md)
 deploys MLflow Tracking for you.
 
 You can run the following command to get the URL:
@@ -160,12 +160,17 @@ You can run the following command to get the URL:
 echo -e "\n${mft_kubernetes_namespace} MLFlow Tracking URL: ${mft_endpoint_mlflow_tracking_url}\n"
 ```
 
-MLflow Tracking is protected by IAP. After you log in, you should see a page
-similar to the following.
+MLflow Tracking is protected by IAP. After you log in, the MLflow page opens in
+its `GenAI` view. The runs of the fine-tuning jobs are in the `Model training`
+view: select `Model training` at the top left and open the `finetune-experiment`
+experiment. You should see a page similar to the following.
 
-![mlflow-home](/docs/use-cases/model-fine-tuning-pipeline/fine-tuning/pytorch/images/mlflow-home.png)
+![mlflow-runs](images/mlflow-runs.png)
 
-All successful experiments should appear. If you click into a completed run, you
-can see an overview page with metric tabs.
+Each fine-tuning job appears as a run with the name `node_0`. If you click into
+a run, you can see an overview page with its parameters and metrics. The
+`Model metrics` and `System metrics` tabs show their charts.
 
-![mlflow-model-experiment](/docs/use-cases/model-fine-tuning-pipeline/fine-tuning/pytorch/images/mlflow-model-experiment.png)
+![mlflow-run-overview](images/mlflow-run-overview.png)
+
+The screenshots show a shorter run, with 3,200 training prompts and one epoch.

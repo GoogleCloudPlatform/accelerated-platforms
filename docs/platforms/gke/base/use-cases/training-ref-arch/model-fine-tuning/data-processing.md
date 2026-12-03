@@ -28,7 +28,7 @@ does the following:
 - Cleanup & extract attributes as key-value pairs
 - Uploads the processed data as a csv file to Google Cloud Storage
 
-The data processing step takes approximately 15 minutes.
+The data processing step takes approximately 15 to 20 minutes.
 
 ## Pre-requisites
 

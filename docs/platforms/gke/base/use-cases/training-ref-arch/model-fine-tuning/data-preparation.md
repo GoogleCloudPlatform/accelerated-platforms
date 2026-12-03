@@ -179,7 +179,7 @@ provides system level metric views such as `Overview`, `CPU`, and `Memory`. If
 you click the job name like `data-prep`, you can see the job details like the
 following page:
 
-![monitor-job](/docs/use-cases/model-fine-tuning-pipeline/data-preparation/gemma-it/images/monitor-job.png)
+![monitor-job](images/monitor-job.png)
 
 At the bottom of the page, you can see the status of the managed pods by the
 job. If your job is having trouble running, the `EVENTS` and `LOGS` tabs will

@@ -31,7 +31,8 @@ learned to support your journey.
 
 > The diagram shows a previous version of the data preparation, which generated
 > the dataset with a model on Vertex AI. The data preparation now runs as a Ray
-> job on the cluster, see [Data Preparation](#data-preparation).
+> job on the cluster, see [Data Preparation](#data-preparation). The fine-tuning
+> job that is provided runs on a single host with two NVIDIA A100 accelerators.
 
 ## Data Preprocessing
 

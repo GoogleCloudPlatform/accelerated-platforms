@@ -33,12 +33,18 @@ flowchart LR
   [GKE Training Reference Architecture](/platforms/gke/base/use-cases/training-ref-arch/terraform/README.md)
   is deployed (`deploy-standard.sh`), which installs the `JobSet` controller and
   the `tpu-v6e-4x4` `ComputeClass`.
-- If fine-tuning a gated model, add your
+- Add your
   [Hugging Face Hub **Read** access token](/platforms/gke/base/core/huggingface/initialize/README.md)
-  to Secret Manager (`google/gemma-4-12B-it` is Apache 2.0 and ungated).
+  to Secret Manager. `configure_job.sh` verifies that an enabled secret version
+  exists and mounts it into each pod at `/var/run/secrets/huggingface.co/token`
+  via `SecretProviderClass` (even when fine-tuning ungated
+  `google/gemma-4-12B-it`).
 - Hardware and storage prerequisites:
   - **Hardware**: A 16-chip **TPU v6e** `4x4` slice (`4` × `ct6e-standard-4t`
-    nodes). If targeting a specific GCE Aggregate Reservation, uncomment the
+    nodes). On GKE Standard clusters whose Node Auto-Provisioning defaults to
+    `pd-balanced`, ensure `storage.bootDiskType: hyperdisk-balanced` is set on
+    `tpu-v6e-4x4` priority rules (TPU v6e hosts reject `pd-balanced` boot
+    disks). If targeting a specific GCE Aggregate Reservation, uncomment the
     `reservations` priority rule in
     `platforms/gke/base/core/custom_compute_class/templates/manifests/tpu/v6e/custom-compute-tpu-v6e-4x4.yaml`
     before applying `custom_compute_class`.
@@ -55,7 +61,7 @@ flowchart LR
   ```shell
   export TF_PLUGIN_CACHE_DIR="${ACP_REPO_DIR}/.terraform.d/plugin-cache"
   cd "${ACP_REPO_DIR}/platforms/gke/base/use-cases/training-ref-arch/terraform/sft-tpu-torchtitan-multi-host" && \
-  rm -rf .terraform/ terraform.tfstate* && \
+  rm -rf .terraform/ && \
   terraform init && \
   terraform plan -input=false -out=tfplan && \
   terraform apply -input=false tfplan && \
@@ -68,7 +74,7 @@ flowchart LR
   ```shell
   export TF_PLUGIN_CACHE_DIR="${ACP_REPO_DIR}/.terraform.d/plugin-cache"
   cd "${ACP_REPO_DIR}/platforms/gke/base/use-cases/training-ref-arch/terraform/images/tpu/torchtitan_sft" && \
-  rm -rf .terraform/ terraform.tfstate* && \
+  rm -rf .terraform/ && \
   terraform init && \
   terraform plan -input=false -out=tfplan && \
   terraform apply -input=false tfplan && \
@@ -84,7 +90,7 @@ flowchart LR
   source "${ACP_REPO_DIR}/platforms/gke/base/use-cases/training-ref-arch/terraform/_shared_config/scripts/set_environment_variables.sh"
   ```
 
-- Render the Kustomize runtime environment file:
+- Render the Kustomize runtime environment and `SecretProviderClass` manifests:
 
   ```shell
   "${ACP_REPO_DIR}/platforms/gke/base/use-cases/training-ref-arch/kubernetes-manifests/sft-tpu-torchtitan-multi-host/configure_job.sh"
@@ -113,13 +119,21 @@ flowchart LR
 ## Reference Sizing on TPU v6e-16 (`tpu-v6e-4x4`, 4 Hosts)
 
 Measured with `google/gemma-4-12B-it` across 16 TPU v6e chips (`4x4` ICI mesh),
-`torch==2.15.0`, `torch_tpu==0.3.0`, and `libtpu==0.0.51`:
+`torch==2.15.0`, `torch_tpu==0.3.0`, `libtpu==0.0.51`, and `torchtitan@e7c59538`
+(`60.16M` rank-16 LoRA parameters across `wqkv, wo, w1, w2, w3`):
 
-| Mode                  | Tokens / Chip / Step | Global Tokens / Step | Steady Step Time | Global Throughput | Peak HBM / Chip (`31.24 GiB` max) |
-| :-------------------- | :------------------- | :------------------- | :--------------- | :---------------- | :-------------------------------- |
-| LoRA SFT (`rank=16`)  | `2,048`              | `32,768`             | `0.67 s`         | `48,608 tok/s`    | `10.1–13.9 GiB`                   |
-| LoRA SFT (`rank=16`)  | `8,192`              | `131,072`            | `2.17 s`         | `60,480 tok/s`    | `16.6–17.6 GiB`                   |
-| Full SFT (`12.9B` FT) | `2,048`              | `32,768`             | `1.36 s`         | `24,032 tok/s`    | `18.1–24.5 GiB`                   |
+| Mode                      | Tokens / Chip / Step | Global Tokens / Step | Steady Step Time | Global Throughput | Peak HBM / Chip (`31.24 GiB` max) |
+| :------------------------ | :------------------- | :------------------- | :--------------- | :---------------- | :-------------------------------- |
+| LoRA SFT (`rank=16`)      | `2,048`              | `32,768`             | `0.67 s`         | `48,608 tok/s`    | `10.1–13.9 GiB`                   |
+| LoRA SFT (`rank=16`)[^1]  | `8,192`              | `131,072`            | `2.17 s`         | `60,480 tok/s`    | `16.6–17.6 GiB`                   |
+| Full SFT (`12.9B` FT)[^1] | `2,048`              | `32,768`             | `1.36 s`         | `24,032 tok/s`    | `18.1–24.5 GiB`                   |
+
+[^1]:
+    Measured on a `v6e-16` TPU slice with `torch==2.15.0`, `torch_tpu==0.3.0`,
+    `libtpu==0.0.50`, and `torchtitan@a83bff73` (`65.57M` LoRA parameters across
+    separate `wq, wkv, wo, w1, w2, w3`; Full SFT trains `12.9B` parameters:
+    `11.96B` base checkpoint plus `1.01B` untied `lm_head` with
+    `enable_weight_tying=False`).
 
 ## Key Multi-Host Design Choices
 
@@ -155,7 +169,7 @@ Measured with `google/gemma-4-12B-it` across 16 TPU v6e chips (`4x4` ICI mesh),
   ```shell
   export TF_PLUGIN_CACHE_DIR="${ACP_REPO_DIR}/.terraform.d/plugin-cache"
   cd "${ACP_REPO_DIR}/platforms/gke/base/use-cases/training-ref-arch/terraform/sft-tpu-torchtitan-multi-host" && \
-  rm -rf .terraform/ terraform.tfstate* && \
+  rm -rf .terraform/ && \
   terraform init && \
   terraform destroy -auto-approve
   ```

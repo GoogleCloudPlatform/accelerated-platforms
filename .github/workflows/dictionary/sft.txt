@@ -11,6 +11,7 @@ nnodes
 perftools
 procps
 qkv
+rtol
 sdpa
 tflop
 tflops

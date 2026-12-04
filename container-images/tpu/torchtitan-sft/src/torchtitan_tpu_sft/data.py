@@ -14,12 +14,14 @@
 
 """Instruction chat data loaders and prefix-safe label masking for Gemma 4 SFT.
 
-Gemma 4 unified chat templates append an empty ``<|channel>thought\\n<channel|>``
-block when ``add_generation_prompt=True`` that may differ from rendered
-multi-turn conversations without explicit reasoning blocks. Upstream
-``ChatProcessor`` masks by ``len(prompt_tokens)``, which can over-mask the
-first assistant response tokens. ``PrefixSafeChatProcessor`` masks strictly up
-to the longest shared token prefix between ``full_tokens`` and ``prompt_tokens``.
+Work around google-pytorch/torchtitan#287: Gemma 4 unified chat templates
+append an empty ``<|channel>thought\\n<channel|>`` block when
+``add_generation_prompt=True`` that may differ from rendered multi-turn
+conversations without explicit reasoning blocks. Upstream ``ChatProcessor``
+masks by ``len(prompt_tokens)``, which can over-mask the first assistant
+response tokens. ``PrefixSafeChatProcessor`` masks strictly up to the longest
+shared token prefix between ``full_tokens`` and ``prompt_tokens``. Remove once
+``TORCHTITAN_COMMIT`` includes an upstream fix.
 """
 
 from dataclasses import dataclass
@@ -51,7 +53,7 @@ def shared_prefix_length(seq_a: list[int], seq_b: list[int]) -> int:
 
 
 def format_chat_sample(sample: dict[str, Any]) -> list[dict[str, str]]:
-    """Normalizes an instruction row (`messages` or Alpaca schema) into chat messages."""
+    """Normalizes an instruction row (messages or Alpaca schema) into chat turns."""
     if "messages" in sample and isinstance(sample["messages"], list):
         return [
             {"role": str(m["role"]), "content": str(m["content"])}

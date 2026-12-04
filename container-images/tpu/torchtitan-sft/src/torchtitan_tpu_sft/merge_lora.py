@@ -16,7 +16,7 @@
 """Merges TorchTitan PEFT-named LoRA safetensors into a Hugging Face checkpoint.
 
 Writes under ``--out``:
-  - ``adapter/``: PEFT-compatible ``adapter_model.safetensors`` + ``adapter_config.json``
+  - ``adapter/``: PEFT ``adapter_model.safetensors`` + ``adapter_config.json``
   - ``merged/``: Full BF16 Hugging Face checkpoint (``W + (alpha / rank) * B @ A``)
     along with ``config.json``, ``processor_config.json``, ``tokenizer*``, and
     ``chat_template.jinja`` ready for ``vllm-torchtpu`` serving.
@@ -137,7 +137,7 @@ def merge_into_base(
 
 
 def _atomic_save_safetensors(tensors: dict[str, torch.Tensor], dest_path: str) -> None:
-    """Stages safetensors locally before copying to GCSFuse/destination with 0644 mode."""
+    """Stages safetensors locally before copying to GCSFuse with 0644 mode."""
     os.makedirs(os.path.dirname(os.path.abspath(dest_path)), exist_ok=True)
     with tempfile.NamedTemporaryFile(
         prefix="safetensors_", suffix=".tmp", delete=False

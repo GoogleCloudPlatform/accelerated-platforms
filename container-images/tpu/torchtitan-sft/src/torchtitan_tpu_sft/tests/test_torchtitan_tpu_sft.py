@@ -30,7 +30,7 @@ from torchtitan.experiments.tpu.examples.gemma4.model import (
 from torchtitan.experiments.tpu.examples.gemma4.state_dict_adapter import (
     Gemma4StateDictAdapter,
 )
-from torchtitan_tpu_sft import config_registry, data, flavors
+from torchtitan_tpu_sft import config_registry, data, eval_export, flavors
 from torchtitan_tpu_sft.lora_adapter import lora_export_adapter
 from torchtitan_tpu_sft.merge_lora import main as merge_lora_main
 
@@ -256,6 +256,52 @@ class TorchTitanTpuSftTest(unittest.TestCase):
                 merged["model.language_model.layers.0.self_attn.q_proj.weight"],
                 expected,
             )
+
+            pairs, scale = eval_export._load_peft_pairs(
+                os.path.join(out_dir, "adapter")
+            )
+            self.assertEqual(scale, 2.0)
+            self.assertEqual(
+                list(pairs.keys()),
+                ["model.language_model.layers.0.self_attn.q_proj.weight"],
+            )
+            loaded_a, loaded_b = pairs[
+                "model.language_model.layers.0.self_attn.q_proj.weight"
+            ]
+            self.assertEqual(loaded_a.dtype, torch.float32)
+            self.assertEqual(loaded_b.dtype, torch.float32)
+            torch.testing.assert_close(loaded_a, lora_a)
+            torch.testing.assert_close(loaded_b, lora_b)
+
+    def test_eval_export_load_peft_pairs_rejects_malformed_adapters(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            with open(
+                os.path.join(tmpdir, "adapter_config.json"), "w", encoding="utf-8"
+            ) as cfg_file:
+                json.dump({"r": 2, "lora_alpha": 4.0}, cfg_file)
+
+            # Missing PEFT prefix must raise ValueError via merge_lora.pair_adapters.
+            safetensors.torch.save_file(
+                {
+                    "layers.0.self_attn.q_proj.lora_A.weight": torch.zeros((2, 4)),
+                    "layers.0.self_attn.q_proj.lora_B.weight": torch.zeros((8, 2)),
+                },
+                os.path.join(tmpdir, "adapter_model.safetensors"),
+            )
+            with self.assertRaises(ValueError):
+                eval_export._load_peft_pairs(tmpdir)
+
+            # Missing lora_B half must raise ValueError via merge_lora.pair_adapters.
+            safetensors.torch.save_file(
+                {
+                    "base_model.model.layers.0.self_attn.q_proj.lora_A.weight": torch.zeros(
+                        (2, 4)
+                    ),
+                },
+                os.path.join(tmpdir, "adapter_model.safetensors"),
+            )
+            with self.assertRaises(ValueError):
+                eval_export._load_peft_pairs(tmpdir)
 
 
 if __name__ == "__main__":

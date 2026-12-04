@@ -29,13 +29,19 @@ flowchart LR
 - Ensure the
   [GKE Training Reference Architecture](/platforms/gke/base/use-cases/training-ref-arch/terraform/README.md)
   is deployed (`deploy-standard.sh`).
-- If fine-tuning a gated model, add your
+- Add your
   [Hugging Face Hub **Read** access token](/platforms/gke/base/core/huggingface/initialize/README.md)
-  to Secret Manager (`google/gemma-4-12B-it` is Apache 2.0 and ungated).
+  to Secret Manager. `configure_job.sh` verifies that an enabled secret version
+  exists and mounts it into the pod at `/var/run/secrets/huggingface.co/token`
+  via `SecretProviderClass` (even when fine-tuning ungated
+  `google/gemma-4-12B-it`).
 - Hardware and storage prerequisites:
   - **Hardware**: One **TPU v6e** `2x2` host (`ct6e-standard-4t`, 4 chips, 32
-    GiB HBM per chip). If using a specific GCE Aggregate Reservation, uncomment
-    the `reservations` priority rule in
+    GiB HBM per chip). On GKE Standard clusters whose Node Auto-Provisioning
+    defaults to `pd-balanced`, ensure `storage.bootDiskType: hyperdisk-balanced`
+    is set on `tpu-v6e-2x2` priority rules (TPU v6e hosts reject `pd-balanced`
+    boot disks). If using a specific GCE Aggregate Reservation, uncomment the
+    `reservations` priority rule in
     `platforms/gke/base/core/custom_compute_class/templates/manifests/tpu/v6e/custom-compute-tpu-v6e-2x2.yaml`
     before applying `custom_compute_class`.
   - **Storage**: Dedicated Cloud Storage bucket mounted via the GKE Cloud
@@ -49,7 +55,7 @@ flowchart LR
   ```shell
   export TF_PLUGIN_CACHE_DIR="${ACP_REPO_DIR}/.terraform.d/plugin-cache"
   cd "${ACP_REPO_DIR}/platforms/gke/base/use-cases/training-ref-arch/terraform/sft-tpu-torchtitan-single-host" && \
-  rm -rf .terraform/ terraform.tfstate* && \
+  rm -rf .terraform/ && \
   terraform init && \
   terraform plan -input=false -out=tfplan && \
   terraform apply -input=false tfplan && \
@@ -61,7 +67,7 @@ flowchart LR
   ```shell
   export TF_PLUGIN_CACHE_DIR="${ACP_REPO_DIR}/.terraform.d/plugin-cache"
   cd "${ACP_REPO_DIR}/platforms/gke/base/use-cases/training-ref-arch/terraform/images/tpu/torchtitan_sft" && \
-  rm -rf .terraform/ terraform.tfstate* && \
+  rm -rf .terraform/ && \
   terraform init && \
   terraform plan -input=false -out=tfplan && \
   terraform apply -input=false tfplan && \
@@ -77,7 +83,7 @@ flowchart LR
   source "${ACP_REPO_DIR}/platforms/gke/base/use-cases/training-ref-arch/terraform/_shared_config/scripts/set_environment_variables.sh"
   ```
 
-- Render the Kustomize runtime environment file:
+- Render the Kustomize runtime environment and `SecretProviderClass` manifests:
 
   ```shell
   "${ACP_REPO_DIR}/platforms/gke/base/use-cases/training-ref-arch/kubernetes-manifests/sft-tpu-torchtitan-single-host/configure_job.sh"
@@ -114,12 +120,18 @@ flowchart LR
 
 Measured with `google/gemma-4-12B-it` (`11.96B` total parameters, `60.16M`
 trainable rank-16 LoRA parameters across `wqkv, wo, w1, w2, w3`),
-`torch==2.15.0`, `torch_tpu==0.3.0`, and `libtpu==0.0.51`:
+`torch==2.15.0`, `torch_tpu==0.3.0`, `libtpu==0.0.51`, and
+`torchtitan@e7c59538`:
 
 | Tokens / Chip / Step | Global Tokens / Step | Steady Step Time | Throughput / Chip | Peak HBM / Chip (`31.24 GiB` max) |
 | :------------------- | :------------------- | :--------------- | :---------------- | :-------------------------------- |
 | `2,048`              | `8,192`              | `0.61 s`         | `3,358 tok/s`     | `22.5 GiB`                        |
-| `8,192`              | `32,768`             | `2.11 s`         | `3,881 tok/s`     | `24.9 GiB`                        |
+| `8,192`[^1]          | `32,768`             | `2.11 s`         | `3,881 tok/s`     | `24.9 GiB`                        |
+
+[^1]:
+    Measured on a `v6e-4` TPU VM with `torch==2.15.0`, `torch_tpu==0.3.0`,
+    `libtpu==0.0.50`, and `torchtitan@a83bff73` (`65.57M` LoRA parameters across
+    separate `wq, wkv, wo, w1, w2, w3`).
 
 ## Clean up
 
@@ -135,7 +147,7 @@ trainable rank-16 LoRA parameters across `wqkv, wo, w1, w2, w3`),
   ```shell
   export TF_PLUGIN_CACHE_DIR="${ACP_REPO_DIR}/.terraform.d/plugin-cache"
   cd "${ACP_REPO_DIR}/platforms/gke/base/use-cases/training-ref-arch/terraform/sft-tpu-torchtitan-single-host" && \
-  rm -rf .terraform/ terraform.tfstate* && \
+  rm -rf .terraform/ && \
   terraform init && \
   terraform destroy -auto-approve
   ```

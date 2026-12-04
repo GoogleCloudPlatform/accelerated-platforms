@@ -30,4 +30,16 @@ fi
 # shellcheck disable=SC1091
 source "${MY_PATH}/../../terraform/_shared_config/scripts/set_environment_variables.sh"
 
+secret_version_found=$(
+  gcloud secrets versions list "${huggingface_hub_access_token_read_secret_manager_secret_name}" \
+    --project="${huggingface_secret_manager_project_id}" \
+    --filter="state=ENABLED" \
+    --format="value(name)" 2>/dev/null | wc -l
+)
+if [[ "${secret_version_found}" -eq 0 ]]; then
+  echo "ERROR: Hugging Face Hub read token secret '${huggingface_hub_access_token_read_secret_manager_secret_name}' has no enabled version in project '${huggingface_secret_manager_project_id}'." >&2
+  exit 1
+fi
+
 envsubst < "${MY_PATH}/base/templates/runtime.tpl.env" > "${MY_PATH}/base/runtime.env"
+envsubst < "${MY_PATH}/base/templates/secretproviderclass-huggingface-tokens.tpl.yaml" > "${MY_PATH}/base/secretproviderclass-huggingface-tokens.yaml"

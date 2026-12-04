@@ -62,7 +62,7 @@ DEFAULT_LORA_ALPHA = 32.0
 def _verify_lora_trainable_and_attention(
     optimizers: Any, model_parts: list[Any], parallel_dims: Any
 ) -> None:
-    """Asserts that only LoRA adapters are trainable, QKV adapters are live, and sliding-window attention stays active."""
+    """Asserts LoRA trainability, live QKV adapters, and sliding-window attention."""
     trainable, frozen = 0, 0
     unexpected_trainable: list[str] = []
     plain_attention_layers: list[str] = []
@@ -133,11 +133,13 @@ def _verify_lora_trainable_and_attention(
 def pin_inner_attention(model_config: Any) -> int:
     """Replaces ``ScaledDotProductInnerAttention.Config`` prior to ``LoRAConverter``.
 
-    ``LoRAConverter`` wraps unadapted ``Configurable.Config`` nodes in dynamic
-    ``_Frozen*`` subclasses, which causes exact ``type(...) is`` checks inside
-    ``Gemma4Attention`` to miss and fall back to causal-only attention. Pinning
+    Work around google-pytorch/torchtitan#284: ``LoRAConverter`` wraps
+    unadapted ``Configurable.Config`` nodes in dynamic ``_Frozen*`` subclasses,
+    causing exact ``type(...) is`` checks inside ``Gemma4Attention`` to miss
+    and fall back to causal-only attention. Pinning
     ``SlidingWindowScaledDotProductAttention.Config`` beforehand preserves both
-    sliding-window and packed-sequence document masks.
+    sliding-window and packed-sequence document masks. Remove once
+    ``TORCHTITAN_COMMIT`` includes the fix.
     """
     pinned = 0
     for layer in model_config.layers:
@@ -154,7 +156,12 @@ def pin_inner_attention(model_config: Any) -> int:
 
 
 def pin_fused_loss_head(model_config: Any) -> None:
-    """Swaps ``SoftCappedLinear.Config`` for ``FusedLossLinearWrapper.Config`` before LoRA."""
+    """Swaps ``SoftCappedLinear.Config`` for ``FusedLossLinearWrapper.Config``.
+
+    Work around google-pytorch/torchtitan#284 so ``LoRAConverter`` freezing
+    does not block Pallas fused cross-entropy head matching. Remove once
+    ``TORCHTITAN_COMMIT`` includes the fix.
+    """
     head = model_config.lm_head
     model_config.lm_head = derive(
         head,
@@ -172,10 +179,11 @@ def build_gemma4_spec(
     expect_initial_hf_load: bool = True,
     fused_loss: bool = True,
 ) -> Any:
-    """Builds a Gemma 4 ``ModelSpec`` with optional LoRA adapters and TPU kernel pins."""
-    # TpuPackedQKVLinear reads wqkv_packed.weight directly via F.linear and
-    # bypasses LoRALinear.forward; keep FusedQKVLinear/FusedQKVLinearKeqV for
-    # LoRA runs and enable packed QKV for full-parameter SFT.
+    """Builds a Gemma 4 ``ModelSpec`` with optional LoRA and TPU kernel pins."""
+    # Work around google-pytorch/torchtitan#285: TpuPackedQKVLinear reads
+    # wqkv_packed.weight directly via F.linear and bypasses LoRALinear.forward.
+    # Keep FusedQKVLinear/FusedQKVLinearKeqV for LoRA runs and enable packed
+    # QKV for full-parameter SFT until TORCHTITAN_COMMIT includes the fix.
     converters = [TpuPackedQKVConverter.Config()] if lora_rank == 0 else None
     spec = g4.model_registry(
         flavor,

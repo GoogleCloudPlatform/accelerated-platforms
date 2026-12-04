@@ -46,6 +46,10 @@ replacements:
           - metadata.namespace
         select:
           kind: ConfigMap
+      - fieldPaths:
+          - metadata.namespace
+        select:
+          kind: SecretProviderClass
   - source:
       fieldPath: data.TRAINING_KUBERNETES_SERVICE_ACCOUNT
       kind: ConfigMap
@@ -62,6 +66,15 @@ replacements:
     targets:
       - fieldPaths:
           - spec.template.spec.volumes.[name=gcs-output].csi.volumeAttributes.bucketName
+        select:
+          kind: Job
+  - source:
+      fieldPath: metadata.name
+      kind: SecretProviderClass
+      name: huggingface-token-read
+    targets:
+      - fieldPaths:
+          - spec.template.spec.volumes.[name=huggingface-token].csi.volumeAttributes.secretProviderClass
         select:
           kind: Job
 

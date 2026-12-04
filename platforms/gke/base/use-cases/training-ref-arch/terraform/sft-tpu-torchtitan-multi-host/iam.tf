@@ -29,12 +29,6 @@ resource "google_storage_bucket_iam_member" "sft_dataset_gcsfuse" {
   role   = local.cluster_gcsfuse_user_role
 }
 
-resource "google_storage_bucket_iam_member" "hub_models_gcsfuse" {
-  bucket = data.google_storage_bucket.hub_models.name
-  member = local.sft_tpu_torchtitan_multi_host_ksa_member
-  role   = local.cluster_gcsfuse_user_role
-}
-
 resource "google_secret_manager_secret_iam_member" "hub_access_token_read" {
   member    = local.sft_tpu_torchtitan_multi_host_ksa_member
   project   = data.google_secret_manager_secret.hub_access_token_read.project

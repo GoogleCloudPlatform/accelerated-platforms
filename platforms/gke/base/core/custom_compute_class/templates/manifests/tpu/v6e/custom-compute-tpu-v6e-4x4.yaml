@@ -31,13 +31,10 @@ spec:
     #   reservations:
     #     affinity: Specific
     #     specific:
-    #       - name: <RESERVATION_NAME>
-    #         zones:
-    #           - <ZONE>
+    #       - name: tpu-v6e-slice-specific
+    #         reservationBlock:
+    #           name: <RESERVATION_NAME>
     #   spot: false
-    #   storage:
-    #     bootDiskSize: 200
-    #     bootDiskType: hyperdisk-balanced
     #   tpu:
     #     count: 4
     #     topology: 4x4
@@ -47,9 +44,6 @@ spec:
     - machineType: ct6e-standard-4t
       maxPodsPerNode: 32
       spot: false
-      storage:
-        bootDiskSize: 200
-        bootDiskType: hyperdisk-balanced
       tpu:
         count: 4
         topology: 4x4
@@ -63,9 +57,6 @@ spec:
       machineType: ct6e-standard-4t
       maxPodsPerNode: 32
       maxRunDurationSeconds: 604800
-      storage:
-        bootDiskSize: 200
-        bootDiskType: hyperdisk-balanced
       tpu:
         count: 4
         topology: 4x4
@@ -79,9 +70,6 @@ spec:
       machineType: ct6e-standard-4t
       maxPodsPerNode: 32
       maxRunDurationSeconds: 86400
-      storage:
-        bootDiskSize: 200
-        bootDiskType: hyperdisk-balanced
       tpu:
         count: 4
         topology: 4x4
@@ -91,9 +79,6 @@ spec:
     - machineType: ct6e-standard-4t
       maxPodsPerNode: 32
       spot: true
-      storage:
-        bootDiskSize: 200
-        bootDiskType: hyperdisk-balanced
       tpu:
         count: 4
         topology: 4x4

@@ -27,3 +27,4 @@ configurations:
 resources:
   - job.yaml
   - configmap-script.yaml
+  - secretproviderclass-huggingface-tokens.yaml

@@ -17,11 +17,6 @@ data "google_secret_manager_secret" "hub_access_token_read" {
   secret_id = local.huggingface_hub_access_token_read_secret_manager_secret_name
 }
 
-data "google_storage_bucket" "hub_models" {
-  name    = local.huggingface_hub_models_bucket_name
-  project = local.huggingface_hub_models_bucket_project_id
-}
-
 resource "google_storage_bucket" "sft_dataset" {
   name     = local.sft_tpu_torchtitan_multi_host_dataset_bucket_name
   project  = local.sft_tpu_torchtitan_multi_host_project_id

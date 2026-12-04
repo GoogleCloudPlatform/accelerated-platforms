@@ -25,9 +25,10 @@ from torch.distributed.checkpoint._consolidate_hf_safetensors import (
 )
 from torchtitan.components.checkpointer import dcp as dcp_module
 
-# Work around google-pytorch/torchtitan dcp.py commenting out the
+# Work around google-pytorch/torchtitan#288: dcp.py comments out the
 # consolidate_safetensors_files_on_every_rank import while calling it on
-# multi-shard Hugging Face checkpoint exports.
+# multi-shard Hugging Face checkpoint exports. Remove once TORCHTITAN_COMMIT
+# includes the fix.
 if not hasattr(dcp_module, "consolidate_safetensors_files_on_every_rank"):
     dcp_module.consolidate_safetensors_files_on_every_rank = (  # type: ignore[attr-defined]
         consolidate_safetensors_files_on_every_rank

@@ -83,7 +83,7 @@ class LoraExportAdapter(Gemma4StateDictAdapter):
         is_lora_a: bool,
         suffix: str,
     ) -> dict[str, Any]:
-        """Splits a fused ``wqkv`` LoRA tensor into HF ``q_proj``/``k_proj``/``v_proj``."""
+        """Splits a fused ``wqkv`` LoRA tensor into HF ``q``/``k``/``v`` projections."""
         if layer_idx not in self._qkv_layer_specs:
             raise KeyError(
                 f"Missing fused QKV geometry for layer {layer_idx}; "

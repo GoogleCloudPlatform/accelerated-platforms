@@ -23,7 +23,6 @@ import time
 from typing import Any
 
 import datasets
-import safetensors.torch
 import torch
 import torch.nn.functional as F
 import transformers
@@ -33,8 +32,7 @@ from torchtitan_tpu_sft.data import (
     format_chat_sample,
     shared_prefix_length,
 )
-
-PEFT_PREFIX = "base_model.model."
+from torchtitan_tpu_sft.merge_lora import load_adapter, pair_adapters
 
 
 def build_examples(
@@ -92,18 +90,9 @@ def _load_peft_pairs(
         os.path.join(adapter_dir, "adapter_config.json"), encoding="utf-8"
     ) as cfg_file:
         cfg = json.load(cfg_file)
-    tensors = safetensors.torch.load_file(
-        os.path.join(adapter_dir, "adapter_model.safetensors")
-    )
-    halves: dict[str, dict[str, torch.Tensor]] = {}
-    for key, value in tensors.items():
-        name = key[len(PEFT_PREFIX) :]
-        for tag in ("A", "B"):
-            suffix = f".lora_{tag}.weight"
-            if name.endswith(suffix):
-                weight_key = name[: -len(suffix)] + ".weight"
-                halves.setdefault(weight_key, {})[tag] = value.float()
-    pairs = {k: (v["A"], v["B"]) for k, v in halves.items()}
+    lora = load_adapter(os.path.join(adapter_dir, "adapter_model.safetensors"))
+    raw_pairs = pair_adapters(lora)
+    pairs = {k: (a.float(), b.float()) for k, (a, b) in raw_pairs.items()}
     return pairs, float(cfg["lora_alpha"]) / int(cfg["r"])
 
 

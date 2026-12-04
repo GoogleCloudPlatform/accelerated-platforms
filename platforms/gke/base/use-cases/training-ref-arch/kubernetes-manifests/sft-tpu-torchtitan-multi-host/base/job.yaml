@@ -67,7 +67,6 @@ spec:
                     - -c
                     - |
                       sysctl -w vm.max_map_count=8388608
-                      rm -f /tmp/libtpu_lockfile
               containers:
                 - name: sft-trainer
                   image: replaced-by-kustomize
@@ -92,12 +91,6 @@ spec:
                       valueFrom:
                         fieldRef:
                           fieldPath: metadata.labels['jobset.sigs.k8s.io/jobset-name']
-                    - name: HF_TOKEN
-                      valueFrom:
-                        secretKeyRef:
-                          key: token
-                          name: hf-secret
-                          optional: true
                   resources:
                     limits:
                       google.com/tpu: "4"
@@ -115,6 +108,9 @@ spec:
                       name: dshm
                     - mountPath: /gcs
                       name: gcs-output
+                    - mountPath: /var/run/secrets/huggingface.co
+                      name: huggingface-token
+                      readOnly: true
               volumes:
                 - configMap:
                     defaultMode: 0755
@@ -131,3 +127,9 @@ spec:
                       hostNetworkPodKSA: "true"
                       mountOptions: "implicit-dirs,metadata-cache:ttl-secs:0,file-cache:max-size-mb:32768,file-cache:enable-parallel-downloads:true"
                   name: gcs-output
+                - csi:
+                    driver: secrets-store-gke.csi.k8s.io
+                    readOnly: true
+                    volumeAttributes:
+                      secretProviderClass: replaced-by-kustomize
+                  name: huggingface-token

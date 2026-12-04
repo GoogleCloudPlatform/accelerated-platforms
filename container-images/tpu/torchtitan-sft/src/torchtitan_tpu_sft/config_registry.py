@@ -62,7 +62,7 @@ DEFAULT_LORA_ALPHA = 32.0
 def _verify_lora_trainable_and_attention(
     optimizers: Any, model_parts: list[Any], parallel_dims: Any
 ) -> None:
-    """Asserts LoRA trainability, live QKV adapters, and sliding-window attention."""
+    """Verifies LoRA gradients, live QKV adapters, and sliding-window attention."""
     trainable, frozen = 0, 0
     unexpected_trainable: list[str] = []
     plain_attention_layers: list[str] = []

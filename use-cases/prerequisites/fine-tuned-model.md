@@ -24,7 +24,6 @@ modified for that environment.
 
   > NOTE: Due to the limitations of Cloud Shell’s storage and the size of our
   > model we need to run this job to perform the transfer to GCS on the cluster.
-
   - Get credentials for the GKE cluster
 
     ```sh

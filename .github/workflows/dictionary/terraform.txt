@@ -16,6 +16,7 @@ realpath
 rrdatas
 setproduct
 setsubtract
+setunion
 startswith
 strcontains
 templatefile

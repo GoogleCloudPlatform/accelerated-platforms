@@ -14,9 +14,11 @@ unit tests of the module are in
   cd accelerated-platforms
   ```
 
-- Install the requirements
+- Create a virtual environment and install the requirements
 
   ```
+  python3.12 -m venv .venv && \
+  source .venv/bin/activate && \
   pip install --no-cache-dir -r requirements.txt
   ```
 

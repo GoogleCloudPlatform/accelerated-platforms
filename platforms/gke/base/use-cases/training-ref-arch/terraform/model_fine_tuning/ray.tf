@@ -114,6 +114,7 @@ EOT
   }
 
   triggers_replace = {
+    content_sha256        = local_file.ray_cluster_manifests.content_sha256
     manifests_dir         = local.ray_cluster_manifests_directory
     version_manifests_dir = local.ray_cluster_version_manifests_directory
     version               = local.ray_helm_ray_cluster_chart_version

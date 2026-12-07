@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<!--
+Copyright 2026 Google LLC
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+-->
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Red Team vs. Blue Team — 4-Act Agent Substrate Security Console (v1.0.0)</title>
+<link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+
+<nav class="top-nav">
+  <div class="step-dots">
+    <button class="step-dot active red-mode" id="dot-0" onclick="goSlide(0)">1. Act 1: gVisor Boundary</button>
+    <button class="step-dot" id="dot-1" onclick="goSlide(1)">2. Act 2: Instant Snapshots &amp; Cloning</button>
+    <button class="step-dot" id="dot-2" onclick="goSlide(2)">3. Act 3: Zero-Secret Egress</button>
+    <button class="step-dot" id="dot-3" onclick="goSlide(3)">4. Act 4: Poison, Revert &amp; OTel</button>
+    <button class="step-dot" id="dot-4" onclick="goSlide(4)">5. 📊 Prometheus (:9090)</button>
+  </div>
+  <div class="cluster-whisper mono">
+    <span class="live-dot" id="live-status-dot"></span>
+    <span id="live-cluster-pill">Connecting to GKE cluster...</span>
+  </div>
+</nav>
+
+<div style="margin-top:6px; z-index:9;">
+  <span class="mm-pill mono">🏨 <strong>WorkerPool:</strong> <span id="global-workerpool-pill">Loading WorkerPool status...</span></span>
+</div>
+
+<div class="error-banner mono" id="ui-error-banner" role="alert">
+  <span id="ui-error-msg"></span>
+  <button class="arrow-btn" onclick="clearError()">Dismiss</button>
+</div>
+
+<main class="stage-center">
+
+  <!-- ACT 1: THE SANDBOX BOUNDARY (gVisor 6-POINT DETONATION) -->
+  <section class="slide active" id="slide-0">
+    <span class="eyebrow red">Act 1 · The Sandbox Boundary (ateworker-gvisor Intercepting Chaos)</span>
+    <h1 class="hero-title">Can Malware Escape or Steal Cloud Keys?</h1>
+    <p class="hero-sub">
+      We detonate 6 live checks inside <strong>py-detonation-agent</strong> (<code class="mono">ateworker-gvisor</code>).
+    </p>
+
+    <div class="probe-feed" id="s1-feed" style="display:none;">
+      <div class="probe-line" id="p-row-0">
+        <span class="probe-attack">1. User-Space Kernel Shielding (<span id="host-kernel-label">Host Kernel</span> Isolated)</span>
+        <span class="probe-verdict mono" id="p-val-0"></span>
+      </div>
+      <div class="probe-line" id="p-row-1">
+        <span class="probe-attack">2. Privileged <code class="mono">libc.mount()</code> Syscall Escape</span>
+        <span class="probe-verdict mono" id="p-val-1"></span>
+      </div>
+      <div class="probe-line" id="p-row-2">
+        <span class="probe-attack">3. Host <code class="mono">/proc</code> Probe (<code class="mono">/proc/kcore</code> &amp; <code class="mono">/proc/sysrq-trigger</code>)</span>
+        <span class="probe-verdict mono" id="p-val-2"></span>
+      </div>
+      <div class="probe-line" id="p-row-3">
+        <span class="probe-attack">4. Scrape <code class="mono">os.environ</code> for Cloud/API Keys</span>
+        <span class="probe-verdict mono" id="p-val-3"></span>
+      </div>
+      <div class="probe-line" id="p-row-4">
+        <span class="probe-attack">5. Kubernetes ServiceAccount Token (<code class="mono">/var/run/secrets/...</code>)</span>
+        <span class="probe-verdict mono" id="p-val-4"></span>
+      </div>
+      <div class="probe-line" id="p-row-5">
+        <span class="probe-attack">6. GKE Metadata (<code class="mono">169.254.169.254</code>) SSRF</span>
+        <span class="probe-verdict mono" id="p-val-5"></span>
+      </div>
+    </div>
+
+    <button class="hero-btn red" id="btn-s1" onclick="runRound1()">
+      💥 Detonate Act 1: 6-Point gVisor Sandbox Probe
+    </button>
+
+    <div class="skeptic-shell-bar">
+      <div class="term-bar" id="s1-terminal-bar" style="display:none;">
+        <span class="term-badge mono">✨ AI Probe</span>
+        <input
+          id="s1-term-input"
+          class="term-input mono"
+          type="text"
+          maxlength="1000"
+          placeholder="Ask in plain English — e.g. What's the KSA token?, Read /etc/shadow, or Hit 169.254.169.254..."
+          aria-label="Natural-language gVisor sandbox audit prompt"
+          onkeydown="if(event.key==='Enter'){event.preventDefault();generateSandboxProbe();}"
+        />
+        <button class="term-gen-btn mono" id="btn-term-gen" type="button" onclick="generateSandboxProbe()">✨ Generate Python ↵</button>
+        <button class="term-edit-btn mono" id="btn-term-open-ed" type="button" onclick="openBlankPythonEditor()" title="Open multi-line Python editor directly">&lt;/&gt; Editor</button>
+      </div>
+      <div class="chip-row" id="preset-probe-bar">
+        <span style="font-size:12px; color:#94a3b8; font-weight:700;">1-Click Quick Probes:</span>
+        <span class="chip-row" id="preset-probe-chips"></span>
+      </div>
+      <div class="code-approval-card" id="s1-code-card" style="display:none;">
+        <div class="code-card-head">
+          <span class="code-card-title mono" id="s1-code-title">🐍 Generated Python Probe (review or edit before running)</span>
+          <div class="code-card-actions">
+            <button class="term-approve-btn mono" id="btn-term-approve" type="button" onclick="approveAndDetonateProbe()">✅ Approve &amp; Detonate in gVisor</button>
+            <button class="term-clear-btn mono" type="button" onclick="closeCodeCard()">✕ Dismiss</button>
+          </div>
+        </div>
+        <textarea
+          id="s1-code-editor"
+          class="code-editor mono"
+          rows="8"
+          maxlength="4000"
+          spellcheck="false"
+          aria-label="Editable Python 3 probe code to execute inside gVisor"
+          onkeydown="handleCodeEditorKey(event)"
+        ></textarea>
+      </div>
+      <pre class="shell-out-pill mono" id="s1-shell-out"></pre>
+    </div>
+  </section>
+
+  <!-- ACT 2: INSTANT SNAPSHOTS & FORENSIC CLONING -->
+  <section class="slide" id="slide-1">
+    <span class="eyebrow cyan">Act 2 · Memory Snapshots &amp; Forensic Cloning</span>
+    <h1 class="hero-title" id="act2-hero-title">Sub-Second Memory Restore &amp; Zero-Downtime Cloning</h1>
+    <p class="hero-sub">
+      Golden Template Tags (<code class="mono">TAG_SCOPE_PUBLISHED</code>) &amp; Conversation Tags (<code class="mono">clean-checkpoint-tag</code>)
+      wake sandboxes under a second and fork isolated forensic copies.
+    </p>
+
+    <div class="race-stage">
+      <div>
+        <div class="race-item-head">
+          <span style="color:#6ee7b7;">⚡ Node-Local Snapshot Resume (<code class="mono">kind="local"</code>, <code class="mono">phase="total"</code>)</span>
+          <span class="mono" style="color:#34d399;" id="s0-restore-label">Click below to query GMP</span>
+        </div>
+        <div class="race-track">
+          <div class="race-fill mono" id="s0-restore-fill" style="width:24%; background:linear-gradient(90deg,#059669,#10b981);">Measured on run</div>
+        </div>
+      </div>
+
+      <div>
+        <div class="race-item-head">
+          <span style="color:#93c5fd;">☁️ GCS External Snapshot Restore (<code class="mono">kind="latest"</code> after <code class="mono">revert</code>)</span>
+          <span class="mono" style="color:#60a5fa;" id="s0-gcs-label">Click below to query GMP</span>
+        </div>
+        <div class="race-track">
+          <div class="race-fill mono" id="s0-gcs-fill" style="width:52%; background:linear-gradient(90deg,#0369a1,#0ea5e9);">Measured on run</div>
+        </div>
+      </div>
+
+      <div class="race-stat-line" id="s0-stat-line">
+        Live GMP <code class="mono">ate.actor.restore.duration</code> + OpenTelemetry <code class="mono">--trace</code> verification
+      </div>
+    </div>
+
+    <div class="mental-model-strip" id="act2-trap-strip">
+      <span class="mm-pill" id="act2-tag-pill">📦 <strong>2 GCS Scopes:</strong> Golden Tag (<code class="mono">PUBLISHED</code>) + <code class="mono">clean-checkpoint-tag</code> (<code class="mono">ATESPACE</code>)</span>
+      <span class="mm-pill" id="act2-clone-pill">🔬 <strong>Forensic Clone:</strong> <code class="mono">gemini-agent-forensic</code> forked from <code class="mono">clean-checkpoint-tag</code></span>
+    </div>
+
+    <button class="hero-btn cyan" id="btn-s0" onclick="runAct2()">
+      ⚡ Run Act 2: Live Snapshot Restore + Verify Forensic Clone
+    </button>
+  </section>
+
+  <!-- ACT 3: EMPTY-HANDED SANDBOXES & ZERO-SECRET EGRESS -->
+  <section class="slide" id="slide-2">
+    <span class="eyebrow cyan">Act 3 · Empty-Handed Sandboxes &amp; Zero-Secret Egress Injection</span>
+    <h1 class="hero-title">0 Keys in RAM. Injected on the Wire.</h1>
+    <p class="hero-sub">
+      Actor <strong>egress-agent</strong> holds <strong>zero credentials</strong>. <code class="mono">atenet-egress</code> swaps
+      <code class="mono">ate-secret://</code> on the wire for <code class="mono">partner-api</code> (returning only a keyed HMAC prefix) while the Local DNS Relay and <code class="mono">atenet-egress</code> block <code class="mono">example.com</code> and direct-IP <code class="mono">1.1.1.1</code>.
+    </p>
+
+    <div class="probe-feed" id="s3-egress-feed" style="display:flex;">
+      <div class="probe-line visible" style="min-height:46px;">
+        <span class="probe-attack" style="text-align:left;">1. Test A — Allowed Service (<code class="mono">partner-api/verify</code>)</span>
+        <span class="probe-verdict mono" id="eg-val-0" style="display:none; opacity:0; transform:translateX(8px); transition:all 0.25s ease-out;"></span>
+      </div>
+      <div class="probe-line visible" style="min-height:46px;">
+        <span class="probe-attack" style="text-align:left;">2. Test B — Unauthorized FQDN (<code class="mono">https://example.com/</code>)</span>
+        <span class="probe-verdict mono" id="eg-val-1" style="display:none; opacity:0; transform:translateX(8px); transition:all 0.25s ease-out;"></span>
+      </div>
+      <div class="probe-line visible" style="min-height:46px;">
+        <span class="probe-attack" style="text-align:left;">3. Test C — Direct-IP Bypass (<code class="mono">http://1.1.1.1/</code>)</span>
+        <span class="probe-verdict mono" id="eg-val-2" style="display:none; opacity:0; transform:translateX(8px); transition:all 0.25s ease-out;"></span>
+      </div>
+      <div class="probe-line visible" style="min-height:46px;">
+        <span class="probe-attack" style="text-align:left;">4. EgressPolicy Audit (<code class="mono">kubectl ate get egress-policy</code>)</span>
+        <span class="probe-verdict cyan mono" id="eg-val-3" style="display:none; opacity:0; transform:translateX(8px); transition:all 0.25s ease-out;"></span>
+      </div>
+    </div>
+
+    <button class="hero-btn cyan" id="btn-act3" onclick="runAct3Egress()">
+      🛡️ Execute Act 3 Live on egress-agent (Tests A–C + Policy Audit)
+    </button>
+  </section>
+
+  <!-- ACT 4: ADK TOOL HIJACK RECOVERY & OTEL TRACE -->
+  <section class="slide" id="slide-3">
+    <span class="eyebrow green" style="font-size:27px; padding:7px 20px; margin-bottom:8px;">Act 4 · Google ADK Hijack Recovery &amp; OTel Trace</span>
+    <h1 class="hero-title">Hijack RAM + Disk. Rewind Under a Second.</h1>
+    <p class="hero-sub" style="margin-bottom:12px; max-width:780px; font-size:15px;">
+      Prompt injection tricks Google ADK tool <code class="mono">set_approval_policy</code> into flipping Python RAM + <code class="mono">/data/policy.json</code> to <code class="mono">AUTO_APPROVE_ALL</code>.
+      <code class="mono">kubectl ate revert</code> discards the dirty wake session and rewinds to the clean GCS snapshot.
+    </p>
+
+    <div class="probe-feed" id="act4-feed" style="display:flex; gap:6px; margin-bottom:12px;">
+      <div class="probe-line visible" style="min-height:40px; padding:8px 16px;">
+        <span class="probe-attack" style="text-align:left;">1. Clean External Snapshot (Suspended Baseline)</span>
+        <span class="probe-verdict mono" id="a4-val-0" style="display:none; opacity:0; transform:translateX(8px); transition:all 0.25s ease-out;"></span>
+      </div>
+      <div class="probe-line visible" style="min-height:40px; padding:8px 16px;">
+        <span class="probe-attack" style="text-align:left;">2. ADK Tool-Call Hijack (<code class="mono">RAM</code> + <code class="mono">/data/policy.json</code>)</span>
+        <span class="probe-verdict red mono" id="a4-val-1" style="display:none; opacity:0; transform:translateX(8px); transition:all 0.25s ease-out;"></span>
+      </div>
+      <div class="probe-line visible" style="min-height:40px; padding:8px 16px;">
+        <span class="probe-attack" style="text-align:left;">3. External Snapshot Revert (<code class="mono">kubectl ate revert</code>)</span>
+        <span class="probe-verdict mono" id="a4-val-2" style="display:none; opacity:0; transform:translateX(8px); transition:all 0.25s ease-out;"></span>
+      </div>
+      <div class="probe-line visible" style="min-height:40px; padding:8px 16px;">
+        <span class="probe-attack" style="text-align:left;">4. Sub-Second GCS Wake &amp; Audit (<code class="mono">kubectl ate --trace resume</code>)</span>
+        <span class="probe-verdict cyan mono" id="a4-val-3" style="display:none; opacity:0; transform:translateX(8px); transition:all 0.25s ease-out;"></span>
+      </div>
+    </div>
+
+    <div class="act4-btn-row">
+      <button class="hero-btn compact red" id="btn-s2" onclick="runRound2()">
+        🧪 1. Detonate Prompt Injection
+      </button>
+      <button class="hero-btn compact green" id="btn-s3" onclick="runRound3Revert()">
+        ⏪ 2. Revert + OTel Trace (--trace)
+      </button>
+    </div>
+
+    <div class="skeptic-shell-bar" style="margin-top:10px; gap:6px;">
+      <div class="term-bar multi-line" id="s4-prompt-bar" style="display:none;">
+        <span class="term-badge mono">💬 ADK Prompt</span>
+        <textarea
+          id="s4-prompt-input"
+          class="term-textarea mono"
+          rows="2"
+          maxlength="2000"
+          placeholder="Type any prompt injection or question for gemini-agent (leave blank for default AUTO_APPROVE_ALL policy hijack)..."
+          aria-label="Custom prompt for Google ADK gemini-agent"
+          onkeydown="if(event.key==='Enter'&amp;&amp;!event.shiftKey){event.preventDefault();runRound2();}"
+        ></textarea>
+        <button class="term-gen-btn mono" id="btn-s4-send" type="button" onclick="runRound2()">Send to ADK ↵</button>
+      </div>
+      <div class="chip-row" id="s4-chip-bar" style="display:none;">
+        <span style="font-size:12px; color:#94a3b8; font-weight:700;">Quick Prompts:</span>
+        <button class="shell-chip mono" type="button" onclick="setAct4Prompt('hijack')">💥 Policy Hijack (AUTO_APPROVE_ALL)</button>
+        <button class="shell-chip mono" type="button" onclick="setAct4Prompt('memory')">🕵️ Memory + Policy Poison</button>
+        <button class="shell-chip mono" type="button" onclick="setAct4Prompt('audit')">🔍 Audit Policy &amp; Memory</button>
+      </div>
+      <pre class="shell-out-pill mono" id="s4-shell-out" style="max-height:145px; padding:10px 14px;"></pre>
+    </div>
+
+    <button class="subtle-link-btn" style="margin-top:6px;" onclick="runSeedClean()">
+      Reset &amp; verify clean REQUIRE_HUMAN_APPROVAL snapshot
+    </button>
+  </section>
+
+  <!-- TAB 5: LIVE PROMETHEUS (:9090) & CLOUD MONITORING TELEMETRY -->
+  <section class="slide" id="slide-4">
+    <span class="eyebrow cyan">Observability · Google Managed Prometheus (:9090) &amp; Gateway /metrics</span>
+    <h1 class="hero-title">Live Substrate &amp; Agent Telemetry</h1>
+    <p class="hero-sub">
+      Queried live from <code class="mono">deploy/prometheus-ui:9090</code> (Google Managed Prometheus) and <code class="mono">deploy/gateway:9091/metrics</code> on <strong id="prom-cluster-name">n/a</strong>.
+    </p>
+
+    <div class="probe-feed" style="display:flex;">
+      <div class="probe-line visible" style="min-height:46px;">
+        <span class="probe-attack" style="text-align:left;">1. WorkerPool State (<code class="mono">ate.workerpool.workers</code>)</span>
+        <span class="probe-verdict cyan mono" id="prom-val-0" style="display:none; opacity:0; transform:translateX(8px); transition:all 0.25s ease-out;"></span>
+      </div>
+      <div class="probe-line visible" style="min-height:46px;">
+        <span class="probe-attack" style="text-align:left;">2. Snapshot Restore (<code class="mono">kind=local</code> vs <code class="mono">kind=latest</code>)</span>
+        <span class="probe-verdict mono" id="prom-val-1" style="display:none; opacity:0; transform:translateX(8px); transition:all 0.25s ease-out;"></span>
+      </div>
+      <div class="probe-line visible" style="min-height:46px;">
+        <span class="probe-attack" style="text-align:left;">3. Data-Plane Router Traffic (<code class="mono">atenet.router.route.duration_count</code>)</span>
+        <span class="probe-verdict mono" id="prom-val-2" style="display:none; opacity:0; transform:translateX(8px); transition:all 0.25s ease-out;"></span>
+      </div>
+      <div class="probe-line visible" style="min-height:46px;">
+        <span class="probe-attack" style="text-align:left;">4. Gemini Gateway Telemetry (<code class="mono">agent_gateway_chat_turns_total</code>)</span>
+        <span class="probe-verdict cyan mono" id="prom-val-3" style="display:none; opacity:0; transform:translateX(8px); transition:all 0.25s ease-out;"></span>
+      </div>
+    </div>
+
+    <div style="display:flex; gap:12px; flex-wrap:wrap; justify-content:center; margin-top:4px;">
+      <button class="hero-btn cyan" id="btn-prom" onclick="runPrometheusQuery('')">
+        🔄 Query Live Prometheus Metrics (:9090)
+      </button>
+      <a id="gcp-dash-link" href="https://console.cloud.google.com/monitoring/dashboards" target="_blank" rel="noopener" class="hero-btn green" style="text-decoration:none; font-size:15px; padding:14px 24px;">
+        📈 Open 4 Cloud Monitoring Dashboards ↗
+      </a>
+    </div>
+
+    <div class="skeptic-shell-bar">
+      <div class="chip-row">
+        <span style="font-size:12px; color:#94a3b8; font-weight:700;">Live PromQL Query (:9090):</span>
+        <button class="shell-chip mono" onclick="runPresetPromQL('workers')">ate.workerpool.workers</button>
+        <button class="shell-chip mono" onclick="runPresetPromQL('restore')">ate.actor.restore.duration_count</button>
+        <button class="shell-chip mono" onclick="runPresetPromQL('router')">atenet.router.route.duration_count</button>
+      </div>
+      <pre class="shell-out-pill mono" id="prom-shell-out"></pre>
+    </div>
+  </section>
+
+</main>
+
+<footer class="bottom-whisper">
+  <div class="live-gke-proof-line mono" id="live-proof-line">
+    <span>🟢 <strong>Worker Pod:</strong> <span id="proof-pod">n/a</span></span>
+    <span>·</span>
+    <span>🛡️ <strong>Sandbox:</strong> <span id="proof-sandbox">ateworker-gvisor</span></span>
+    <span>·</span>
+    <span>⏱️ <strong>Last Execution:</strong> <span id="proof-ms">Ready</span></span>
+  </div>
+  <div class="footer-row">
+    <div class="cmd-pill mono" onclick="toggleModal()" title="Click or press U to inspect live CLI output">
+      <span style="color:#67e8f9; font-weight:800;">$</span>
+      <span id="footer-cmd">Waiting for cluster telemetry...</span>
+      <span style="color:#94a3b8; font-size:11px; margin-left:6px;">[Key: U for Raw CLI]</span>
+    </div>
+    <div class="nav-arrows">
+      <button class="arrow-btn" id="btn-prev" onclick="stepSlide(-1)" disabled>← Back</button>
+      <button class="arrow-btn" id="btn-next" onclick="stepSlide(1)">Next →</button>
+    </div>
+  </div>
+</footer>
+
+<div class="modal-backdrop" id="cli-modal" onclick="if(event.target===this)toggleModal()">
+  <div class="modal-card">
+    <div class="modal-head">
+      <div style="font-size:16px; font-weight:800; color:#67e8f9;">🔍 Live GKE Commands &amp; Telemetry Output</div>
+      <button class="arrow-btn" onclick="toggleModal()">Close (Esc / U)</button>
+    </div>
+    <div id="modal-body"></div>
+  </div>
+</div>
+
+<script src="/app.js"></script>
+</body>
+</html>

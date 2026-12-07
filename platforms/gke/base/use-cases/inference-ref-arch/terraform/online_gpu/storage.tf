@@ -12,6 +12,10 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+locals {
+  ira_online_gpu_pod_snapshots_enabled = coalesce(var.ira_online_gpu_pod_snapshots_enabled, var.cluster_addons_pod_snapshots_enabled)
+}
+
 data "google_storage_bucket" "hub_models" {
   name    = local.huggingface_hub_models_bucket_name
   project = local.huggingface_hub_models_bucket_project_id

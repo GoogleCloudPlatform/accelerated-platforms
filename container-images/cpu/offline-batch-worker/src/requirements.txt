@@ -1,2 +1,2 @@
-aiohttp==3.14.3
-google-cloud-storage==3.8.0
+aiohttp==3.14.5
+google-cloud-storage==3.17.3

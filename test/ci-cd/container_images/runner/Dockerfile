@@ -14,7 +14,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-ARG CRANE_VERSION="0.20.6"
+ARG CRANE_VERSION="0.22.1"
 # When updating GCLOUD_VERSION, update DOCKER_VERSION and KUSTOMIZE_VERSION
 # to match the docker and kustomize versions that are installed in Cloud Shell.
 ARG DOCKER_VERSION="28.4.0"

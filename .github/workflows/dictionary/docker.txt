@@ -1,5 +1,8 @@
+appuser
 buildx
 containerd
 dind
 healthcheck
+mediatypes
+nonroot
 opencontainers

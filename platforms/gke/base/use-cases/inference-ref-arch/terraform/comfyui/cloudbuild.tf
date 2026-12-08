@@ -24,7 +24,7 @@ resource "terraform_data" "submit_docker_build" {
   provisioner "local-exec" {
     command     = <<-EOT
 gcloud builds submit \
---config="platforms/gke/base/use-cases/inference-ref-arch/terraform/comfyui/src/cloudbuild.yaml" \
+--config="cloudbuild.yaml" \
 --gcs-source-staging-dir="${data.google_storage_bucket.cloudbuild_source.url}/source" \
 --project="${data.google_project.cluster.project_id}" \
 --quiet \
@@ -32,7 +32,7 @@ gcloud builds submit \
 --substitutions=_DOCKERFILE="${local.comfyui_dockerfile}",_DESTINATION="${local.image_destination}"
 EOT
     interpreter = ["bash", "-c"]
-    working_dir = local.acp_root
+    working_dir = "${path.module}/src"
   }
 
   triggers_replace = {

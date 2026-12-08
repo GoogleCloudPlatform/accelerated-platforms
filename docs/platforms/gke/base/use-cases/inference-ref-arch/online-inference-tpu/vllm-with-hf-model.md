@@ -158,7 +158,6 @@ This example is built on top of the
     | gemma-3-4b-it      | ✅  | ❌  |
     | gemma-3-27b-it     | ✅  | ✅  |
     | qwen3-32b          | ✅  | ✅  |
-
     - **v5e**:
 
       ```shell

@@ -58,7 +58,7 @@ resource "terraform_data" "submit_sglang_diffusers" {
   provisioner "local-exec" {
     command     = <<-EOT
 gcloud builds submit \
---config="cloudbuild.yaml" \
+--config="container-images/gpu/sglang-diffusers/cloudbuild.yaml" \
 --gcs-source-staging-dir="gs://${self.input.cloudbuild_source_bucket_name}/source" \
 --project="${self.input.cloudbuild_project_id}" \
 --quiet \
@@ -66,7 +66,7 @@ gcloud builds submit \
 --substitutions=_DESTINATION="${self.input.image_destination}"
 EOT
     interpreter = ["bash", "-c"]
-    working_dir = "${local.acp_root}/container-images/gpu/sglang-diffusers"
+    working_dir = self.input.acp_root
   }
 
   triggers_replace = {

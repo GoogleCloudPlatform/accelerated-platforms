@@ -48,12 +48,13 @@ native BF16 precision (`bytes_per_element = 2`).
   $$2 \times 60 \times 4,096 \times 2 = 983,040 \text{ bytes / token} \approx 983.04 \text{ KB / token} \approx 91.553 \text{ GiB per 100k tokens}$$
 - **Gemma 4-31B-IT (Method 2 Hybrid Exact Sum across 50 Local + 10 Global
   Layers)**:
-  - 50 Local Layers (16 KV heads × 256 head dim = 4,096 dim):
-    $2 \times 50 \times 4,096 \times 2 = 819,200 \text{ bytes}$
-  - 10 Global Layers (4 KV heads × 512 head dim = 2,048 dim):
-    $2 \times 10 \times 2,048 \times 2 = 81,920 \text{ bytes}$
-  - **Total Exact Bytes / Token** =
-    $819,200 + 81,920 = 901,120 \text{ bytes / token} \approx 901.12 \text{ KB / token} \approx 83.923 \text{ GiB per 100k tokens}$
+  - 50 Local Layers (16 KV heads × 256 head dim = 4,096 dim): $2 \times 50
+    \times 4,096 \times 2 = 819,200 \text{ bytes}$
+  - 10 Global Layers (4 KV heads × 512 head dim = 2,048 dim): $2 \times 10
+    \times 2,048 \times 2 = 81,920 \text{ bytes}$
+  - **Total Exact Bytes / Token** = $819,200 + 81,920 = 901,120 \text{ bytes /
+    token} \approx 901.12 \text{ KB / token} \approx 83.923 \text{ GiB per 100k
+    tokens}$
 
 #### Required Offload Memory by Token Count
 

@@ -53,13 +53,21 @@ steps:
       - "Configure the build environment"
 
   - args:
+      - "Verify KubeRay monitoring on Autopilot"
+    entrypoint: "test/ci-cd/scripts/platforms/gke/base/core/workloads/verify_kuberay_monitoring.sh"
+    id: "Verify KubeRay monitoring on Autopilot"
+    name: "${LOCATION}-docker.pkg.dev/${PROJECT_ID}/ci-cd/runner:latest"
+    waitFor:
+      - "Deploy platforms/gke/base/core full with Autopilot"
+
+  - args:
       - "Teardown platforms/gke/base/core full with Autopilot"
       - "test/ci-cd/scripts/platforms/gke/base/core/ap-full-teardown.sh"
     entrypoint: "test/ci-cd/scripts/platforms/gke/base/run_teardown_script.sh"
     id: "Teardown platforms/gke/base/core full with Autopilot"
     name: "${LOCATION}-docker.pkg.dev/${PROJECT_ID}/ci-cd/runner:latest"
     waitFor:
-      - "Deploy platforms/gke/base/core full with Autopilot"
+      - "Verify KubeRay monitoring on Autopilot"
 
   - args:
       - "Cleanup the build environment"

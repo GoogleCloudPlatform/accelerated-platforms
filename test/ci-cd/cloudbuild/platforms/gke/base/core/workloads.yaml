@@ -144,6 +144,14 @@ steps:
       - "Core Terraservice 'workloads/auto_monitoring'"
 
   - args:
+      - "Verify KubeRay monitoring"
+    entrypoint: "test/ci-cd/scripts/platforms/gke/base/core/workloads/verify_kuberay_monitoring.sh"
+    id: "Verify KubeRay monitoring"
+    name: "${LOCATION}-docker.pkg.dev/${PROJECT_ID}/ci-cd/runner:latest"
+    waitFor:
+      - "Core Terraservice 'workloads/kuberay'"
+
+  - args:
       - /workspace/platforms/gke/base/core
       - workloads/lws
     entrypoint: "test/ci-cd/scripts/terraservice/apply.sh"

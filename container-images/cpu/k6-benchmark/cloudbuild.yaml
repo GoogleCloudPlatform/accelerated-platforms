@@ -30,9 +30,10 @@ steps:
           --cache-from="type=registry,ref=$${CACHE_REF}" \
           --cache-to="type=registry,ref=$${CACHE_REF},mode=max,image-manifest=true,oci-mediatypes=true" \
           --push \
+          --build-context=primary=container-images/cpu/k6-benchmark \
           --file=container-images/cpu/k6-benchmark/Dockerfile \
           --tag="${_DESTINATION}" \
-          container-images/cpu/k6-benchmark
+          .
     entrypoint: "bash"
     env:
       - "_DESTINATION=${_DESTINATION}"

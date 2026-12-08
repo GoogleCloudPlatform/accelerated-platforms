@@ -22,8 +22,8 @@ WORKDIR /app
 # Create the /output directory and ensure k6 owns it, along with /app
 RUN mkdir -p /output && chown -R k6:k6 /app /output
 
-COPY --chown=k6:k6 scripts /app/scripts
-COPY --chmod=a+x --chown=k6:k6 entrypoint.sh /app/entrypoint.sh
+COPY --from=primary --chown=k6:k6 scripts /app/scripts
+COPY --from=primary --chmod=a+x --chown=k6:k6 entrypoint.sh /app/entrypoint.sh
 
 # Switch back to the unprivileged k6 user
 USER k6

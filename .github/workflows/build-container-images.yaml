@@ -63,12 +63,9 @@ jobs:
           DOCKER_BUILD_COMMAND=(docker buildx build --check)
 
           if [[ -n "${BUILD_CONTEXTS}" ]]; then
-            while IFS= read -r ctx; do
-              ctx="$(xargs echo "${ctx}")"
-              if [[ -n "${ctx}" ]]; then
-                DOCKER_BUILD_COMMAND+=(--build-context="${ctx}")
-              fi
-            done <<< "${BUILD_CONTEXTS}"
+            for ctx in ${BUILD_CONTEXTS}; do
+              DOCKER_BUILD_COMMAND+=(--build-context="${ctx}")
+            done
           fi
 
           DOCKER_BUILD_COMMAND+=("${CONTEXT_DIRECTORY}")
@@ -105,6 +102,7 @@ jobs:
           platforms: linux/amd64
           tags: ${{ steps.meta.outputs.tags }}
     strategy:
+      fail-fast: false
       matrix:
         container-images:
           - name: devcontainer

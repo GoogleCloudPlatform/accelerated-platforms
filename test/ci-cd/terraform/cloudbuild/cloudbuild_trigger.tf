@@ -182,6 +182,7 @@ resource "google_cloudbuild_trigger" "container_image_mft_data_processing_ray_bu
   filename = "test/ci-cd/cloudbuild/container-images/cpu/mft-data-processing/ray/cloudbuild.yaml"
   included_files = [
     "container-images/cpu/mft-data-processing/ray/**",
+    "modules/python/src/datapreprocessing/**",
     "test/ci-cd/cloudbuild/container-images/cpu/mft-data-processing/ray/cloudbuild.yaml",
   ]
   location        = var.build_location
@@ -1607,10 +1608,10 @@ locals {
     "platforms/gke/base/core/deploy.sh",
     "platforms/gke/base/core/teardown.sh",
     "platforms/gke/base/use-cases/training-ref-arch/kubernetes-manifests/model-fine-tuning/**",
-    "platforms/gke/base/use-cases/training_ref_arch/terraform/initialize/**",
-    "platforms/gke/base/use-cases/training_ref_arch/terraform/model_fine_tuning/**",
-    "platforms/gke/base/use-cases/training_ref_arch/terraform/deploy-standard.sh",
-    "platforms/gke/base/use-cases/training_ref_arch/terraform/teardown-standard.sh",
+    "platforms/gke/base/use-cases/training-ref-arch/terraform/initialize/**",
+    "platforms/gke/base/use-cases/training-ref-arch/terraform/model_fine_tuning/**",
+    "platforms/gke/base/use-cases/training-ref-arch/terraform/deploy-standard.sh",
+    "platforms/gke/base/use-cases/training-ref-arch/terraform/teardown-standard.sh",
     local.platforms_gke_base_uc_training_ref_arch_standard_scripts_cb_yaml,
   ]
 }

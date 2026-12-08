@@ -58,7 +58,7 @@ worker:
   rayStartParams:
     block: "true"
     resources: '"{\"cpu\": 2}"'
-  initContainerImage: busybox:1.28
+  initContainerImage: busybox:1.37.0
   resources:
     limits:
       cpu: 2
@@ -79,7 +79,7 @@ additionalWorkerGroups:
     rayStartParams:
       block: "true"
       resources: '"{\"l4_gpu\": 2}"'
-    initContainerImage: "busybox:1.28"
+    initContainerImage: "busybox:1.37.0"
     resources:
       limits:
         cpu: "22"

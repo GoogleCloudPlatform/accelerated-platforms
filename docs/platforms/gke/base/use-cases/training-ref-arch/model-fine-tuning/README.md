@@ -350,11 +350,11 @@ columns of the [experimental values](#experimental-values). The models were
 fine-tuned on two NVIDIA A100 accelerators, with a batch size of 8 for each
 accelerator.
 
-| Model         | Job  | Training Data Size | Test Data Size | True Positives | False Positives | No Product Details | Accuracy (match/total) | Precision (match/(total-false)) | Correct Products | Exact Answers | Product Details Accuracy |
-| :------------ | ---- | ------------------ | -------------- | -------------- | --------------- | ------------------ | ---------------------- | ------------------------------- | ---------------- | ------------- | ------------------------ |
-| Gemma 2 9b-it | base | 12931              | 3350           | 3350           | 0               | 0                  | 100.00%                | 100.00%                         | 3350             | 157           | 66.74%                   |
-| Gemma 2 9b-it | 1    | 12931              | 3350           | 3350           | 0               | 0                  | 100.00%                | 100.00%                         | 3350             | 3013          | 98.22%                   |
-| Gemma 2 9b-it | 2    | 12931              | 3350           | 3350           | 0               | 0                  | 100.00%                | 100.00%                         | 3350             | 2979          | 98.00%                   |
+| Model         | Job  | Training Data Size | Test Data Size | True Positives | False Positives | No Product Details | Accuracy (match/total) | Precision (TP/(TP+FP)) | Correct Products | Exact Answers | Product Details Accuracy |
+| :------------ | ---- | ------------------ | -------------- | -------------- | --------------- | ------------------ | ---------------------- | ---------------------- | ---------------- | ------------- | ------------------------ |
+| Gemma 2 9b-it | base | 12931              | 3350           | 3350           | 0               | 0                  | 100.00%                | 100.00%                | 3350             | 157           | 66.74%                   |
+| Gemma 2 9b-it | 1    | 12931              | 3350           | 3350           | 0               | 0                  | 100.00%                | 100.00%                | 3350             | 3013          | 98.22%                   |
+| Gemma 2 9b-it | 2    | 12931              | 3350           | 3350           | 0               | 0                  | 100.00%                | 100.00%                | 3350             | 2979          | 98.00%                   |
 
 Every question of the dataset that is generated from templates names a product
 that also has a prompt in the training dataset. The accuracy and the precision
@@ -371,14 +371,14 @@ language model, in a previous version of the data preparation. That version
 prepared the data with the Llama 3.1 on Vertex AI API: the fine-tuned models of
 these results are Built with Meta Llama 3.1.
 
-| Model           | Job | Training Data Size | Test Data Size | True Positives | False Positives | No Product Details | Accuracy (match/total) | Precision (match/(total-false)) |
-| :-------------- | --- | ------------------ | -------------- | -------------- | --------------- | ------------------ | ---------------------- | ------------------------------- |
-| Gemma 1.1 7b-it | 1   | 3902               | 976            | 815            | 160             | 1                  | 83.50%                 | 83.59%                          |
-| Gemma 1.1 7b-it | 2   | 3902               | 976            | 737            | 225             | 14                 | 75.51%                 | 76.61%                          |
-| Gemma 2 9b-it   | 1   | 3902               | 976            | 836            | 137             | 4                  | 85.66%                 | 86.01%                          |
-| Gemma 2 9b-it   | 2   | 3902               | 976            | 812            | 164             | 0                  | 83.20%                 | 83.20%                          |
-| Gemma 2 9b-it   | 1   | 12838              | 3210           | 2838           | 372             | 0                  | 88.41%                 | 88.41%                          |
-| Gemma 2 9b-it   | 2   | 12838              | 3210           | 2482           | 719             | 9                  | 77.32%                 | 77.54%                          |
+| Model           | Job | Training Data Size | Test Data Size | True Positives | False Positives | No Product Details | Accuracy (match/total) | Precision (TP/(TP+FP)) |
+| :-------------- | --- | ------------------ | -------------- | -------------- | --------------- | ------------------ | ---------------------- | ---------------------- |
+| Gemma 1.1 7b-it | 1   | 3902               | 976            | 815            | 160             | 1                  | 83.50%                 | 83.59%                 |
+| Gemma 1.1 7b-it | 2   | 3902               | 976            | 737            | 225             | 14                 | 75.51%                 | 76.61%                 |
+| Gemma 2 9b-it   | 1   | 3902               | 976            | 836            | 137             | 4                  | 85.66%                 | 86.01%                 |
+| Gemma 2 9b-it   | 2   | 3902               | 976            | 812            | 164             | 0                  | 83.20%                 | 83.20%                 |
+| Gemma 2 9b-it   | 1   | 12838              | 3210           | 2838           | 372             | 0                  | 88.41%                 | 88.41%                 |
+| Gemma 2 9b-it   | 2   | 12838              | 3210           | 2482           | 719             | 9                  | 77.32%                 | 77.54%                 |
 
 ### Interpreting Results and Decision-Making
 

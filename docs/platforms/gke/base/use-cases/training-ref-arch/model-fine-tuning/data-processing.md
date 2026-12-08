@@ -105,7 +105,7 @@ The data processing step takes approximately 15 to 20 minutes.
   fi
   ```
 
-- Verify Check Kaggle API token secret.
+- Verify the Kaggle API token secret.
 
   ```shell
   secret_version_found=$(gcloud secrets versions list "${kaggle_api_token_secret_manager_secret_name}" --project="${kaggle_secret_manager_project_id}" 2>/dev/null | grep "enabled" | wc -l)

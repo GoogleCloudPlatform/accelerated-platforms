@@ -25,27 +25,21 @@ import yaml
 
 REPO_ROOT = Path(__file__).resolve().parents[8]
 SERVING_DIR = (
-    REPO_ROOT
-    / "platforms/gke/base/use-cases/inference-ref-arch/examples/"
+    REPO_ROOT / "platforms/gke/base/use-cases/inference-ref-arch/examples/"
     "llmd-tiered-torchtpu-fallback"
 )
 AGENTIC_DIR = (
-    REPO_ROOT
-    / "platforms/gke/base/use-cases/agentic-ref-arch/kubernetes-manifests/"
+    REPO_ROOT / "platforms/gke/base/use-cases/agentic-ref-arch/kubernetes-manifests/"
     "agent-substrate-isolation"
 )
 CCC_FILES = [
-    REPO_ROOT
-    / "platforms/gke/base/core/custom_compute_class/templates/manifests/"
+    REPO_ROOT / "platforms/gke/base/core/custom_compute_class/templates/manifests/"
     "tpu/v6e/custom-compute-tpu-v6e-2x4-strict.yaml",
-    REPO_ROOT
-    / "platforms/gke/base/core/custom_compute_class/templates/manifests/"
+    REPO_ROOT / "platforms/gke/base/core/custom_compute_class/templates/manifests/"
     "tpu/v6e/custom-compute-tpu-v6e-2x2-strict.yaml",
-    REPO_ROOT
-    / "platforms/gke/base/core/custom_compute_class/templates/manifests/"
+    REPO_ROOT / "platforms/gke/base/core/custom_compute_class/templates/manifests/"
     "gpu/h100-80gb/custom-compute-gpu-h100-80gb-high-x8-strict.yaml",
-    REPO_ROOT
-    / "platforms/gke/base/core/custom_compute_class/templates/manifests/"
+    REPO_ROOT / "platforms/gke/base/core/custom_compute_class/templates/manifests/"
     "gpu/l4-24gb/custom-compute-gpu-l4-24gb-x4-strict.yaml",
 ]
 
@@ -158,9 +152,7 @@ class TestTieredLlmServingManifests(unittest.TestCase):
             kind = doc["kind"]
             name = doc["metadata"]["name"]
             if kind == "Service":
-                epp_services[name] = {
-                    p["port"] for p in doc["spec"].get("ports", [])
-                }
+                epp_services[name] = {p["port"] for p in doc["spec"].get("ports", [])}
             elif kind == "InferencePool":
                 inference_pools[name] = doc["spec"]
                 self.assertEqual(doc["spec"]["targetPortNumber"], 8000)
@@ -195,9 +187,7 @@ class TestTieredLlmServingManifests(unittest.TestCase):
                     self.assertEqual(http_get.get("port"), 8000)
 
                 # Verify Secret Manager CSI usage (no hardcoded HF token).
-                volumes = {
-                    v["name"]: v for v in tmpl["spec"].get("volumes", [])
-                }
+                volumes = {v["name"]: v for v in tmpl["spec"].get("volumes", [])}
                 self.assertIn("hf-token-csi", volumes)
                 self.assertEqual(
                     volumes["hf-token-csi"]["csi"]["volumeAttributes"][
@@ -218,9 +208,9 @@ class TestTieredLlmServingManifests(unittest.TestCase):
         for pool_name, spec in inference_pools.items():
             match_labels = spec["selector"]["matchLabels"]
             matched = [
-                wname
-                for wname, wlabels in serving_labels
-                if all(wlabels.get(k) == v for k, v in match_labels.items())
+                workload_name
+                for workload_name, workload_labels in serving_labels
+                if all(workload_labels.get(k) == v for k, v in match_labels.items())
             ]
             self.assertTrue(
                 matched,
@@ -288,9 +278,7 @@ class TestTieredLlmServingManifests(unittest.TestCase):
             "manifests/deepseek/lws-gpu-fallback.yaml",
             "manifests/gemma4/deployment-gpu-fallback.yaml",
         ):
-            doc = yaml.safe_load(
-                (SERVING_DIR / rel).read_text(encoding="utf-8")
-            )
+            doc = yaml.safe_load((SERVING_DIR / rel).read_text(encoding="utf-8"))
             if doc["kind"] == "LeaderWorkerSet":
                 tmpl = doc["spec"]["leaderWorkerTemplate"]["leaderTemplate"]
             else:
@@ -310,9 +298,7 @@ class TestTieredLlmServingManifests(unittest.TestCase):
             )
         )
         agent_policy = yaml.safe_load(
-            (AGENTIC_DIR / "podsnapshot-policy.yaml").read_text(
-                encoding="utf-8"
-            )
+            (AGENTIC_DIR / "podsnapshot-policy.yaml").read_text(encoding="utf-8")
         )
         self.assertEqual(agent_storage["apiVersion"], "podsnapshot.gke.io/v1")
         self.assertEqual(agent_storage["kind"], "PodSnapshotStorageConfig")
@@ -348,9 +334,7 @@ class TestTieredLlmServingManifests(unittest.TestCase):
             elif doc["kind"] == "PodSnapshotStorageConfig":
                 self.assertNotIn("namespace", doc["metadata"])
             else:
-                self.assertEqual(
-                    doc["metadata"]["namespace"], "agent-substrate"
-                )
+                self.assertEqual(doc["metadata"]["namespace"], "agent-substrate")
 
         # Verify custom namespace override via a temporary copy of serving stack.
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -371,13 +355,9 @@ class TestTieredLlmServingManifests(unittest.TestCase):
                 elif doc["kind"] == "PodSnapshotStorageConfig":
                     self.assertNotIn("namespace", doc["metadata"])
                 else:
-                    self.assertEqual(
-                        doc["metadata"]["namespace"], "custom-llm-ns"
-                    )
+                    self.assertEqual(doc["metadata"]["namespace"], "custom-llm-ns")
                 if doc["kind"] == "RoleBinding":
-                    self.assertEqual(
-                        doc["subjects"][0]["namespace"], "custom-llm-ns"
-                    )
+                    self.assertEqual(doc["subjects"][0]["namespace"], "custom-llm-ns")
 
 
 if __name__ == "__main__":

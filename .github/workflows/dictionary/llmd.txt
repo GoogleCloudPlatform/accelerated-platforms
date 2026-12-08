@@ -26,8 +26,10 @@ gproxy
 healthcheckpolicy
 hftoken
 hmsuµn
+httproutes
 ignorecase
 inferencepool
+inferencepools
 isnan
 leaderworkerset
 leaderworkersets

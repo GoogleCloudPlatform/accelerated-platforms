@@ -24,6 +24,10 @@ steps:
         set -o nounset
         set -o pipefail
         CACHE_REF="$${_DESTINATION%:*}:build-cache"
+        CONTEXT="."
+        if [[ ! -f "Dockerfile" && -f "container-images/cpu/k6-benchmark/Dockerfile" ]]; then
+          CONTEXT="container-images/cpu/k6-benchmark"
+        fi
         docker buildx create --driver=docker-container --name=builder --use
         docker buildx build \
           --builder=builder \
@@ -31,7 +35,7 @@ steps:
           --cache-to="type=registry,ref=$${CACHE_REF},mode=max,image-manifest=true,oci-mediatypes=true" \
           --push \
           --tag="${_DESTINATION}" \
-          .
+          "$${CONTEXT}"
     entrypoint: "bash"
     env:
       - "_DESTINATION=${_DESTINATION}"

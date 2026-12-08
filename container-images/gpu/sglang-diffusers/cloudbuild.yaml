@@ -24,6 +24,10 @@ steps:
         set -o nounset
         set -o pipefail
         CACHE_REF="$${_DESTINATION%:*}:build-cache"
+        CONTEXT="."
+        if [[ ! -f "Dockerfile" && -f "container-images/gpu/sglang-diffusers/Dockerfile" ]]; then
+          CONTEXT="container-images/gpu/sglang-diffusers"
+        fi
         docker buildx create --driver=docker-container --name=builder --use
         docker buildx build \
           --builder=builder \
@@ -32,7 +36,7 @@ steps:
           --push \
           --build-arg="SGLANG_BASE_IMAGE=${_SGLANG_BASE_IMAGE}" \
           --tag="${_DESTINATION}" \
-          .
+          "$${CONTEXT}"
     entrypoint: "bash"
     env:
       - "_DESTINATION=${_DESTINATION}"

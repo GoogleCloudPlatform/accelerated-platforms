@@ -14,7 +14,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-FROM golang:1.24-alpine AS builder
+FROM golang:1.27-alpine AS builder
 
 WORKDIR /app
 
@@ -30,10 +30,7 @@ RUN --mount=type=cache,target=/go/pkg/mod \
     CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -ldflags="-w -s" -o /app/go-api-server ./cmd/server/main.go && \
     chmod +x /app/go-api-server
 
-FROM alpine:3.21 AS runtime
-
-RUN --mount=type=cache,target=/etc/apk/cache \
-    apk add ca-certificates
+FROM gcr.io/distroless/static-debian13:nonroot AS runtime
 
 WORKDIR /app
 
@@ -41,4 +38,4 @@ COPY --link --from=builder /app/go-api-server /app/go-api-server
 
 EXPOSE 8080
 
-CMD ["/app/go-api-server"]
+ENTRYPOINT ["/app/go-api-server"]

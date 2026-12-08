@@ -15,7 +15,7 @@
 # limitations under the License.
 
 # --- STAGE 1: Build Stage ---
-FROM python:3.14.0-slim-trixie AS builder
+FROM python:3.14-slim-trixie AS builder
 
 ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONUNBUFFERED=1
@@ -29,17 +29,23 @@ RUN --mount=type=cache,target=/root/.cache/pip \
     pip install -r requirements.txt
 
 # --- STAGE 2: Final Runtime Stage ---
-FROM python:3.14.0-slim-trixie AS runtime
+FROM python:3.14-slim-trixie AS runtime
 
 ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONUNBUFFERED=1
 ENV APP_HOME=/usr/src/app
+
+RUN groupadd --gid 10001 appuser && \
+    useradd --uid 10001 --gid 10001 --create-home --shell /usr/sbin/nologin appuser
+RUN mkdir -p $APP_HOME && chown 10001:10001 $APP_HOME
 
 WORKDIR $APP_HOME
 
 COPY --link --from=builder /usr/local/lib/python3.14/site-packages /usr/local/lib/python3.14/site-packages
 COPY --link --from=builder /usr/local/bin /usr/local/bin
 
-COPY --from=primary app.py .
+COPY --chown=10001:10001 --from=primary app.py .
+
+USER 10001:10001
 
 CMD ["python", "app.py"]

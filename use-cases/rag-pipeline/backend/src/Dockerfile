@@ -14,7 +14,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-FROM python:3.13.0-slim-bookworm AS builder
+FROM python:3.13-slim-trixie AS builder
 
 ENV PATH="/opt/venv/bin:${PATH}"
 ENV PYTHONDONTWRITEBYTECODE=1
@@ -30,16 +30,20 @@ RUN --mount=type=cache,target=/root/.cache/pip \
     pip install -r /workspace/requirements.txt && \
     opentelemetry-bootstrap -a install
 
-FROM python:3.13.0-slim-bookworm AS runtime
+FROM python:3.13-slim-trixie AS runtime
 
 ENV PATH="/opt/venv/bin:${PATH}"
 ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONUNBUFFERED=1
 
+RUN groupadd --gid 10001 appuser && \
+    useradd --uid 10001 --gid 10001 --create-home --shell /usr/sbin/nologin appuser
+RUN mkdir -p /workspace && chown 10001:10001 /workspace
+
 WORKDIR /workspace
 
 COPY --link --from=builder /opt/venv /opt/venv
-COPY alloydb_connect.py \
+COPY --chown=10001:10001 alloydb_connect.py \
     backend_service.py \
     generate_embeddings.py \
     logging.conf \
@@ -47,5 +51,7 @@ COPY alloydb_connect.py \
     rerank.py \
     semantic_search.py \
     /workspace/
+
+USER 10001:10001
 
 ENTRYPOINT ["opentelemetry-instrument", "python", "backend_service.py"]

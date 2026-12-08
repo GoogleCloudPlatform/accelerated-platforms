@@ -14,7 +14,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-FROM python:3.11-slim AS builder
+FROM python:3.12-slim-trixie AS builder
 
 ENV PATH="/opt/venv/bin:${PATH}"
 ENV PYTHONDONTWRITEBYTECODE=1
@@ -28,20 +28,26 @@ COPY requirements.txt .
 RUN --mount=type=cache,target=/root/.cache/pip \
     pip install -r requirements.txt
 
-FROM python:3.11-slim AS runtime
+FROM python:3.12-slim-trixie AS runtime
 
 ENV PATH="/opt/venv/bin:${PATH}"
 ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONUNBUFFERED=1
+
+RUN groupadd --gid 10001 appuser && \
+    useradd --uid 10001 --gid 10001 --create-home --shell /usr/sbin/nologin appuser
+RUN mkdir -p /app && chown 10001:10001 /app
 
 WORKDIR /app
 
 ARG MODEL_NAME
 
 COPY --link --from=builder /opt/venv /opt/venv
-COPY gradio_app.py logging.conf .
+COPY --chown=10001:10001 gradio_app.py logging.conf .
 
 # Expose Gradio's default port
+USER 10001:10001
+
 EXPOSE 7860
 
 # Environment variable for Gateway (will be overridden by K8s)

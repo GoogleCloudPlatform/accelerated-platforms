@@ -14,7 +14,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-FROM python:3.12.8-slim-bookworm AS builder
+FROM python:3.12-slim-trixie AS builder
 
 ENV PATH="/venv/bin:${PATH}"
 ENV PYTHONDONTWRITEBYTECODE=1
@@ -29,16 +29,22 @@ COPY requirements.txt /venv/requirements.txt
 RUN --mount=type=cache,target=/root/.cache/pip \
     pip install -r /venv/requirements.txt
 
-FROM python:3.12.8-slim-bookworm AS runtime
+FROM python:3.12-slim-trixie AS runtime
 
 ENV PATH="/venv/bin:${PATH}"
 ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONUNBUFFERED=1
 
+RUN groupadd --gid 10001 appuser && \
+    useradd --uid 10001 --gid 10001 --create-home --shell /usr/sbin/nologin appuser
+RUN mkdir -p /app && chown 10001:10001 /app
+
 COPY --link --from=builder /venv /venv
-COPY logging.conf preprocessing_rag.py /app/
-COPY datapreprocessing /app/datapreprocessing
+COPY --chown=10001:10001 logging.conf preprocessing_rag.py /app/
+COPY --chown=10001:10001 datapreprocessing /app/datapreprocessing
 
 WORKDIR /app
+
+USER 10001:10001
 
 CMD ["python", "preprocessing_rag.py"]

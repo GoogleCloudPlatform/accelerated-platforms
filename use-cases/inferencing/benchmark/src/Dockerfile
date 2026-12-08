@@ -14,7 +14,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-FROM python:3.13.0-alpine AS builder
+FROM python:3.13-alpine AS builder
 
 ENV PATH="/opt/venv/bin:${PATH}"
 ENV PYTHONDONTWRITEBYTECODE=1
@@ -30,17 +30,22 @@ RUN --mount=type=cache,target=/root/.cache/pip \
     pip install --upgrade pip && \
     pip install -r /tmp/requirements.txt
 
-FROM python:3.13.0-alpine AS runtime
+FROM python:3.13-alpine AS runtime
 
 ENV PATH="/opt/venv/bin:${PATH}"
 ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONUNBUFFERED=1
 
+RUN addgroup -g 10001 -S appuser && \
+    adduser -u 10001 -S appuser -G appuser
+
 COPY --link --from=builder /opt/venv /opt/venv
-COPY logging.conf tasks.py /
-COPY --chmod=755 run.sh /run.sh
+COPY --chown=10001:10001 logging.conf tasks.py /
+COPY --chown=10001:10001 --chmod=755 run.sh /run.sh
 
 # Expose the required Locust ports
+USER 10001:10001
+
 EXPOSE 5557 5558 8089
 
 # Start Locust using LOCUS_OPTS environment variable

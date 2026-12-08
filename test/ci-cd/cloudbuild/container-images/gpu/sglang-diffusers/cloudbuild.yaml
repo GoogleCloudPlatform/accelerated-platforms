@@ -48,7 +48,8 @@ steps:
         --quiet \
         --region="${LOCATION}" \
         --service-account="projects/${PROJECT_ID}/serviceAccounts/integration@accelerated-platforms.iam.gserviceaccount.com" \
-        --substitutions=_DESTINATION="${LOCATION}-docker.pkg.dev/${PROJECT_ID}/ci-cd/sglang-diffusers:${SHORT_SHA}"
+        --substitutions=_DESTINATION="${LOCATION}-docker.pkg.dev/${PROJECT_ID}/ci-cd/sglang-diffusers:${SHORT_SHA}" \
+        "$${ACP_REPO_DIR}/container-images/gpu/sglang-diffusers"
     entrypoint: "ash"
     env:
       - DEBUG=${_DEBUG}

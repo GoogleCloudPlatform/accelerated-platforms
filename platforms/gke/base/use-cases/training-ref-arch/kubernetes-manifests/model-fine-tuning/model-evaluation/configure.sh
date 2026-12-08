@@ -25,6 +25,5 @@ MY_PATH="$(
 source "${MY_PATH}/../../../terraform/_shared_config/scripts/set_environment_variables.sh"
 
 envsubst < "${MY_PATH}/templates/deployment-a100.tpl.yaml" | sponge "${MY_PATH}/deployment-a100.yaml"
-envsubst < "${MY_PATH}/templates/deployment-l4.tpl.yaml" | sponge "${MY_PATH}/deployment-l4.yaml"
 envsubst < "${MY_PATH}/templates/job.tpl.yaml" | sponge "${MY_PATH}/job.yaml"
 

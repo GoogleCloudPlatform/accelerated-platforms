@@ -1,11 +1,10 @@
 datasets==5.2.0
 gcsfs==2026.10.1
-google-auth==2.63.3
-google-cloud-storage==3.17.3
-jsonpickle==4.1.4
-numpy==2.5.5
-openai==3.65.0
-pandas==3.1.2
-protobuf==7.36.2 ## lowered version
-tenacity==9.2.1
+# pandas is the version of the Ray cluster image (rayproject/ray:2.60.0-py312),
+# and pyarrow is the lowest version that datasets accepts. The image has pyarrow
+# 23.0.1, and the driver of the Ray job runs with it. The tasks can't read what
+# the driver sends them when their pyarrow version differs more than that.
+pandas==2.3.3
+pyarrow==24.0.0
+ray[data,default]==2.60.0
 thejsonlogger==0.0.5

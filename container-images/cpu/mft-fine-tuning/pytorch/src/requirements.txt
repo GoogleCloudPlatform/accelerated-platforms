@@ -1,12 +1,11 @@
 accelerate==1.16.0
-bitsandbytes==0.50.2
 datasets==5.2.0
 einops==0.8.2
 gcsfs==2026.10.1
 mlflow==3.18.0
+nvidia-ml-py==13.615.71
 peft==0.22.0
 psutil==7.2.2
-pynvml==13.0.1
 rich==15.0.0
 thejsonlogger==0.0.5
 torch==2.15.0

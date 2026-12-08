@@ -16,9 +16,12 @@ fsspec==2026.9.0
 gcsfs==2026.10.1
 google-cloud-storage==3.17.3
 jsonpickle==4.1.4
-pandas==3.1.2
-pyarrow==26.0.1
-ray==2.61.0
-ray[client,data]==2.61.0
+# pandas and pyarrow are the versions of the Ray cluster image
+# (rayproject/ray:2.60.0-py312). The driver of a Ray job runs with the packages
+# of that image, and it exchanges data with the workers of the job.
+pandas==2.3.3
+pyarrow==23.0.1
+ray==2.60.0
+ray[client,data]==2.60.0
 spacy==3.8.18
 thejsonlogger==0.0.5

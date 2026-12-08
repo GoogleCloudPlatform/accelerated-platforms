@@ -78,9 +78,10 @@ def _render_kustomization_tftpl(
     if install_kuberay_operator:
         lines.append("  - manifests.yaml")
     if kuberay_monitoring_enabled:
+        if install_kuberay_operator:
+            lines.append("  - cluster-pod-monitoring.yaml")
         lines.extend(
             [
-                "  - cluster-pod-monitoring.yaml",
                 "  - gmp-frontend.yaml",
                 "  - grafana.yaml",
                 "",
@@ -128,36 +129,30 @@ class KubeRayMonitoringTests(unittest.TestCase):
         self.assertEqual(ns["metadata"]["name"], CUSTOM_NAMESPACE)
 
     def test_cluster_pod_monitoring_template_uses_configured_namespace(self) -> None:
-        for install_operator in (True, False):
-            with self.subTest(install_operator=install_operator):
-                rendered = _render_simple_tftpl(
-                    WORKLOAD_TEMPLATES_DIR / "cluster-pod-monitoring.tftpl.yaml",
-                    {"namespace": CUSTOM_NAMESPACE},
-                    conditionals={"install_kuberay_operator": install_operator},
-                )
-                docs = [doc for doc in yaml.safe_load_all(rendered) if doc]
-                by_kind = {doc["kind"]: doc for doc in docs}
-                self.assertIn("ClusterPodMonitoring", by_kind)
+        rendered = _render_simple_tftpl(
+            WORKLOAD_TEMPLATES_DIR / "cluster-pod-monitoring.tftpl.yaml",
+            {"namespace": CUSTOM_NAMESPACE},
+        )
+        docs = [doc for doc in yaml.safe_load_all(rendered) if doc]
+        by_kind = {doc["kind"]: doc for doc in docs}
+        self.assertIn("ClusterPodMonitoring", by_kind)
+        self.assertIn("PodMonitoring", by_kind)
 
-                cpm = by_kind["ClusterPodMonitoring"]
-                self.assertEqual(cpm["apiVersion"], "monitoring.googleapis.com/v1")
-                self.assertEqual(
-                    cpm["spec"]["selector"]["matchLabels"],
-                    {"ray.io/is-ray-node": "yes"},
-                )
-                self.assertEqual(cpm["spec"]["endpoints"][0]["port"], "metrics")
-                self.assertEqual(cpm["spec"]["endpoints"][0]["path"], "/metrics")
+        cpm = by_kind["ClusterPodMonitoring"]
+        self.assertEqual(cpm["apiVersion"], "monitoring.googleapis.com/v1")
+        self.assertEqual(
+            cpm["spec"]["selector"]["matchLabels"],
+            {"ray.io/is-ray-node": "yes"},
+        )
+        self.assertEqual(cpm["spec"]["endpoints"][0]["port"], "metrics")
+        self.assertEqual(cpm["spec"]["endpoints"][0]["path"], "/metrics")
 
-                if install_operator:
-                    self.assertIn("PodMonitoring", by_kind)
-                    pm = by_kind["PodMonitoring"]
-                    self.assertEqual(pm["metadata"]["namespace"], CUSTOM_NAMESPACE)
-                    self.assertEqual(
-                        pm["spec"]["selector"]["matchLabels"],
-                        {"app.kubernetes.io/name": "kuberay-operator"},
-                    )
-                else:
-                    self.assertNotIn("PodMonitoring", by_kind)
+        pm = by_kind["PodMonitoring"]
+        self.assertEqual(pm["metadata"]["namespace"], CUSTOM_NAMESPACE)
+        self.assertEqual(
+            pm["spec"]["selector"]["matchLabels"],
+            {"app.kubernetes.io/name": "kuberay-operator"},
+        )
 
     def test_gmp_frontend_template(self) -> None:
         rendered = _render_simple_tftpl(
@@ -215,6 +210,8 @@ class KubeRayMonitoringTests(unittest.TestCase):
         self.assertIn("allow_embedding = true", grafana_ini)
         self.assertIn("enabled = true", grafana_ini)
         self.assertIn("org_role = Viewer", grafana_ini)
+        self.assertIn("serve_from_sub_path = true", grafana_ini)
+        self.assertIn("/grafana/", grafana_ini)
 
         datasources = yaml.safe_load(
             configmaps["kuberay-grafana-provisioning"]["datasources.yaml"]
@@ -249,6 +246,12 @@ class KubeRayMonitoringTests(unittest.TestCase):
         )
         self.assertFalse(container["securityContext"]["allowPrivilegeEscalation"])
         self.assertTrue(container["securityContext"]["readOnlyRootFilesystem"])
+        self.assertEqual(
+            container["readinessProbe"]["httpGet"]["path"], "/grafana/api/health"
+        )
+        self.assertEqual(
+            container["livenessProbe"]["httpGet"]["path"], "/grafana/api/health"
+        )
 
     def test_kustomize_render_standard_and_autopilot(self) -> None:
         if shutil.which("kubectl") is None:
@@ -305,17 +308,15 @@ class KubeRayMonitoringTests(unittest.TestCase):
                             encoding="utf-8",
                         )
                     if monitoring:
-                        (root / "cluster-pod-monitoring.yaml").write_text(
-                            _render_simple_tftpl(
-                                WORKLOAD_TEMPLATES_DIR
-                                / "cluster-pod-monitoring.tftpl.yaml",
-                                {"namespace": CUSTOM_NAMESPACE},
-                                conditionals={
-                                    "install_kuberay_operator": install_operator
-                                },
-                            ),
-                            encoding="utf-8",
-                        )
+                        if install_operator:
+                            (root / "cluster-pod-monitoring.yaml").write_text(
+                                _render_simple_tftpl(
+                                    WORKLOAD_TEMPLATES_DIR
+                                    / "cluster-pod-monitoring.tftpl.yaml",
+                                    {"namespace": CUSTOM_NAMESPACE},
+                                ),
+                                encoding="utf-8",
+                            )
                         shutil.copytree(DASHBOARDS_DIR, root / "dashboards")
                         (root / "gmp-frontend.yaml").write_text(
                             _render_simple_tftpl(
@@ -374,7 +375,10 @@ class KubeRayMonitoringTests(unittest.TestCase):
                     )
 
                     if monitoring:
-                        self.assertIn("ClusterPodMonitoring", kinds)
+                        self.assertEqual(
+                            "ClusterPodMonitoring" in kinds, install_operator
+                        )
+                        self.assertEqual("PodMonitoring" in kinds, install_operator)
                         self.assertIn("kuberay-gmp-frontend", deployments)
                         self.assertIn("kuberay-grafana", deployments)
                         grafana_volumes = {
@@ -421,8 +425,8 @@ class KubeRayMonitoringTests(unittest.TestCase):
         self.assertTrue((MFT_DIR / "_workloads.auto.tfvars").is_file())
 
         replacements = {
-            "ray_grafana_host": f"http://kuberay-grafana.{CUSTOM_NAMESPACE}.svc.cluster.local:80",
-            "ray_grafana_iframe_host": "http://localhost:3000",
+            "ray_grafana_host": f"http://kuberay-grafana.{CUSTOM_NAMESPACE}.svc.cluster.local:80/grafana",
+            "ray_grafana_iframe_host": "https://ray-dashboard.example.cloud.goog/grafana",
             "ray_head_kubernetes_service_account": "ray-head-sa",
             "ray_prometheus_host": f"http://kuberay-gmp-frontend.{CUSTOM_NAMESPACE}.svc.cluster.local:9090",
             "ray_worker_kubernetes_service_account": "ray-worker-sa",

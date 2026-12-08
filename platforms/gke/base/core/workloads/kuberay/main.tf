@@ -177,7 +177,7 @@ resource "local_file" "kuberay_kustomization" {
 }
 
 resource "local_file" "kuberay_cluster_pod_monitoring" {
-  for_each = toset(var.kuberay_monitoring_enabled ? ["enabled"] : [])
+  for_each = toset(local.install_kuberay_operator && var.kuberay_monitoring_enabled ? ["enabled"] : [])
 
   depends_on = [
     terraform_data.manifests_dir
@@ -187,8 +187,7 @@ resource "local_file" "kuberay_cluster_pod_monitoring" {
   content = templatefile(
     "${path.module}/templates/workload/cluster-pod-monitoring.tftpl.yaml",
     {
-      install_kuberay_operator = local.install_kuberay_operator
-      namespace                = local.namespace
+      namespace = local.namespace
     }
   )
 }

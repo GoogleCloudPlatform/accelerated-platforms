@@ -37,6 +37,10 @@ data:
     allow_embedding = true
     cookie_samesite = disabled
 
+    [server]
+    root_url = %(protocol)s://%(domain)s:%(http_port)s/grafana/
+    serve_from_sub_path = true
+
     [users]
     default_theme = light
 ---
@@ -108,13 +112,13 @@ spec:
               protocol: TCP
           livenessProbe:
             httpGet:
-              path: /api/health
+              path: /grafana/api/health
               port: http
             initialDelaySeconds: 30
             periodSeconds: 15
           readinessProbe:
             httpGet:
-              path: /api/health
+              path: /grafana/api/health
               port: http
             initialDelaySeconds: 10
             periodSeconds: 10

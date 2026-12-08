@@ -25,7 +25,9 @@ resources:
   - manifests.yaml
 %{ endif ~}
 %{ if kuberay_monitoring_enabled ~}
+%{ if install_kuberay_operator ~}
   - cluster-pod-monitoring.yaml
+%{ endif ~}
   - gmp-frontend.yaml
   - grafana.yaml
 

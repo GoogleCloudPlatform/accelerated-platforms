@@ -8,11 +8,18 @@ with pre-provisioned Ray dashboards and Ray Dashboard iframe embedding support.
 ## Architecture
 
 1. **Metric Collection (`ClusterPodMonitoring` & `PodMonitoring`)**:
-   - A cluster-scoped `ClusterPodMonitoring` (`ray`) scrapes port `metrics`
-     (`8080`, `/metrics`, 30s interval) on all Ray head and worker pods matching
-     `ray.io/is-ray-node: "yes"` across every namespace.
-   - A namespace-scoped `PodMonitoring` (`kuberay-operator`) scrapes KubeRay
-     operator metrics in the configured `kuberay_kubernetes_namespace` (default:
+   - When the GKE Ray Operator add-on is enabled
+     (`cluster_addons_ray_operator_enabled = true`, the default), GKE's managed
+     `ClusterPodMonitoring` (`ray-monitoring`) automatically scrapes Ray head
+     and worker pods on port `metrics` (`8080`, 30s interval). To prevent
+     duplicate time series, `core/workloads/kuberay` skips creating its own
+     `ClusterPodMonitoring` and `PodMonitoring` resources in this mode.
+   - When using the self-managed KubeRay operator
+     (`cluster_addons_ray_operator_enabled = false`), `core/workloads/kuberay`
+     deploys a cluster-scoped `ClusterPodMonitoring` (`ray`) scraping port
+     `metrics` (`8080`, `/metrics`, 30s interval) on all Ray pods matching
+     `ray.io/is-ray-node: "yes"`, plus a namespace-scoped `PodMonitoring`
+     (`kuberay-operator`) in `kuberay_kubernetes_namespace` (default:
      `kuberay-operator`).
 2. **GMP Query Frontend Proxy (`kuberay-gmp-frontend`)**:
    - Runs `gke.gcr.io/prometheus-engine/frontend` in
@@ -64,16 +71,19 @@ containerEnv:
   - name: RAY_PROMETHEUS_NAME
     value: "Prometheus"
   - name: RAY_GRAFANA_HOST
-    value: "http://kuberay-grafana.<KUBERAY_NAMESPACE>.svc.cluster.local:80"
+    value: "http://kuberay-grafana.<KUBERAY_NAMESPACE>.svc.cluster.local:80/grafana"
   - name: RAY_GRAFANA_IFRAME_HOST
-    value: "http://localhost:3000"
+    value: "https://<RAY_DASHBOARD_HOSTNAME>/grafana"
   - name: RAY_GRAFANA_ORG_ID
     value: "1"
 ```
 
-> [!NOTE] > `RAY_GRAFANA_IFRAME_HOST` must be reachable from your browser (for
-> example `http://localhost:3000` when using `kubectl port-forward`, or an
-> external Gateway/Ingress hostname).
+> [!NOTE]
+> `RAY_GRAFANA_IFRAME_HOST` must be reachable from your browser. In
+> `training-ref-arch/terraform/model_fine_tuning`, Grafana is exposed at
+> `/grafana` on the same IAP Gateway hostname as the Ray Dashboard (sharing the
+> same IAP session cookie with no port-forwarding required). For local
+> `kubectl port-forward` access, use `http://localhost:3000/grafana`.
 
 ## Accessing Grafana and the Ray Dashboard
 
@@ -92,9 +102,9 @@ containerEnv:
    kubectl -n <RAY_NAMESPACE> port-forward svc/<RAY_HEAD_SVC> 8265:8265
    ```
 
-3. Open `http://localhost:3000` for standalone Grafana dashboards (**Ray Default
-   Dashboard** and **Ray Data Dashboard**) or `http://localhost:8265` to view
-   the Ray Dashboard with embedded Grafana panels in the **Metrics** tab.
+3. Open `http://localhost:3000/grafana` for standalone Grafana dashboards (**Ray
+   Default Dashboard** and **Ray Data Dashboard**) or `http://localhost:8265` to
+   view the Ray Dashboard with embedded Grafana panels in the **Metrics** tab.
 
 ## Verifying Metrics in Cloud Monitoring
 

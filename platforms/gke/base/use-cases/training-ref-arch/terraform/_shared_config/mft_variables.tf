@@ -140,8 +140,8 @@ variable "mft_ray_grafana_host" {
 }
 
 variable "mft_ray_grafana_iframe_host" {
-  default     = "http://localhost:3000"
-  description = "Browser-accessible Grafana URL used by the Ray Dashboard to embed Grafana panels via iframes."
+  default     = null
+  description = "Optional browser-accessible Grafana URL used by the Ray Dashboard to embed Grafana panels via iframes. Defaults to the IAP Gateway /grafana route on the Ray Dashboard host."
   type        = string
 }
 

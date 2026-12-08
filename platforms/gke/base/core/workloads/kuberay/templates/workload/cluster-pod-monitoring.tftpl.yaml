@@ -24,7 +24,6 @@ spec:
     - port: metrics
       path: /metrics
       interval: 30s
-%{ if install_kuberay_operator ~}
 ---
 apiVersion: monitoring.googleapis.com/v1
 kind: PodMonitoring
@@ -39,4 +38,3 @@ spec:
     - port: http
       path: /metrics
       interval: 30s
-%{ endif ~}

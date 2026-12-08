@@ -76,9 +76,14 @@ replacements:
           kind: GCPBackendPolicy
         fieldPaths:
           - metadata.namespace
+      - select:
+          kind: PodSnapshotPolicy
+        fieldPaths:
+          - metadata.namespace
 
 resources:
   - manifests/base
   - manifests/deepseek
   - manifests/gemma4
   - manifests/gateway
+  - manifests/podsnapshot

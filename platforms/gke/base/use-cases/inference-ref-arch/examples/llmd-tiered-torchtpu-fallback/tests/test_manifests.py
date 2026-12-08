@@ -257,21 +257,96 @@ class TestTieredLlmServingManifests(unittest.TestCase):
         self.assertIn("169.254.169.254/32", denied_cidrs)
         self.assertIn("kube-apiserver", denied_entities)
 
+    def test_pod_snapshots_for_vllm_serving_and_agents(self) -> None:
+        # 1. Verify vLLM serving PodSnapshotStorageConfig & PodSnapshotPolicy
+        vllm_storage = yaml.safe_load(
+            (SERVING_DIR / "manifests/podsnapshot/storage-config.yaml").read_text(
+                encoding="utf-8"
+            )
+        )
+        vllm_policy = yaml.safe_load(
+            (SERVING_DIR / "manifests/podsnapshot/policy.yaml").read_text(
+                encoding="utf-8"
+            )
+        )
+        self.assertEqual(vllm_storage["apiVersion"], "podsnapshot.gke.io/v1")
+        self.assertEqual(vllm_storage["kind"], "PodSnapshotStorageConfig")
+        self.assertEqual(vllm_policy["apiVersion"], "podsnapshot.gke.io/v1")
+        self.assertEqual(vllm_policy["kind"], "PodSnapshotPolicy")
+        self.assertEqual(
+            vllm_policy["spec"]["storageConfigName"],
+            vllm_storage["metadata"]["name"],
+        )
+        self.assertEqual(vllm_policy["spec"]["snapshotScope"], "whole-pod")
+        self.assertEqual(
+            vllm_policy["spec"]["triggerConfig"]["postCheckpoint"], "resume"
+        )
+
+        # Verify GPU fallback vLLM workloads are gVisor PodSnapshot-ready
+        vllm_selector = vllm_policy["spec"]["selector"]["matchLabels"]
+        for rel in (
+            "manifests/deepseek/lws-gpu-fallback.yaml",
+            "manifests/gemma4/deployment-gpu-fallback.yaml",
+        ):
+            doc = yaml.safe_load(
+                (SERVING_DIR / rel).read_text(encoding="utf-8")
+            )
+            if doc["kind"] == "LeaderWorkerSet":
+                tmpl = doc["spec"]["leaderWorkerTemplate"]["leaderTemplate"]
+            else:
+                tmpl = doc["spec"]["template"]
+            self.assertEqual(tmpl["spec"].get("runtimeClassName"), "gvisor")
+            self.assertIs(tmpl["spec"].get("enableServiceLinks"), False)
+            labels = tmpl["metadata"]["labels"]
+            for k, v in vllm_selector.items():
+                self.assertEqual(labels.get(k), v)
+            cmd_str = " ".join(tmpl["spec"]["containers"][0]["command"])
+            self.assertIn("/proc/gvisor/checkpoint", cmd_str)
+
+        # 2. Verify Agent Substrate PodSnapshotStorageConfig & PodSnapshotPolicy
+        agent_storage = yaml.safe_load(
+            (AGENTIC_DIR / "podsnapshot-storage-config.yaml").read_text(
+                encoding="utf-8"
+            )
+        )
+        agent_policy = yaml.safe_load(
+            (AGENTIC_DIR / "podsnapshot-policy.yaml").read_text(
+                encoding="utf-8"
+            )
+        )
+        self.assertEqual(agent_storage["apiVersion"], "podsnapshot.gke.io/v1")
+        self.assertEqual(agent_storage["kind"], "PodSnapshotStorageConfig")
+        self.assertEqual(agent_policy["apiVersion"], "podsnapshot.gke.io/v1")
+        self.assertEqual(agent_policy["kind"], "PodSnapshotPolicy")
+        self.assertEqual(
+            agent_policy["spec"]["storageConfigName"],
+            agent_storage["metadata"]["name"],
+        )
+        self.assertEqual(
+            agent_policy["spec"]["selector"]["matchLabels"],
+            {"workload": "substrate-agent", "sandbox.gke.io/runtime": "gvisor"},
+        )
+        self.assertEqual(agent_policy["spec"]["snapshotScope"], "whole-pod")
+
     @unittest.skipUnless(shutil.which("kubectl"), "kubectl not available")
     def test_kustomize_renders_default_and_custom_namespaces(self) -> None:
         serving_docs = _kustomize_render(SERVING_DIR)
-        self.assertGreaterEqual(len(serving_docs), 30)
+        self.assertGreaterEqual(len(serving_docs), 32)
         for doc in serving_docs:
             if doc["kind"] == "Namespace":
                 self.assertEqual(doc["metadata"]["name"], "llm-inference")
+            elif doc["kind"] == "PodSnapshotStorageConfig":
+                self.assertNotIn("namespace", doc["metadata"])
             else:
                 self.assertEqual(doc["metadata"]["namespace"], "llm-inference")
 
         agentic_docs = _kustomize_render(AGENTIC_DIR)
-        self.assertEqual(len(agentic_docs), 2)
+        self.assertEqual(len(agentic_docs), 4)
         for doc in agentic_docs:
             if doc["kind"] == "Namespace":
                 self.assertEqual(doc["metadata"]["name"], "agent-substrate")
+            elif doc["kind"] == "PodSnapshotStorageConfig":
+                self.assertNotIn("namespace", doc["metadata"])
             else:
                 self.assertEqual(
                     doc["metadata"]["namespace"], "agent-substrate"
@@ -293,6 +368,8 @@ class TestTieredLlmServingManifests(unittest.TestCase):
             for doc in custom_docs:
                 if doc["kind"] == "Namespace":
                     self.assertEqual(doc["metadata"]["name"], "custom-llm-ns")
+                elif doc["kind"] == "PodSnapshotStorageConfig":
+                    self.assertNotIn("namespace", doc["metadata"])
                 else:
                     self.assertEqual(
                         doc["metadata"]["namespace"], "custom-llm-ns"

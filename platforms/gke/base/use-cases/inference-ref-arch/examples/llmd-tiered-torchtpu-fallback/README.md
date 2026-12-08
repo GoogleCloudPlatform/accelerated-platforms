@@ -19,6 +19,7 @@ Production-grade, two-tier LLM serving stack optimized for coding agents using `
 - **Workload Identity Federation**: `llm-inference-sa` binds to a GCP IAM service account for GCS and Secret Manager access (zero static keys).
 - **Secret Manager CSI**: `hf-token-spc` (`SecretProviderClass`) mounts the Hugging Face token from Secret Manager.
 - **GCS FUSE**: Read-only model weights (`/gcs`) and read-write persistent Pallas compilation cache (`PALLAS_CACHE_DIR=/mnt/pallas-cache`).
+- **GKE Pod Snapshots**: `manifests/podsnapshot/` defines `PodSnapshotStorageConfig` (`vllm-serving-pod-snapshots`) and `PodSnapshotPolicy` (`vllm-gpu-fallback-snapshot-policy`) for cooperative `/proc/gvisor/checkpoint` suspend/resume of GPU fallback vLLM pods (`runtimeClassName: gvisor`).
 - **Agent Substrate Isolation**: Pair with `platforms/gke/base/use-cases/agentic-ref-arch/kubernetes-manifests/agent-substrate-isolation/` to restrict gVisor (`runsc`) sandboxes strictly to the internal Gateway VIP.
 
 ## Validation & Deployment

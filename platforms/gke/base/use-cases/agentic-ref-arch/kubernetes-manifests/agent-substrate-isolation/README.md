@@ -11,6 +11,8 @@ Dataplane V2 (`CiliumNetworkPolicy`) network isolation manifests for Agent Subst
 - **Explicitly Denied Egress**:
   - GCP Metadata Server (`169.254.169.254/32` and `169.254.0.0/16`).
   - Kubernetes control plane (`kube-apiserver` entity).
+- **GKE Pod Snapshots (Fast Suspend/Resume)**:
+  - `PodSnapshotStorageConfig` (`agent-substrate-pod-snapshots`) and `PodSnapshotPolicy` (`agent-substrate-gvisor-snapshot-policy`) enable whole-pod cooperative checkpoint/restore for gVisor (`runsc`) agent sandboxes.
 
 ## Validation & Deployment
 

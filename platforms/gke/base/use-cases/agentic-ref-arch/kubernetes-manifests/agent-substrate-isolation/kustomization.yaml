@@ -40,7 +40,13 @@ replacements:
           kind: CiliumNetworkPolicy
         fieldPaths:
           - metadata.namespace
+      - select:
+          kind: PodSnapshotPolicy
+        fieldPaths:
+          - metadata.namespace
 
 resources:
   - namespace.yaml
   - cilium-networkpolicy.yaml
+  - podsnapshot-storage-config.yaml
+  - podsnapshot-policy.yaml

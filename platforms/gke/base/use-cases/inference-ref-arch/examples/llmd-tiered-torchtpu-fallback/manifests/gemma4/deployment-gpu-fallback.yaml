@@ -43,7 +43,10 @@ spec:
         llm-d.ai/tier: fast
         llm-d.ai/accelerator: gpu
         llm-d.ai/role: decode
+        llm-d.ai/pod-snapshot: enabled
     spec:
+      enableServiceLinks: false
+      runtimeClassName: gvisor
       serviceAccountName: llm-inference-sa
       nodeSelector:
         cloud.google.com/compute-class: gpu-l4-24gb-x4-strict
@@ -57,7 +60,7 @@ spec:
             - |
               set -euo pipefail
               export HF_TOKEN="$(cat /var/secrets/hf-token/HF_TOKEN 2>/dev/null || true)"
-              exec vllm serve "/gcs/${GEMMA4_MODEL_ID}" \
+              vllm serve "/gcs/${GEMMA4_MODEL_ID}" \
                 --served-model-name="${GEMMA4_MODEL_ID}" \
                 --host=0.0.0.0 \
                 --port=8000 \
@@ -65,7 +68,17 @@ spec:
                 --enable-prefix-caching \
                 --max-model-len=32768 \
                 --gpu-memory-utilization=0.92 \
-                --disable-log-requests
+                --disable-log-requests &
+              VLLM_PID=$!
+              trap 'kill -TERM "${VLLM_PID}" 2>/dev/null; wait "${VLLM_PID}"; exit $?' TERM INT
+              if [ -e /proc/gvisor/checkpoint ]; then
+                until python3 -c 'import urllib.request; urllib.request.urlopen("http://127.0.0.1:8000/health", timeout=5)' 2>/dev/null; do
+                  kill -0 "${VLLM_PID}" 2>/dev/null || { wait "${VLLM_PID}"; exit $?; }
+                  sleep 2
+                done
+                echo 1 > /proc/gvisor/checkpoint || true
+              fi
+              wait "${VLLM_PID}"
           envFrom:
             - configMapRef:
                 name: llm-runtime-config
@@ -108,7 +121,7 @@ spec:
               scheme: HTTP
             periodSeconds: 30
             timeoutSeconds: 5
-            failureThreshold: 3
+            failureThreshold: 30
           volumeMounts:
             - name: model-weights
               mountPath: /gcs

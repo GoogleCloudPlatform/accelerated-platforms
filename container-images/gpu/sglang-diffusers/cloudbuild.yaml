@@ -33,7 +33,7 @@ steps:
           --build-arg="SGLANG_BASE_IMAGE=${_SGLANG_BASE_IMAGE}" \
           --file=container-images/gpu/sglang-diffusers/Dockerfile \
           --tag="${_DESTINATION}" \
-          container-images/gpu/sglang-diffusers
+          .
     entrypoint: "bash"
     env:
       - "_DESTINATION=${_DESTINATION}"

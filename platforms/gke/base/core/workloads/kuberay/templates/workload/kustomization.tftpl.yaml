@@ -23,7 +23,7 @@ patches:
 resources:
   - manifests.yaml
 %{ if kuberay_monitoring_enabled ~}
-  - clusterpodmonitoring.yaml
+  - cluster-pod-monitoring.yaml
   - gmp-frontend.yaml
   - grafana.yaml
 

@@ -12,8 +12,8 @@ with pre-provisioned Ray dashboards and Ray Dashboard iframe embedding support.
      (`8080`, `/metrics`, 30s interval) on all Ray head and worker pods matching
      `ray.io/is-ray-node: "yes"` across every namespace.
    - A namespace-scoped `PodMonitoring` (`kuberay-operator`) scrapes KubeRay
-     operator metrics in the configured `kuberay_kubernetes_namespace`
-     (default: `kuberay-operator`).
+     operator metrics in the configured `kuberay_kubernetes_namespace` (default:
+     `kuberay-operator`).
 2. **GMP Query Frontend Proxy (`kuberay-gmp-frontend`)**:
    - Runs `gke.gcr.io/prometheus-engine/frontend` in
      `kuberay_kubernetes_namespace`, authenticated via Workload Identity
@@ -38,22 +38,24 @@ with pre-provisioned Ray dashboards and Ray Dashboard iframe embedding support.
 
 ## Configuration Variables
 
-Shared workload variables in `platforms/gke/base/_shared_config/workloads_variables.tf`:
+Shared workload variables in
+`platforms/gke/base/_shared_config/workloads_variables.tf`:
 
-| Variable | Default | Description |
-| --- | --- | --- |
-| `kuberay_kubernetes_namespace` | `kuberay-operator` | Namespace where the KubeRay operator, GMP query frontend proxy, and Grafana are deployed. |
-| `kuberay_monitoring_enabled` | `true` | Enables GMP scraping, GMP query frontend proxy, and in-cluster Grafana. |
-| `kuberay_gmp_frontend_version` | `0.19.4-gke.0` | Pinned tag for `gke.gcr.io/prometheus-engine/frontend`. |
-| `kuberay_grafana_version` | `11.5.2` | Pinned tag for `grafana/grafana`. |
-| `kuberay_monitoring_service_account_name` | `null` | Optional existing GCP Service Account name for the GMP query frontend proxy. |
-| `kuberay_monitoring_service_account_project_id` | `null` | Optional project ID for the GMP query frontend proxy GCP Service Account. |
+| Variable                                        | Default            | Description                                                                               |
+| ----------------------------------------------- | ------------------ | ----------------------------------------------------------------------------------------- |
+| `kuberay_kubernetes_namespace`                  | `kuberay-operator` | Namespace where the KubeRay operator, GMP query frontend proxy, and Grafana are deployed. |
+| `kuberay_monitoring_enabled`                    | `true`             | Enables GMP scraping, GMP query frontend proxy, and in-cluster Grafana.                   |
+| `kuberay_gmp_frontend_version`                  | `0.19.4-gke.0`     | Pinned tag for `gke.gcr.io/prometheus-engine/frontend`.                                   |
+| `kuberay_grafana_version`                       | `11.5.2`           | Pinned tag for `grafana/grafana`.                                                         |
+| `kuberay_monitoring_service_account_name`       | `null`             | Optional existing GCP Service Account name for the GMP query frontend proxy.              |
+| `kuberay_monitoring_service_account_project_id` | `null`             | Optional project ID for the GMP query frontend proxy GCP Service Account.                 |
 
 ## Configuring a RayCluster to Embed Grafana Panels
 
 Set `metrics-export-port: "8080"` in `rayStartParams` on head and worker nodes,
 and set the following environment variables on the Ray head container (already
-wired in `platforms/gke/base/use-cases/training-ref-arch/terraform/model_fine_tuning/`):
+wired in
+`platforms/gke/base/use-cases/training-ref-arch/terraform/model_fine_tuning/`):
 
 ```yaml
 containerEnv:
@@ -69,10 +71,9 @@ containerEnv:
     value: "1"
 ```
 
-> [!NOTE]
-> `RAY_GRAFANA_IFRAME_HOST` must be reachable from your browser (for example
-> `http://localhost:3000` when using `kubectl port-forward`, or an external
-> Gateway/Ingress hostname).
+> [!NOTE] > `RAY_GRAFANA_IFRAME_HOST` must be reachable from your browser (for
+> example `http://localhost:3000` when using `kubectl port-forward`, or an
+> external Gateway/Ingress hostname).
 
 ## Accessing Grafana and the Ray Dashboard
 

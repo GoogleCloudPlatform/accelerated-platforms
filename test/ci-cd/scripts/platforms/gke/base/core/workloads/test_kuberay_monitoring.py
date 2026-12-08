@@ -77,7 +77,7 @@ def _render_kustomization_tftpl(
     if kuberay_monitoring_enabled:
         lines.extend(
             [
-                "  - clusterpodmonitoring.yaml",
+                "  - cluster-pod-monitoring.yaml",
                 "  - gmp-frontend.yaml",
                 "  - grafana.yaml",
                 "",
@@ -98,7 +98,7 @@ def _render_kustomization_tftpl(
 class KubeRayMonitoringTests(unittest.TestCase):
     """Validates KubeRay GMP Prometheus & Grafana manifests, dashboards, and templates."""
 
-    def test_grafana_dashboards_valid_and_match_ray_uids(self) -> None:
+    def test_grafana_dashboards_valid_and_match_ray_uid(self) -> None:
         expected = {
             "default_grafana_dashboard.json": "rayDefaultDashboard",
             "data_grafana_dashboard.json": "rayDataDashboard",
@@ -126,7 +126,7 @@ class KubeRayMonitoringTests(unittest.TestCase):
 
     def test_cluster_pod_monitoring_template_uses_configured_namespace(self) -> None:
         rendered = _render_simple_tftpl(
-            WORKLOAD_TEMPLATES_DIR / "clusterpodmonitoring.tftpl.yaml",
+            WORKLOAD_TEMPLATES_DIR / "cluster-pod-monitoring.tftpl.yaml",
             {"namespace": CUSTOM_NAMESPACE},
         )
         docs = [doc for doc in yaml.safe_load_all(rendered) if doc]
@@ -164,7 +164,9 @@ class KubeRayMonitoringTests(unittest.TestCase):
         self.assertNotIn("kuberay-operator", rendered)
         docs = [d for d in yaml.safe_load_all(rendered) if d]
         by_kind = {d["kind"]: d for d in docs}
-        self.assertEqual(set(by_kind.keys()), {"ServiceAccount", "Deployment", "Service"})
+        self.assertEqual(
+            set(by_kind.keys()), {"ServiceAccount", "Deployment", "Service"}
+        )
         for doc in docs:
             self.assertEqual(doc["metadata"]["namespace"], CUSTOM_NAMESPACE)
 
@@ -198,9 +200,7 @@ class KubeRayMonitoringTests(unittest.TestCase):
             self.assertEqual(doc["metadata"]["namespace"], CUSTOM_NAMESPACE)
 
         configmaps = {
-            d["metadata"]["name"]: d["data"]
-            for d in docs
-            if d["kind"] == "ConfigMap"
+            d["metadata"]["name"]: d["data"] for d in docs if d["kind"] == "ConfigMap"
         }
         grafana_ini = configmaps["kuberay-grafana-config"]["grafana.ini"]
         self.assertIn("allow_embedding = true", grafana_ini)
@@ -290,10 +290,10 @@ class KubeRayMonitoringTests(unittest.TestCase):
                         encoding="utf-8",
                     )
                     if monitoring:
-                        (root / "clusterpodmonitoring.yaml").write_text(
+                        (root / "cluster-pod-monitoring.yaml").write_text(
                             _render_simple_tftpl(
                                 WORKLOAD_TEMPLATES_DIR
-                                / "clusterpodmonitoring.tftpl.yaml",
+                                / "cluster-pod-monitoring.tftpl.yaml",
                                 {"namespace": CUSTOM_NAMESPACE},
                             ),
                             encoding="utf-8",
@@ -356,9 +356,9 @@ class KubeRayMonitoringTests(unittest.TestCase):
                         self.assertIn("kuberay-grafana", deployments)
                         grafana_volumes = {
                             v["name"]: v.get("configMap", {}).get("name", "")
-                            for v in deployments["kuberay-grafana"]["spec"][
-                                "template"
-                            ]["spec"]["volumes"]
+                            for v in deployments["kuberay-grafana"]["spec"]["template"][
+                                "spec"
+                            ]["volumes"]
                         }
                         self.assertTrue(
                             grafana_volumes["ray-dashboard-default"].startswith(
@@ -374,11 +374,9 @@ class KubeRayMonitoringTests(unittest.TestCase):
                         self.assertNotIn("ClusterPodMonitoring", kinds)
                         self.assertNotIn("kuberay-grafana", deployments)
 
-                    op_tolerations = (
-                        deployments["kuberay-operator"]["spec"]["template"]["spec"].get(
-                            "tolerations", []
-                        )
-                    )
+                    op_tolerations = deployments["kuberay-operator"]["spec"][
+                        "template"
+                    ]["spec"].get("tolerations", [])
                     has_gke_toleration = any(
                         t.get("key") == "components.gke.io/gke-managed-components"
                         for t in op_tolerations
@@ -386,9 +384,9 @@ class KubeRayMonitoringTests(unittest.TestCase):
                     self.assertEqual(has_gke_toleration, not autopilot)
 
     def test_training_ref_arch_ray_cluster_templates_and_derived_urls(self) -> None:
-        mft_vars = (
-            MFT_DIR.parent / "_shared_config/mft_variables.tf"
-        ).read_text(encoding="utf-8")
+        mft_vars = (MFT_DIR.parent / "_shared_config/mft_variables.tf").read_text(
+            encoding="utf-8"
+        )
         ray_tf = (MFT_DIR / "ray.tf").read_text(encoding="utf-8")
 
         self.assertNotIn(".kuberay-operator.svc", mft_vars)
@@ -415,26 +413,19 @@ class KubeRayMonitoringTests(unittest.TestCase):
                         / variant
                         / "ray-cluster-values.tftpl.yaml",
                         replacements,
-                        conditionals={
-                            "kuberay_monitoring_enabled": monitoring_enabled
-                        },
+                        conditionals={"kuberay_monitoring_enabled": monitoring_enabled},
                     )
                     values = yaml.safe_load(rendered)
                     env_map = {
-                        e["name"]: e["value"]
-                        for e in values["head"]["containerEnv"]
+                        e["name"]: e["value"] for e in values["head"]["containerEnv"]
                     }
                     if monitoring_enabled:
                         self.assertEqual(
-                            values["head"]["rayStartParams"][
-                                "metrics-export-port"
-                            ],
+                            values["head"]["rayStartParams"]["metrics-export-port"],
                             "8080",
                         )
                         self.assertEqual(
-                            values["worker"]["rayStartParams"][
-                                "metrics-export-port"
-                            ],
+                            values["worker"]["rayStartParams"]["metrics-export-port"],
                             "8080",
                         )
                         self.assertEqual(
@@ -447,9 +438,7 @@ class KubeRayMonitoringTests(unittest.TestCase):
                             env_map["RAY_PROMETHEUS_HOST"],
                             replacements["ray_prometheus_host"],
                         )
-                        self.assertEqual(
-                            env_map["RAY_PROMETHEUS_NAME"], "Prometheus"
-                        )
+                        self.assertEqual(env_map["RAY_PROMETHEUS_NAME"], "Prometheus")
                         self.assertEqual(
                             env_map["RAY_GRAFANA_HOST"],
                             replacements["ray_grafana_host"],

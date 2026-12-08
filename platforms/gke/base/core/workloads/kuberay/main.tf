@@ -159,16 +159,16 @@ resource "local_file" "kuberay_kustomization" {
   )
 }
 
-resource "local_file" "kuberay_clusterpodmonitoring" {
+resource "local_file" "kuberay_cluster_pod_monitoring" {
   for_each = toset(var.kuberay_monitoring_enabled ? ["enabled"] : [])
 
   depends_on = [
     terraform_data.manifests_dir
   ]
 
-  filename = "${local.version_manifests_directory}/clusterpodmonitoring.yaml"
+  filename = "${local.version_manifests_directory}/cluster-pod-monitoring.yaml"
   content = templatefile(
-    "${path.module}/templates/workload/clusterpodmonitoring.tftpl.yaml",
+    "${path.module}/templates/workload/cluster-pod-monitoring.tftpl.yaml",
     {
       namespace = local.namespace
     }
@@ -214,7 +214,7 @@ resource "local_file" "kuberay_grafana" {
 
 resource "terraform_data" "manifests" {
   depends_on = [
-    local_file.kuberay_clusterpodmonitoring,
+    local_file.kuberay_cluster_pod_monitoring,
     local_file.kuberay_gmp_frontend,
     local_file.kuberay_grafana,
     local_file.kuberay_kustomization,
@@ -243,14 +243,14 @@ EOT
   }
 
   triggers_replace = {
-    clusterpodmonitoring_md5 = try(local_file.kuberay_clusterpodmonitoring["enabled"].content_md5, "")
-    gmp_frontend_md5         = try(local_file.kuberay_gmp_frontend["enabled"].content_md5, "")
-    grafana_md5              = try(local_file.kuberay_grafana["enabled"].content_md5, "")
-    kustomization_md5        = local_file.kuberay_kustomization.content_md5
-    manifests_dir            = local.manifests_directory
-    manifests_md5            = local_file.kuberay_operator_manifests.content_md5
-    version_manifests_dir    = local.version_manifests_directory
-    version                  = var.kuberay_version
+    cluster_pod_monitoring_md5 = try(local_file.kuberay_cluster_pod_monitoring["enabled"].content_md5, "")
+    gmp_frontend_md5           = try(local_file.kuberay_gmp_frontend["enabled"].content_md5, "")
+    grafana_md5                = try(local_file.kuberay_grafana["enabled"].content_md5, "")
+    kustomization_md5          = local_file.kuberay_kustomization.content_md5
+    manifests_dir              = local.manifests_directory
+    manifests_md5              = local_file.kuberay_operator_manifests.content_md5
+    version_manifests_dir      = local.version_manifests_directory
+    version                    = var.kuberay_version
   }
 }
 

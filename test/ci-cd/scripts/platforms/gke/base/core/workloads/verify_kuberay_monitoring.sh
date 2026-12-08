@@ -47,11 +47,13 @@ cleanup_and_record() {
 trap cleanup_and_record EXIT
 
 KUBECONFIG_DIR="/workspace/platforms/gke/base/kubernetes/kubeconfig"
-KUBECONFIG_FILE="$(find "${KUBECONFIG_DIR}" -maxdepth 1 -type f ! -name '.gitkeep' | head -n 1)"
+KUBECONFIG_FILE="$(find "${KUBECONFIG_DIR}" -maxdepth 1 -type f ! -name '.*' ! -name '*.lock' -size +0c | sort | head -n 1)"
 if [ -z "${KUBECONFIG_FILE}" ]; then
-  echo "ERROR: No kubeconfig file found in ${KUBECONFIG_DIR}" >&2
+  echo "ERROR: No non-empty kubeconfig file found in ${KUBECONFIG_DIR}" >&2
+  ls -la "${KUBECONFIG_DIR}" >&2 || true
   exit 1
 fi
+echo "Using KUBECONFIG=${KUBECONFIG_FILE}"
 export KUBECONFIG="${KUBECONFIG_FILE}"
 
 echo "Waiting for KubeRay monitoring deployments in namespace '${KUBERAY_NAMESPACE}'..."

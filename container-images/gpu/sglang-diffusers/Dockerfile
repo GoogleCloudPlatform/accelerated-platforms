@@ -16,14 +16,7 @@
 
 ARG SGLANG_BASE_IMAGE=lmsysorg/sglang:v0.5.23-cu130-runtime@sha256:3ce6da3e5ea0fee2dac6a23b528cb294fedd31ca74a55a4511f709c5e01e8652
 
-FROM ${SGLANG_BASE_IMAGE} AS builder
-
-RUN --mount=type=cache,target=/root/.cache/pip \
-    sed -i 's/"diffusers==0\.37\.0"/"diffusers==0.43.0"/' python/*.toml && \
-    grep -q '"diffusers==0.43.0"' python/*.toml && \
-    SGLANG_BUILD_RUST_EXTS=none pip wheel --wheel-dir /tmp/wheels "python[diffusion]" "pillow==13.0.0"
-
-FROM ${SGLANG_BASE_IMAGE} AS runtime
+FROM ${SGLANG_BASE_IMAGE}
 
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt,sharing=locked \
@@ -31,12 +24,11 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     apt-get update && \
     apt-get upgrade -y
 
-RUN --mount=type=bind,from=builder,source=/tmp/wheels,target=/tmp/wheels \
-    --mount=type=cache,target=/root/.cache/pip \
+RUN --mount=type=cache,target=/root/.cache/pip \
     sed -i 's/"diffusers==0\.37\.0"/"diffusers==0.43.0"/' python/*.toml && \
     grep -q '"diffusers==0.43.0"' python/*.toml && \
-    SGLANG_BUILD_RUST_EXTS=none pip install --find-links=/tmp/wheels -e "python[diffusion]" && \
-    pip install --find-links=/tmp/wheels --upgrade "pillow==13.0.0" && \
+    SGLANG_BUILD_RUST_EXTS=none pip install -e "python[diffusion]" && \
+    pip install --upgrade "pillow==13.0.0" && \
     python3 -c "import importlib, sglang, diffusers, PIL; importlib.import_module('sglang.multimodal_gen.runtime.pipelines.flux_2_klein')"
 
 ENTRYPOINT ["sglang"]

@@ -14,7 +14,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-FROM grafana/k6:1.7.1
+FROM grafana/k6:2.4.0
 
 USER root
 

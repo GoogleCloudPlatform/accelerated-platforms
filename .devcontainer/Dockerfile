@@ -18,7 +18,7 @@ FROM hashicorp/terraform:1.14.8 AS terraform
 FROM koalaman/shellcheck:v0.11.0 AS shellcheck
 FROM mvdan/shfmt:v3.13.1 AS shfmt
 
-FROM python:3.12-slim-trixie AS python-builder
+FROM python:3.14-slim-trixie AS python-builder
 
 SHELL ["/bin/bash", "-o", "errexit", "-o", "nounset", "-o", "pipefail", "-c"]
 
@@ -31,7 +31,7 @@ RUN --mount=type=cache,target=/root/.cache/pip \
   && . /venv/bin/activate \
   && pip install -r /venv/requirements.txt
 
-FROM node:24-trixie-slim AS npm-builder
+FROM node:26-trixie-slim AS npm-builder
 
 SHELL ["/bin/bash", "-o", "errexit", "-o", "nounset", "-o", "pipefail", "-c"]
 
@@ -40,7 +40,7 @@ RUN --mount=type=cache,target=/root/.npm \
   npm audit \
   && npm install --strict-peer-deps
 
-FROM python:3.12-slim-trixie AS devcontainer
+FROM python:3.14-slim-trixie AS devcontainer
 
 SHELL ["/bin/bash", "-o", "errexit", "-o", "nounset", "-o", "pipefail", "-c"]
 

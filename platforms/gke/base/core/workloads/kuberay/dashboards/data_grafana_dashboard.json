@@ -1,0 +1,247 @@
+{
+  "annotations": {
+    "list": []
+  },
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 1,
+  "links": [],
+  "panels": [
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 0
+      },
+      "id": 1,
+      "title": "Bytes Spilled",
+      "type": "timeseries",
+      "targets": [
+        {
+          "expr": "sum(ray_data_spilled_bytes{SessionName=~\"$SessionName\"}) by (dataset)",
+          "legendFormat": "{{dataset}}",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 0
+      },
+      "id": 2,
+      "title": "Current Object Store Memory (Ray Data)",
+      "type": "timeseries",
+      "targets": [
+        {
+          "expr": "sum(ray_data_current_bytes{SessionName=~\"$SessionName\"}) by (dataset, operator)",
+          "legendFormat": "{{dataset}} / {{operator}}",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "Bps"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 8
+      },
+      "id": 3,
+      "title": "Output Throughput",
+      "type": "timeseries",
+      "targets": [
+        {
+          "expr": "sum(rate(ray_data_output_bytes{SessionName=~\"$SessionName\"}[1m])) by (dataset, operator)",
+          "legendFormat": "{{dataset}} / {{operator}}",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 8
+      },
+      "id": 4,
+      "title": "Ray Data Tasks (Running / Finished / Failed)",
+      "type": "timeseries",
+      "targets": [
+        {
+          "expr": "sum(ray_data_num_tasks_running{SessionName=~\"$SessionName\"}) by (dataset)",
+          "legendFormat": "Running ({{dataset}})",
+          "refId": "A"
+        },
+        {
+          "expr": "sum(ray_data_num_tasks_finished{SessionName=~\"$SessionName\"}) by (dataset)",
+          "legendFormat": "Finished ({{dataset}})",
+          "refId": "B"
+        },
+        {
+          "expr": "sum(ray_data_num_tasks_failed{SessionName=~\"$SessionName\"}) by (dataset)",
+          "legendFormat": "Failed ({{dataset}})",
+          "refId": "C"
+        }
+      ]
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 16
+      },
+      "id": 5,
+      "title": "CPU Usage (Cores)",
+      "type": "timeseries",
+      "targets": [
+        {
+          "expr": "sum(ray_data_cpu_usage_cores{SessionName=~\"$SessionName\"}) by (dataset, operator)",
+          "legendFormat": "{{dataset}} / {{operator}}",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 16
+      },
+      "id": 6,
+      "title": "GPU Usage (Cores)",
+      "type": "timeseries",
+      "targets": [
+        {
+          "expr": "sum(ray_data_gpu_usage_cores{SessionName=~\"$SessionName\"}) by (dataset, operator)",
+          "legendFormat": "{{dataset}} / {{operator}}",
+          "refId": "A"
+        }
+      ]
+    }
+  ],
+  "refresh": "10s",
+  "schemaVersion": 39,
+  "tags": [
+    "ray",
+    "ray-data",
+    "kuberay",
+    "gmp"
+  ],
+  "templating": {
+    "list": [
+      {
+        "current": {
+          "selected": true,
+          "text": "Prometheus",
+          "value": "prometheus"
+        },
+        "hide": 0,
+        "includeAll": false,
+        "label": "Datasource",
+        "multi": false,
+        "name": "datasource",
+        "query": "prometheus",
+        "refresh": 1,
+        "type": "datasource"
+      },
+      {
+        "allValue": ".*",
+        "current": {
+          "selected": true,
+          "text": "All",
+          "value": "$__all"
+        },
+        "datasource": {
+          "type": "prometheus",
+          "uid": "${datasource}"
+        },
+        "definition": "label_values(ray_data_current_bytes, SessionName)",
+        "hide": 0,
+        "includeAll": true,
+        "label": "SessionName",
+        "multi": false,
+        "name": "SessionName",
+        "query": {
+          "query": "label_values(ray_data_current_bytes, SessionName)",
+          "refId": "StandardVariableQuery"
+        },
+        "refresh": 2,
+        "type": "query"
+      }
+    ]
+  },
+  "time": {
+    "from": "now-30m",
+    "to": "now"
+  },
+  "title": "Ray Data Dashboard",
+  "uid": "rayDataDashboard",
+  "version": 1
+}

@@ -17,8 +17,9 @@ locals {
   kubeconfig_file      = "${local.kubeconfig_directory}/${local.kubeconfig_file_name}"
 
   manifests_directory         = "${local.namespace_directory}/${local.namespace}"
-  namespace                   = "kuberay-operator"
+  namespace                   = var.kuberay_kubernetes_namespace
   namespace_directory         = "${local.manifests_directory_root}/namespace"
+  namespace_manifest_file     = "${local.namespace_directory}/namespace-${local.namespace}.yaml"
   version_manifests_directory = "${path.module}/manifests/kuberay-${var.kuberay_version}"
 }
 
@@ -33,35 +34,40 @@ resource "terraform_data" "namespace" {
 
   provisioner "local-exec" {
     command     = <<EOT
-mkdir -p "${self.input.manifests_dir}" && \
-cp -r templates/namespace-kuberay-operator.yaml "${self.input.manifests_dir}/"
+mkdir -p "${self.input.manifests_dir}"
 EOT
     interpreter = ["bash", "-c"]
     working_dir = path.module
   }
-
-  provisioner "local-exec" {
-    command     = "rm -rf ${self.input.manifests_dir}/namespace-kuberay-operator.yaml"
-    interpreter = ["bash", "-c"]
-    when        = destroy
-    working_dir = path.module
-  }
-
 
   triggers_replace = {
     manifests_dir = local.namespace_directory
   }
 }
 
-module "kubectl_apply_namespace" {
+resource "local_file" "namespace_manifest" {
   depends_on = [
     terraform_data.namespace,
+  ]
+
+  filename = local.namespace_manifest_file
+  content = templatefile(
+    "${path.module}/templates/namespace-kuberay-operator.tftpl.yaml",
+    {
+      namespace = local.namespace
+    }
+  )
+}
+
+module "kubectl_apply_namespace" {
+  depends_on = [
+    local_file.namespace_manifest,
   ]
 
   source = "../../../modules/kubectl_apply"
 
   kubeconfig_file             = data.local_file.kubeconfig.filename
-  manifest                    = "${local.namespace_directory}/namespace-kuberay-operator.yaml"
+  manifest                    = local_file.namespace_manifest.filename
   manifest_includes_namespace = true
 }
 
@@ -90,15 +96,20 @@ resource "terraform_data" "manifests_dir" {
 
   input = {
     manifests_dir         = local.manifests_directory
+    monitoring_enabled    = var.kuberay_monitoring_enabled
     version_manifests_dir = local.version_manifests_directory
-    version               = var.lws_version
+    version               = var.kuberay_version
   }
 
   provisioner "local-exec" {
     command     = <<EOT
 mkdir -p "${self.input.version_manifests_dir}" && \
 mkdir -p "${self.input.manifests_dir}" && \
-cp -r templates/workload/* "${self.input.version_manifests_dir}/"
+cp -r templates/workload/patch "${self.input.version_manifests_dir}/" && \
+if [ "${self.input.monitoring_enabled}" = "true" ]; then
+  mkdir -p "${self.input.version_manifests_dir}/dashboards" && \
+  cp dashboards/*.json "${self.input.version_manifests_dir}/dashboards/"
+fi
 EOT
     interpreter = ["bash", "-c"]
     working_dir = path.module
@@ -112,9 +123,14 @@ EOT
   }
 
   triggers_replace = {
+    dashboards_md5 = join(",", [
+      for f in sort(fileset("${path.module}/dashboards", "*.json")) :
+      filemd5("${path.module}/dashboards/${f}")
+    ])
     manifests_dir         = local.manifests_directory
+    monitoring_enabled    = var.kuberay_monitoring_enabled
     version_manifests_dir = local.version_manifests_directory
-    version               = var.lws_version
+    version               = var.kuberay_version
   }
 }
 
@@ -127,15 +143,88 @@ resource "local_file" "kuberay_operator_manifests" {
   content  = data.helm_template.kuberay_operator.manifest
 }
 
+resource "local_file" "kuberay_kustomization" {
+  depends_on = [
+    terraform_data.manifests_dir
+  ]
+
+  filename = "${local.version_manifests_directory}/kustomization.yaml"
+  content = templatefile(
+    "${path.module}/templates/workload/kustomization.tftpl.yaml",
+    {
+      cluster_autopilot_enabled  = var.cluster_autopilot_enabled
+      kuberay_monitoring_enabled = var.kuberay_monitoring_enabled
+      namespace                  = local.namespace
+    }
+  )
+}
+
+resource "local_file" "kuberay_clusterpodmonitoring" {
+  for_each = toset(var.kuberay_monitoring_enabled ? ["enabled"] : [])
+
+  depends_on = [
+    terraform_data.manifests_dir
+  ]
+
+  filename = "${local.version_manifests_directory}/clusterpodmonitoring.yaml"
+  content = templatefile(
+    "${path.module}/templates/workload/clusterpodmonitoring.tftpl.yaml",
+    {
+      namespace = local.namespace
+    }
+  )
+}
+
+resource "local_file" "kuberay_gmp_frontend" {
+  for_each = toset(var.kuberay_monitoring_enabled ? ["enabled"] : [])
+
+  depends_on = [
+    terraform_data.manifests_dir
+  ]
+
+  filename = "${local.version_manifests_directory}/gmp-frontend.yaml"
+  content = templatefile(
+    "${path.module}/templates/workload/gmp-frontend.tftpl.yaml",
+    {
+      cluster_project_id        = local.cluster_project_id
+      gcp_service_account_email = local.kuberay_monitoring_service_account_email
+      gmp_frontend_version      = var.kuberay_gmp_frontend_version
+      ksa_name                  = local.kuberay_gmp_frontend_ksa_name
+      namespace                 = local.namespace
+    }
+  )
+}
+
+resource "local_file" "kuberay_grafana" {
+  for_each = toset(var.kuberay_monitoring_enabled ? ["enabled"] : [])
+
+  depends_on = [
+    terraform_data.manifests_dir
+  ]
+
+  filename = "${local.version_manifests_directory}/grafana.yaml"
+  content = templatefile(
+    "${path.module}/templates/workload/grafana.tftpl.yaml",
+    {
+      grafana_version = var.kuberay_grafana_version
+      namespace       = local.namespace
+    }
+  )
+}
+
 resource "terraform_data" "manifests" {
   depends_on = [
-    local_file.kuberay_operator_manifests
+    local_file.kuberay_clusterpodmonitoring,
+    local_file.kuberay_gmp_frontend,
+    local_file.kuberay_grafana,
+    local_file.kuberay_kustomization,
+    local_file.kuberay_operator_manifests,
   ]
 
   input = {
     manifests_dir         = local.manifests_directory
     version_manifests_dir = local.version_manifests_directory
-    version               = var.lws_version
+    version               = var.kuberay_version
   }
 
   provisioner "local-exec" {
@@ -154,16 +243,23 @@ EOT
   }
 
   triggers_replace = {
-    manifests_dir         = local.manifests_directory
-    version_manifests_dir = local.version_manifests_directory
-    version               = var.lws_version
+    clusterpodmonitoring_md5 = try(local_file.kuberay_clusterpodmonitoring["enabled"].content_md5, "")
+    gmp_frontend_md5         = try(local_file.kuberay_gmp_frontend["enabled"].content_md5, "")
+    grafana_md5              = try(local_file.kuberay_grafana["enabled"].content_md5, "")
+    kustomization_md5        = local_file.kuberay_kustomization.content_md5
+    manifests_dir            = local.manifests_directory
+    manifests_md5            = local_file.kuberay_operator_manifests.content_md5
+    version_manifests_dir    = local.version_manifests_directory
+    version                  = var.kuberay_version
   }
 }
 
 module "kubectl_apply_manifests" {
   depends_on = [
-    terraform_data.manifests,
+    google_project_iam_member.kuberay_monitoring_viewer,
+    google_service_account_iam_member.kuberay_monitoring_workload_identity,
     module.kubectl_apply_namespace,
+    terraform_data.manifests,
   ]
 
   source = "../../../modules/kubectl_apply"

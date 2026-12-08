@@ -281,8 +281,14 @@ resource "local_file" "shared_config_workloads_auto_tfvars" {
       custom_metrics_adapter_version         = var.custom_metrics_adapter_version
       inference_gateway_kubernetes_namespace = var.inference_gateway_kubernetes_namespace
       inference_gateway_version              = var.inference_gateway_version
-      jobset_version                         = var.jobset_version
-      kuberay_version                        = var.kuberay_version
+      jobset_version                                = var.jobset_version
+      kuberay_gmp_frontend_version                  = var.kuberay_gmp_frontend_version
+      kuberay_grafana_version                       = var.kuberay_grafana_version
+      kuberay_kubernetes_namespace                  = var.kuberay_kubernetes_namespace
+      kuberay_monitoring_enabled                    = var.kuberay_monitoring_enabled
+      kuberay_monitoring_service_account_name       = var.kuberay_monitoring_service_account_name
+      kuberay_monitoring_service_account_project_id = var.kuberay_monitoring_service_account_project_id
+      kuberay_version                               = var.kuberay_version
       kueue_version                          = var.kueue_version
       lws_version                            = var.lws_version
       mlflow_bucket_location                 = var.mlflow_bucket_location

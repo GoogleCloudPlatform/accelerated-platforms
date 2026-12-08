@@ -1,0 +1,115 @@
+# Monitoring KubeRay with Managed Service for Prometheus and Grafana
+
+The core KubeRay workload (`platforms/gke/base/core/workloads/kuberay/`)
+configures cluster-wide Ray metrics collection with **Google Cloud Managed
+Service for Prometheus (GMP)** and deploys an in-cluster **Grafana** instance
+with pre-provisioned Ray dashboards and Ray Dashboard iframe embedding support.
+
+## Architecture
+
+1. **Metric Collection (`ClusterPodMonitoring` & `PodMonitoring`)**:
+   - A cluster-scoped `ClusterPodMonitoring` (`ray`) scrapes port `metrics`
+     (`8080`, `/metrics`, 30s interval) on all Ray head and worker pods matching
+     `ray.io/is-ray-node: "yes"` across every namespace.
+   - A namespace-scoped `PodMonitoring` (`kuberay-operator`) scrapes KubeRay
+     operator metrics in the configured `kuberay_kubernetes_namespace`
+     (default: `kuberay-operator`).
+2. **GMP Query Frontend Proxy (`kuberay-gmp-frontend`)**:
+   - Runs `gke.gcr.io/prometheus-engine/frontend` in
+     `kuberay_kubernetes_namespace`, authenticated via Workload Identity
+     Federation for GKE with `roles/monitoring.viewer` on the cluster project.
+   - Exposes a standard Prometheus HTTP API at
+     `http://kuberay-gmp-frontend.<KUBERAY_NAMESPACE>.svc.cluster.local:9090`
+     for both Grafana and the Ray Dashboard (`RAY_PROMETHEUS_HOST`).
+3. **In-Cluster Grafana (`kuberay-grafana`)**:
+   - Pre-configured with the GMP query frontend as its default `Prometheus`
+     datasource and auto-loaded Ray dashboards (`rayDefaultDashboard` and
+     `rayDataDashboard`).
+   - Configured with `allow_embedding = true` and anonymous read-only viewer
+     access so panels render directly inside the Ray Dashboard UI.
+
+## Prerequisites
+
+- Google Cloud Managed Service for Prometheus enabled on the GKE cluster
+  (enabled by default on GKE Autopilot and in ACP Standard clusters).
+- Workload Identity Federation for GKE enabled on the cluster.
+- Core KubeRay terraservice applied with `kuberay_monitoring_enabled = true`
+  (the default).
+
+## Configuration Variables
+
+Shared workload variables in `platforms/gke/base/_shared_config/workloads_variables.tf`:
+
+| Variable | Default | Description |
+| --- | --- | --- |
+| `kuberay_kubernetes_namespace` | `kuberay-operator` | Namespace where the KubeRay operator, GMP query frontend proxy, and Grafana are deployed. |
+| `kuberay_monitoring_enabled` | `true` | Enables GMP scraping, GMP query frontend proxy, and in-cluster Grafana. |
+| `kuberay_gmp_frontend_version` | `0.19.4-gke.0` | Pinned tag for `gke.gcr.io/prometheus-engine/frontend`. |
+| `kuberay_grafana_version` | `11.5.2` | Pinned tag for `grafana/grafana`. |
+| `kuberay_monitoring_service_account_name` | `null` | Optional existing GCP Service Account name for the GMP query frontend proxy. |
+| `kuberay_monitoring_service_account_project_id` | `null` | Optional project ID for the GMP query frontend proxy GCP Service Account. |
+
+## Configuring a RayCluster to Embed Grafana Panels
+
+Set `metrics-export-port: "8080"` in `rayStartParams` on head and worker nodes,
+and set the following environment variables on the Ray head container (already
+wired in `platforms/gke/base/use-cases/training-ref-arch/terraform/model_fine_tuning/`):
+
+```yaml
+containerEnv:
+  - name: RAY_PROMETHEUS_HOST
+    value: "http://kuberay-gmp-frontend.<KUBERAY_NAMESPACE>.svc.cluster.local:9090"
+  - name: RAY_PROMETHEUS_NAME
+    value: "Prometheus"
+  - name: RAY_GRAFANA_HOST
+    value: "http://kuberay-grafana.<KUBERAY_NAMESPACE>.svc.cluster.local:80"
+  - name: RAY_GRAFANA_IFRAME_HOST
+    value: "http://localhost:3000"
+  - name: RAY_GRAFANA_ORG_ID
+    value: "1"
+```
+
+> [!NOTE]
+> `RAY_GRAFANA_IFRAME_HOST` must be reachable from your browser (for example
+> `http://localhost:3000` when using `kubectl port-forward`, or an external
+> Gateway/Ingress hostname).
+
+## Accessing Grafana and the Ray Dashboard
+
+1. Forward Grafana locally on port `3000` (replace `<KUBERAY_NAMESPACE>` with
+   `kuberay_kubernetes_namespace`, default `kuberay-operator`):
+
+   ```shell
+   kubectl -n <KUBERAY_NAMESPACE> port-forward svc/kuberay-grafana 3000:80
+   ```
+
+2. In a second terminal, forward your Ray head dashboard locally on port `8265`
+   (replace `<RAY_NAMESPACE>` and `<RAY_HEAD_SVC>` with your Ray cluster's
+   namespace and head service):
+
+   ```shell
+   kubectl -n <RAY_NAMESPACE> port-forward svc/<RAY_HEAD_SVC> 8265:8265
+   ```
+
+3. Open `http://localhost:3000` for standalone Grafana dashboards (**Ray Default
+   Dashboard** and **Ray Data Dashboard**) or `http://localhost:8265` to view
+   the Ray Dashboard with embedded Grafana panels in the **Metrics** tab.
+
+## Verifying Metrics in Cloud Monitoring
+
+Because metrics are scraped by GMP, they are also available directly in Google
+Cloud Console under **Monitoring > Metrics Explorer** using PromQL queries such
+as:
+
+- `ray_node_cpu_utilization`
+- `ray_node_mem_used`
+- `ray_node_gpus_utilization`
+- `ray_object_store_memory`
+- `ray_tasks`
+- `ray_data_output_bytes`
+
+## References
+
+- [KubeRay Prometheus and Grafana Documentation](https://docs.ray.io/en/latest/kuberay/ecosystem/prometheus-grafana.html#kuberay-prometheus-grafana)
+- [Ray Cluster Metrics Documentation](https://docs.ray.io/en/latest/cluster/metrics.html)
+- [Google Cloud Managed Service for Prometheus — Query with Grafana](https://cloud.google.com/stackdriver/docs/managed-prometheus/query)

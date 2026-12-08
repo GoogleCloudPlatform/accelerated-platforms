@@ -27,6 +27,9 @@ head:
   rayStartParams:
     dashboard-host: "0.0.0.0"
     block: "true"
+%{ if kuberay_monitoring_enabled ~}
+    metrics-export-port: "8080"
+%{ endif ~}
     num-cpus: "0" # Prevent tasks from begins scheduled on the head
   image:
     repository: rayproject/ray
@@ -35,6 +38,18 @@ head:
   containerEnv:
     - name: RAY_memory_monitor_refresh_ms
       value: "0"
+%{ if kuberay_monitoring_enabled ~}
+    - name: RAY_PROMETHEUS_HOST
+      value: "${ray_prometheus_host}"
+    - name: RAY_PROMETHEUS_NAME
+      value: "Prometheus"
+    - name: RAY_GRAFANA_HOST
+      value: "${ray_grafana_host}"
+    - name: RAY_GRAFANA_IFRAME_HOST
+      value: "${ray_grafana_iframe_host}"
+    - name: RAY_GRAFANA_ORG_ID
+      value: "1"
+%{ endif ~}
   resources:
     limits:
       cpu: "4"
@@ -57,6 +72,9 @@ worker:
   serviceAccountName: ${ray_worker_kubernetes_service_account}
   rayStartParams:
     block: "true"
+%{ if kuberay_monitoring_enabled ~}
+    metrics-export-port: "8080"
+%{ endif ~}
     resources: '"{\"cpu\": 2}"'
   initContainerImage: busybox:1.28
   resources:
@@ -78,6 +96,9 @@ additionalWorkerGroups:
     type: worker
     rayStartParams:
       block: "true"
+%{ if kuberay_monitoring_enabled ~}
+      metrics-export-port: "8080"
+%{ endif ~}
       resources: '"{\"l4_gpu\": 2}"'
     initContainerImage: "busybox:1.28"
     resources:

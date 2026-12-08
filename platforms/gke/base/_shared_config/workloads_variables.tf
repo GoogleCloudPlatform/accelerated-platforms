@@ -40,6 +40,42 @@ variable "jobset_version" {
   type        = string
 }
 
+variable "kuberay_gmp_frontend_version" {
+  default     = "0.19.4-gke.0"
+  description = "Version of the Google Cloud Managed Service for Prometheus query frontend proxy (gke.gcr.io/prometheus-engine/frontend) deployed for KubeRay monitoring."
+  type        = string
+}
+
+variable "kuberay_grafana_version" {
+  default     = "11.5.2"
+  description = "Version of Grafana (grafana/grafana) deployed for KubeRay monitoring dashboards."
+  type        = string
+}
+
+variable "kuberay_kubernetes_namespace" {
+  default     = "kuberay-operator"
+  description = "The Kubernetes namespace where the KubeRay operator and monitoring components will be deployed."
+  type        = string
+}
+
+variable "kuberay_monitoring_enabled" {
+  default     = true
+  description = "Enable Prometheus (GMP ClusterPodMonitoring + GMP query frontend proxy) and in-cluster Grafana with Ray dashboards for KubeRay."
+  type        = bool
+}
+
+variable "kuberay_monitoring_service_account_name" {
+  default     = null
+  description = "Optional existing Google Service Account name used by the KubeRay GMP query frontend proxy via Workload Identity."
+  type        = string
+}
+
+variable "kuberay_monitoring_service_account_project_id" {
+  default     = null
+  description = "Optional project ID of the Google Service Account used by the KubeRay GMP query frontend proxy."
+  type        = string
+}
+
 variable "kuberay_version" {
   default     = "1.6.1"
   description = "Version of KubeRay (https://github.com/ray-project/kuberay) to install."

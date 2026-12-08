@@ -132,3 +132,21 @@ variable "mft_iap_project_id" {
   description = "Project ID of IAP brand."
   type        = string
 }
+
+variable "mft_ray_grafana_host" {
+  default     = null
+  description = "Optional in-cluster Grafana service URL used by the Ray head node for dashboard health checks. Defaults to the KubeRay Grafana service in var.kuberay_kubernetes_namespace."
+  type        = string
+}
+
+variable "mft_ray_grafana_iframe_host" {
+  default     = "http://localhost:3000"
+  description = "Browser-accessible Grafana URL used by the Ray Dashboard to embed Grafana panels via iframes."
+  type        = string
+}
+
+variable "mft_ray_prometheus_host" {
+  default     = null
+  description = "Optional in-cluster Prometheus (GMP query frontend proxy) URL queried by the Ray Dashboard. Defaults to the KubeRay GMP frontend service in var.kuberay_kubernetes_namespace."
+  type        = string
+}

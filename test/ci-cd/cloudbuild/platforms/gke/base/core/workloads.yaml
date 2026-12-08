@@ -136,6 +136,15 @@ steps:
 
   - args:
       - /workspace/platforms/gke/base/core
+      - workloads/kuberay
+    entrypoint: "test/ci-cd/scripts/terraservice/apply.sh"
+    id: "Core Terraservice 'workloads/kuberay'"
+    name: "${LOCATION}-docker.pkg.dev/${PROJECT_ID}/ci-cd/runner:latest"
+    waitFor:
+      - "Core Terraservice 'workloads/auto_monitoring'"
+
+  - args:
+      - /workspace/platforms/gke/base/core
       - workloads/lws
     entrypoint: "test/ci-cd/scripts/terraservice/apply.sh"
     id: "Core Terraservice 'workloads/lws'"
@@ -172,6 +181,7 @@ steps:
     name: "${LOCATION}-docker.pkg.dev/${PROJECT_ID}/ci-cd/runner:latest"
     waitFor:
       - "Core Terraservice 'workloads/agent_sandbox'"
+      - "Core Terraservice 'workloads/kuberay'"
       - "Core Terraservice 'workloads/kueue'"
       - "Core Terraservice 'workloads/lustre'"
 
@@ -225,6 +235,15 @@ steps:
       - workloads/jobset
     entrypoint: "test/ci-cd/scripts/terraservice/plan.sh"
     id: "Core Terraservice 'workloads/jobset' check for changes"
+    name: "${LOCATION}-docker.pkg.dev/${PROJECT_ID}/ci-cd/runner:latest"
+    waitFor:
+      - "Core Terraservice 'container_cluster' check for changes"
+
+  - args:
+      - /workspace/platforms/gke/base/core
+      - workloads/kuberay
+    entrypoint: "test/ci-cd/scripts/terraservice/plan.sh"
+    id: "Core Terraservice 'workloads/kuberay' check for changes"
     name: "${LOCATION}-docker.pkg.dev/${PROJECT_ID}/ci-cd/runner:latest"
     waitFor:
       - "Core Terraservice 'container_cluster' check for changes"

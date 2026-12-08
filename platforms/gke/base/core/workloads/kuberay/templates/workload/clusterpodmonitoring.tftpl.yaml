@@ -1,4 +1,4 @@
-# Copyright 2025 Google LLC
+# Copyright 2026 Google LLC
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -12,11 +12,29 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 ---
-apiVersion: v1
-kind: Namespace
+apiVersion: monitoring.googleapis.com/v1
+kind: ClusterPodMonitoring
 metadata:
-  labels:
-    app.kubernetes.io/component: kuberay-operator
-    app.kubernetes.io/instance: kuberay-operator
-    app.kubernetes.io/name: kuberay-operator
+  name: ray
+spec:
+  selector:
+    matchLabels:
+      ray.io/is-ray-node: "yes"
+  endpoints:
+    - port: metrics
+      path: /metrics
+      interval: 30s
+---
+apiVersion: monitoring.googleapis.com/v1
+kind: PodMonitoring
+metadata:
   name: kuberay-operator
+  namespace: ${namespace}
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: kuberay-operator
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 30s

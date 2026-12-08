@@ -1,0 +1,330 @@
+{
+  "annotations": {
+    "list": []
+  },
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 1,
+  "links": [],
+  "panels": [
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 0
+      },
+      "id": 1,
+      "title": "Active & Pending Nodes",
+      "type": "timeseries",
+      "targets": [
+        {
+          "expr": "sum(ray_cluster_active_nodes{SessionName=~\"$SessionName\"}) by (node_type)",
+          "legendFormat": "Active ({{node_type}})",
+          "refId": "A"
+        },
+        {
+          "expr": "sum(ray_cluster_pending_nodes{SessionName=~\"$SessionName\"}) by (node_type)",
+          "legendFormat": "Pending ({{node_type}})",
+          "refId": "B"
+        }
+      ]
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "max": 100
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 0
+      },
+      "id": 2,
+      "title": "Node CPU Utilization (%)",
+      "type": "timeseries",
+      "targets": [
+        {
+          "expr": "avg(ray_node_cpu_utilization{SessionName=~\"$SessionName\", instance=~\"$Instance\"}) by (instance)",
+          "legendFormat": "{{instance}}",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 8
+      },
+      "id": 3,
+      "title": "Node Memory Usage",
+      "type": "timeseries",
+      "targets": [
+        {
+          "expr": "sum(ray_node_mem_used{SessionName=~\"$SessionName\", instance=~\"$Instance\"}) by (instance)",
+          "legendFormat": "Used ({{instance}})",
+          "refId": "A"
+        },
+        {
+          "expr": "sum(ray_node_mem_total{SessionName=~\"$SessionName\", instance=~\"$Instance\"}) by (instance)",
+          "legendFormat": "Total ({{instance}})",
+          "refId": "B"
+        }
+      ]
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "max": 100
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 8
+      },
+      "id": 4,
+      "title": "Node GPU Utilization (%)",
+      "type": "timeseries",
+      "targets": [
+        {
+          "expr": "avg(ray_node_gpus_utilization{SessionName=~\"$SessionName\", instance=~\"$Instance\"}) by (instance, GpuIndex)",
+          "legendFormat": "{{instance}} GPU {{GpuIndex}}",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 16
+      },
+      "id": 5,
+      "title": "Node GPU Memory Used",
+      "type": "timeseries",
+      "targets": [
+        {
+          "expr": "sum(ray_node_gram_used{SessionName=~\"$SessionName\", instance=~\"$Instance\"}) by (instance, GpuIndex) * 1024 * 1024",
+          "legendFormat": "{{instance}} GPU {{GpuIndex}}",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 16
+      },
+      "id": 6,
+      "title": "Object Store Memory",
+      "type": "timeseries",
+      "targets": [
+        {
+          "expr": "sum(ray_object_store_memory{SessionName=~\"$SessionName\", instance=~\"$Instance\"}) by (Location)",
+          "legendFormat": "{{Location}}",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 24
+      },
+      "id": 7,
+      "title": "Ray Tasks by State",
+      "type": "timeseries",
+      "targets": [
+        {
+          "expr": "sum(ray_tasks{SessionName=~\"$SessionName\"}) by (State)",
+          "legendFormat": "{{State}}",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 24
+      },
+      "id": 8,
+      "title": "Ray Actors by State",
+      "type": "timeseries",
+      "targets": [
+        {
+          "expr": "sum(ray_actors{SessionName=~\"$SessionName\"}) by (State)",
+          "legendFormat": "{{State}}",
+          "refId": "A"
+        }
+      ]
+    }
+  ],
+  "refresh": "10s",
+  "schemaVersion": 39,
+  "tags": [
+    "ray",
+    "kuberay",
+    "gmp"
+  ],
+  "templating": {
+    "list": [
+      {
+        "current": {
+          "selected": true,
+          "text": "Prometheus",
+          "value": "prometheus"
+        },
+        "hide": 0,
+        "includeAll": false,
+        "label": "Datasource",
+        "multi": false,
+        "name": "datasource",
+        "query": "prometheus",
+        "refresh": 1,
+        "type": "datasource"
+      },
+      {
+        "allValue": ".*",
+        "current": {
+          "selected": true,
+          "text": "All",
+          "value": "$__all"
+        },
+        "datasource": {
+          "type": "prometheus",
+          "uid": "${datasource}"
+        },
+        "definition": "label_values(ray_node_cpu_utilization, SessionName)",
+        "hide": 0,
+        "includeAll": true,
+        "label": "SessionName",
+        "multi": false,
+        "name": "SessionName",
+        "query": {
+          "query": "label_values(ray_node_cpu_utilization, SessionName)",
+          "refId": "StandardVariableQuery"
+        },
+        "refresh": 2,
+        "type": "query"
+      },
+      {
+        "allValue": ".*",
+        "current": {
+          "selected": true,
+          "text": "All",
+          "value": "$__all"
+        },
+        "datasource": {
+          "type": "prometheus",
+          "uid": "${datasource}"
+        },
+        "definition": "label_values(ray_node_cpu_utilization{SessionName=~\"$SessionName\"}, instance)",
+        "hide": 0,
+        "includeAll": true,
+        "label": "Instance",
+        "multi": true,
+        "name": "Instance",
+        "query": {
+          "query": "label_values(ray_node_cpu_utilization{SessionName=~\"$SessionName\"}, instance)",
+          "refId": "StandardVariableQuery"
+        },
+        "refresh": 2,
+        "type": "query"
+      }
+    ]
+  },
+  "time": {
+    "from": "now-30m",
+    "to": "now"
+  },
+  "title": "Ray Default Dashboard",
+  "uid": "rayDefaultDashboard",
+  "version": 1
+}

@@ -128,7 +128,7 @@ worker:
   rayStartParams:
     block: "true"
     resources: '"{\"cpu\": 2}"'
-  initContainerImage: busybox:1.28
+  initContainerImage: busybox:1.37.0
   initContainerSecurityContext: {}
   containerEnv:
     - name: RAYCLUSTER_HELM_CHART_WORKAROUND
@@ -205,7 +205,7 @@ additionalWorkerGroups:
     rayStartParams:
       block: "true"
       resources: '"{\"l4_gpu\": 2}"'
-    initContainerImage: "busybox:1.28"
+    initContainerImage: "busybox:1.37.0"
     initContainerSecurityContext: {}
     containerEnv:
       - name: RAYCLUSTER_HELM_CHART_WORKAROUND

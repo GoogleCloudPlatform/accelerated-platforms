@@ -19,9 +19,9 @@ ARG AR_LOCATION
 
 FROM $${AR_LOCATION}-docker.pkg.dev/$${AR_PROJECT_ID}/${cloudbuild_cws_image_registry_upstream_name}/base:latest AS builder
 
-ENV COMFY_VERSION="0.3.45"
-ENV CUDA_VERSION="12.6"
-ENV PYTORCH_VERSION="2.7.0"
+ENV COMFY_VERSION="0.18.5"
+ENV CUDA_VERSION="13.2"
+ENV PYTORCH_VERSION="2.15.0"
 ENV COMFY_DIR="/comfy"
 ENV COMFYUI_DIR="$${COMFY_DIR}/ComfyUI"
 
@@ -50,9 +50,9 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 
 FROM $${AR_LOCATION}-docker.pkg.dev/$${AR_PROJECT_ID}/${cloudbuild_cws_image_registry_upstream_name}/base:latest AS runtime
 
-ENV COMFY_VERSION="0.3.45"
-ENV CUDA_VERSION="12.6"
-ENV PYTORCH_VERSION="2.7.0"
+ENV COMFY_VERSION="0.18.5"
+ENV CUDA_VERSION="13.2"
+ENV PYTORCH_VERSION="2.15.0"
 
 ARG GID=1000
 ARG UID=1000

@@ -14,7 +14,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-FROM pytorch/pytorch:2.5.1-cuda12.1-cudnn9-devel AS devel
+FROM pytorch/pytorch:2.15.0-cuda13.2-cudnn9-devel AS devel
 
 ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONUNBUFFERED=1
@@ -33,7 +33,7 @@ COPY requirements.txt /workspace/
 RUN --mount=type=cache,target=/root/.cache/pip \
     pip wheel --no-deps --wheel-dir /workspace/wheels -r /workspace/requirements.txt
 
-FROM pytorch/pytorch:2.5.1-cuda12.1-cudnn9-runtime AS runtime
+FROM pytorch/pytorch:2.15.0-cuda13.2-cudnn9-runtime AS runtime
 
 WORKDIR /workspace/
 
@@ -46,6 +46,6 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
 COPY requirements.txt /workspace/
 
 RUN --mount=type=bind,from=devel,source=/workspace/wheels,target=/workspace/wheels \
-    pip install --no-cache-dir /workspace/wheels/*
+    pip install --break-system-packages --no-cache-dir /workspace/wheels/*
 
 COPY fine_tune.py fsdp_config.yaml logging.conf /workspace/

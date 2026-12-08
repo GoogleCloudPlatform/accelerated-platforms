@@ -14,7 +14,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-FROM pytorch/pytorch:2.5.0-cuda12.4-cudnn9-runtime AS builder
+FROM pytorch/pytorch:2.15.0-cuda13.2-cudnn9-runtime AS builder
 
 WORKDIR /app
 
@@ -23,7 +23,7 @@ COPY requirements.txt /app/
 RUN --mount=type=cache,target=/root/.cache/pip \
     pip wheel --wheel-dir /tmp/wheels -r /app/requirements.txt
 
-FROM pytorch/pytorch:2.5.0-cuda12.4-cudnn9-runtime AS runtime
+FROM pytorch/pytorch:2.15.0-cuda13.2-cudnn9-runtime AS runtime
 
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt,sharing=locked \
@@ -37,7 +37,7 @@ WORKDIR /app
 
 RUN --mount=type=bind,from=builder,source=/tmp/wheels,target=/tmp/wheels \
     --mount=type=bind,source=requirements.txt,target=/tmp/requirements.txt \
-    pip install --no-cache-dir --no-index --find-links=/tmp/wheels -r /tmp/requirements.txt
+    pip install --break-system-packages --no-cache-dir --no-index --find-links=/tmp/wheels -r /tmp/requirements.txt
 
 COPY blip2_server.py \
     logging.conf /app/

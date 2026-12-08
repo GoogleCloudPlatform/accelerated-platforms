@@ -16,6 +16,8 @@ locals {
   kubeconfig_directory = "${path.module}/../../../kubernetes/kubeconfig"
   kubeconfig_file      = "${local.kubeconfig_directory}/${local.kubeconfig_file_name}"
 
+  install_kuberay_operator    = !var.cluster_addons_ray_operator_enabled
+  apply_manifests             = local.install_kuberay_operator || var.kuberay_monitoring_enabled
   manifests_directory         = "${local.namespace_directory}/${local.namespace}"
   namespace                   = var.kuberay_kubernetes_namespace
   namespace_directory         = "${local.manifests_directory_root}/namespace"
@@ -28,6 +30,8 @@ data "local_file" "kubeconfig" {
 }
 
 resource "terraform_data" "namespace" {
+  for_each = toset(local.apply_manifests ? ["enabled"] : [])
+
   input = {
     manifests_dir = local.namespace_directory
   }
@@ -46,6 +50,8 @@ EOT
 }
 
 resource "local_file" "namespace_manifest" {
+  for_each = toset(local.apply_manifests ? ["enabled"] : [])
+
   depends_on = [
     terraform_data.namespace,
   ]
@@ -60,6 +66,8 @@ resource "local_file" "namespace_manifest" {
 }
 
 module "kubectl_apply_namespace" {
+  for_each = toset(local.apply_manifests ? ["enabled"] : [])
+
   depends_on = [
     local_file.namespace_manifest,
   ]
@@ -67,11 +75,13 @@ module "kubectl_apply_namespace" {
   source = "../../../modules/kubectl_apply"
 
   kubeconfig_file             = data.local_file.kubeconfig.filename
-  manifest                    = local_file.namespace_manifest.filename
+  manifest                    = local_file.namespace_manifest["enabled"].filename
   manifest_includes_namespace = true
 }
 
 data "helm_template" "kuberay_operator" {
+  for_each = toset(local.install_kuberay_operator ? ["enabled"] : [])
+
   chart        = "kuberay-operator"
   include_crds = true
   name         = "kuberay-operator"
@@ -90,6 +100,8 @@ data "helm_template" "kuberay_operator" {
 }
 
 resource "terraform_data" "manifests_dir" {
+  for_each = toset(local.apply_manifests ? ["enabled"] : [])
+
   depends_on = [
     module.kubectl_apply_namespace
   ]
@@ -135,15 +147,19 @@ EOT
 }
 
 resource "local_file" "kuberay_operator_manifests" {
+  for_each = toset(local.install_kuberay_operator ? ["enabled"] : [])
+
   depends_on = [
     terraform_data.manifests_dir
   ]
 
   filename = "${local.version_manifests_directory}/manifests.yaml"
-  content  = data.helm_template.kuberay_operator.manifest
+  content  = data.helm_template.kuberay_operator["enabled"].manifest
 }
 
 resource "local_file" "kuberay_kustomization" {
+  for_each = toset(local.apply_manifests ? ["enabled"] : [])
+
   depends_on = [
     terraform_data.manifests_dir
   ]
@@ -153,6 +169,7 @@ resource "local_file" "kuberay_kustomization" {
     "${path.module}/templates/workload/kustomization.tftpl.yaml",
     {
       cluster_autopilot_enabled  = var.cluster_autopilot_enabled
+      install_kuberay_operator   = local.install_kuberay_operator
       kuberay_monitoring_enabled = var.kuberay_monitoring_enabled
       namespace                  = local.namespace
     }
@@ -170,7 +187,8 @@ resource "local_file" "kuberay_cluster_pod_monitoring" {
   content = templatefile(
     "${path.module}/templates/workload/cluster-pod-monitoring.tftpl.yaml",
     {
-      namespace = local.namespace
+      install_kuberay_operator = local.install_kuberay_operator
+      namespace                = local.namespace
     }
   )
 }
@@ -213,6 +231,8 @@ resource "local_file" "kuberay_grafana" {
 }
 
 resource "terraform_data" "manifests" {
+  for_each = toset(local.apply_manifests ? ["enabled"] : [])
+
   depends_on = [
     local_file.kuberay_cluster_pod_monitoring,
     local_file.kuberay_gmp_frontend,
@@ -246,15 +266,17 @@ EOT
     cluster_pod_monitoring_md5 = try(local_file.kuberay_cluster_pod_monitoring["enabled"].content_md5, "")
     gmp_frontend_md5           = try(local_file.kuberay_gmp_frontend["enabled"].content_md5, "")
     grafana_md5                = try(local_file.kuberay_grafana["enabled"].content_md5, "")
-    kustomization_md5          = local_file.kuberay_kustomization.content_md5
+    kustomization_md5          = local_file.kuberay_kustomization["enabled"].content_md5
     manifests_dir              = local.manifests_directory
-    manifests_md5              = local_file.kuberay_operator_manifests.content_md5
+    manifests_md5              = try(local_file.kuberay_operator_manifests["enabled"].content_md5, "")
     version_manifests_dir      = local.version_manifests_directory
     version                    = var.kuberay_version
   }
 }
 
 module "kubectl_apply_manifests" {
+  for_each = toset(local.apply_manifests ? ["enabled"] : [])
+
   depends_on = [
     google_project_iam_member.kuberay_monitoring_viewer,
     google_service_account_iam_member.kuberay_monitoring_workload_identity,

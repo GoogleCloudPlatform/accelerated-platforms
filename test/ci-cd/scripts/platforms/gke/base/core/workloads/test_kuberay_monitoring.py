@@ -57,6 +57,7 @@ def _render_simple_tftpl(
 def _render_kustomization_tftpl(
     *,
     cluster_autopilot_enabled: bool,
+    install_kuberay_operator: bool,
     kuberay_monitoring_enabled: bool,
     namespace: str,
 ) -> str:
@@ -73,7 +74,9 @@ def _render_kustomization_tftpl(
                 "      version: v1",
             ]
         )
-    lines.extend(["resources:", "  - manifests.yaml"])
+    lines.append("resources:")
+    if install_kuberay_operator:
+        lines.append("  - manifests.yaml")
     if kuberay_monitoring_enabled:
         lines.extend(
             [
@@ -125,30 +128,36 @@ class KubeRayMonitoringTests(unittest.TestCase):
         self.assertEqual(ns["metadata"]["name"], CUSTOM_NAMESPACE)
 
     def test_cluster_pod_monitoring_template_uses_configured_namespace(self) -> None:
-        rendered = _render_simple_tftpl(
-            WORKLOAD_TEMPLATES_DIR / "cluster-pod-monitoring.tftpl.yaml",
-            {"namespace": CUSTOM_NAMESPACE},
-        )
-        docs = [doc for doc in yaml.safe_load_all(rendered) if doc]
-        by_kind = {doc["kind"]: doc for doc in docs}
-        self.assertIn("ClusterPodMonitoring", by_kind)
-        self.assertIn("PodMonitoring", by_kind)
+        for install_operator in (True, False):
+            with self.subTest(install_operator=install_operator):
+                rendered = _render_simple_tftpl(
+                    WORKLOAD_TEMPLATES_DIR / "cluster-pod-monitoring.tftpl.yaml",
+                    {"namespace": CUSTOM_NAMESPACE},
+                    conditionals={"install_kuberay_operator": install_operator},
+                )
+                docs = [doc for doc in yaml.safe_load_all(rendered) if doc]
+                by_kind = {doc["kind"]: doc for doc in docs}
+                self.assertIn("ClusterPodMonitoring", by_kind)
 
-        cpm = by_kind["ClusterPodMonitoring"]
-        self.assertEqual(cpm["apiVersion"], "monitoring.googleapis.com/v1")
-        self.assertEqual(
-            cpm["spec"]["selector"]["matchLabels"],
-            {"ray.io/is-ray-node": "yes"},
-        )
-        self.assertEqual(cpm["spec"]["endpoints"][0]["port"], "metrics")
-        self.assertEqual(cpm["spec"]["endpoints"][0]["path"], "/metrics")
+                cpm = by_kind["ClusterPodMonitoring"]
+                self.assertEqual(cpm["apiVersion"], "monitoring.googleapis.com/v1")
+                self.assertEqual(
+                    cpm["spec"]["selector"]["matchLabels"],
+                    {"ray.io/is-ray-node": "yes"},
+                )
+                self.assertEqual(cpm["spec"]["endpoints"][0]["port"], "metrics")
+                self.assertEqual(cpm["spec"]["endpoints"][0]["path"], "/metrics")
 
-        pm = by_kind["PodMonitoring"]
-        self.assertEqual(pm["metadata"]["namespace"], CUSTOM_NAMESPACE)
-        self.assertEqual(
-            pm["spec"]["selector"]["matchLabels"],
-            {"app.kubernetes.io/name": "kuberay-operator"},
-        )
+                if install_operator:
+                    self.assertIn("PodMonitoring", by_kind)
+                    pm = by_kind["PodMonitoring"]
+                    self.assertEqual(pm["metadata"]["namespace"], CUSTOM_NAMESPACE)
+                    self.assertEqual(
+                        pm["spec"]["selector"]["matchLabels"],
+                        {"app.kubernetes.io/name": "kuberay-operator"},
+                    )
+                else:
+                    self.assertNotIn("PodMonitoring", by_kind)
 
     def test_gmp_frontend_template(self) -> None:
         rendered = _render_simple_tftpl(
@@ -245,56 +254,65 @@ class KubeRayMonitoringTests(unittest.TestCase):
         if shutil.which("kubectl") is None:
             self.skipTest("kubectl is not installed on PATH")
 
-        for autopilot, monitoring in [
-            (False, True),
-            (True, True),
-            (False, False),
+        for autopilot, install_operator, monitoring in [
+            (False, True, True),
+            (False, False, True),
+            (True, False, True),
+            (False, True, False),
         ]:
-            with self.subTest(autopilot=autopilot, monitoring=monitoring):
+            with self.subTest(
+                autopilot=autopilot,
+                install_operator=install_operator,
+                monitoring=monitoring,
+            ):
                 with tempfile.TemporaryDirectory() as tmpdir:
                     root = pathlib.Path(tmpdir)
                     shutil.copytree(WORKLOAD_TEMPLATES_DIR / "patch", root / "patch")
-                    (root / "manifests.yaml").write_text(
-                        yaml.safe_dump(
-                            {
-                                "apiVersion": "apps/v1",
-                                "kind": "Deployment",
-                                "metadata": {
-                                    "name": "kuberay-operator",
-                                    "namespace": CUSTOM_NAMESPACE,
-                                },
-                                "spec": {
-                                    "selector": {
-                                        "matchLabels": {
-                                            "app.kubernetes.io/name": "kuberay-operator"
-                                        }
+                    if install_operator:
+                        (root / "manifests.yaml").write_text(
+                            yaml.safe_dump(
+                                {
+                                    "apiVersion": "apps/v1",
+                                    "kind": "Deployment",
+                                    "metadata": {
+                                        "name": "kuberay-operator",
+                                        "namespace": CUSTOM_NAMESPACE,
                                     },
-                                    "template": {
-                                        "metadata": {
-                                            "labels": {
+                                    "spec": {
+                                        "selector": {
+                                            "matchLabels": {
                                                 "app.kubernetes.io/name": "kuberay-operator"
                                             }
                                         },
-                                        "spec": {
-                                            "containers": [
-                                                {
-                                                    "name": "kuberay-operator",
-                                                    "image": "quay.io/kuberay/operator:v1.6.1",
+                                        "template": {
+                                            "metadata": {
+                                                "labels": {
+                                                    "app.kubernetes.io/name": "kuberay-operator"
                                                 }
-                                            ]
+                                            },
+                                            "spec": {
+                                                "containers": [
+                                                    {
+                                                        "name": "kuberay-operator",
+                                                        "image": "quay.io/kuberay/operator:v1.6.1",
+                                                    }
+                                                ]
+                                            },
                                         },
                                     },
-                                },
-                            }
-                        ),
-                        encoding="utf-8",
-                    )
+                                }
+                            ),
+                            encoding="utf-8",
+                        )
                     if monitoring:
                         (root / "cluster-pod-monitoring.yaml").write_text(
                             _render_simple_tftpl(
                                 WORKLOAD_TEMPLATES_DIR
                                 / "cluster-pod-monitoring.tftpl.yaml",
                                 {"namespace": CUSTOM_NAMESPACE},
+                                conditionals={
+                                    "install_kuberay_operator": install_operator
+                                },
                             ),
                             encoding="utf-8",
                         )
@@ -325,6 +343,7 @@ class KubeRayMonitoringTests(unittest.TestCase):
                     (root / "kustomization.yaml").write_text(
                         _render_kustomization_tftpl(
                             cluster_autopilot_enabled=autopilot,
+                            install_kuberay_operator=install_operator,
                             kuberay_monitoring_enabled=monitoring,
                             namespace=CUSTOM_NAMESPACE,
                         ),
@@ -350,6 +369,8 @@ class KubeRayMonitoringTests(unittest.TestCase):
                                 doc["metadata"]["namespace"], CUSTOM_NAMESPACE
                             )
 
+                    self.assertEqual("kuberay-operator" in deployments, install_operator)
+
                     if monitoring:
                         self.assertIn("ClusterPodMonitoring", kinds)
                         self.assertIn("kuberay-gmp-frontend", deployments)
@@ -374,12 +395,13 @@ class KubeRayMonitoringTests(unittest.TestCase):
                         self.assertNotIn("ClusterPodMonitoring", kinds)
                         self.assertNotIn("kuberay-grafana", deployments)
 
-                    op_tolerations = deployments["kuberay-operator"]["spec"][
-                        "template"
-                    ]["spec"].get("tolerations", [])
+                    sample_deploy = next(iter(deployments.values()))
+                    tolerations = sample_deploy["spec"]["template"]["spec"].get(
+                        "tolerations", []
+                    )
                     has_gke_toleration = any(
                         t.get("key") == "components.gke.io/gke-managed-components"
-                        for t in op_tolerations
+                        for t in tolerations
                     )
                     self.assertEqual(has_gke_toleration, not autopilot)
 

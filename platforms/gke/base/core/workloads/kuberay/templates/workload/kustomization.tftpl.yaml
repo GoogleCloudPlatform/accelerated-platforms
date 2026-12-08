@@ -21,7 +21,9 @@ patches:
       version: v1
 %{ endif ~}
 resources:
+%{ if install_kuberay_operator ~}
   - manifests.yaml
+%{ endif ~}
 %{ if kuberay_monitoring_enabled ~}
   - cluster-pod-monitoring.yaml
   - gmp-frontend.yaml

@@ -1,0 +1,307 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+"""Unit tests for the tiered TorchTPU v6e LLM serving and Agent Substrate stacks."""
+
+import re
+import shutil
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+import yaml
+
+REPO_ROOT = Path(__file__).resolve().parents[8]
+SERVING_DIR = (
+    REPO_ROOT
+    / "platforms/gke/base/use-cases/inference-ref-arch/examples/"
+    "llmd-tiered-torchtpu-fallback"
+)
+AGENTIC_DIR = (
+    REPO_ROOT
+    / "platforms/gke/base/use-cases/agentic-ref-arch/kubernetes-manifests/"
+    "agent-substrate-isolation"
+)
+CCC_FILES = [
+    REPO_ROOT
+    / "platforms/gke/base/core/custom_compute_class/templates/manifests/"
+    "tpu/v6e/custom-compute-tpu-v6e-2x4-strict.yaml",
+    REPO_ROOT
+    / "platforms/gke/base/core/custom_compute_class/templates/manifests/"
+    "tpu/v6e/custom-compute-tpu-v6e-2x2-strict.yaml",
+    REPO_ROOT
+    / "platforms/gke/base/core/custom_compute_class/templates/manifests/"
+    "gpu/h100-80gb/custom-compute-gpu-h100-80gb-high-x8-strict.yaml",
+    REPO_ROOT
+    / "platforms/gke/base/core/custom_compute_class/templates/manifests/"
+    "gpu/l4-24gb/custom-compute-gpu-l4-24gb-x4-strict.yaml",
+]
+
+SECRET_PATTERN = re.compile(r"hf_[A-Za-z0-9]{10,}|AIza[0-9A-Za-z-_]{20,}")
+MODEL_TOKENS = ("deepseek", "gemma", "llama", "qwen")
+
+
+def _load_yaml_docs(paths: list[Path]) -> list[dict]:
+    docs: list[dict] = []
+    for path in paths:
+        for doc in yaml.safe_load_all(path.read_text(encoding="utf-8")):
+            if doc:
+                docs.append(doc)
+    return docs
+
+
+def _kustomize_render(path: Path) -> list[dict]:
+    rendered = subprocess.check_output(
+        ["kubectl", "kustomize", str(path)],
+        text=True,
+    )
+    return [doc for doc in yaml.safe_load_all(rendered) if doc]
+
+
+class TestTieredLlmServingManifests(unittest.TestCase):
+    """Validates YAML hygiene, ComputeClasses, workloads, routing, and isolation."""
+
+    def test_yaml_hygiene_headers_and_no_hardcoded_secrets(self) -> None:
+        yaml_files = (
+            list(SERVING_DIR.rglob("*.yaml"))
+            + list(AGENTIC_DIR.rglob("*.yaml"))
+            + CCC_FILES
+        )
+        self.assertGreaterEqual(len(yaml_files), 24)
+        for yaml_file in yaml_files:
+            content = yaml_file.read_text(encoding="utf-8")
+            self.assertIn(
+                "Licensed under the Apache License, Version 2.0",
+                content,
+                f"Missing Apache 2.0 header in {yaml_file}",
+            )
+            self.assertTrue(
+                content.endswith("\n"),
+                f"Missing trailing newline in {yaml_file}",
+            )
+            self.assertIsNone(
+                SECRET_PATTERN.search(content),
+                f"Potential hardcoded secret detected in {yaml_file}",
+            )
+            # Ensure every YAML file parses cleanly.
+            docs = list(yaml.safe_load_all(content))
+            self.assertTrue(
+                any(docs),
+                f"Empty YAML file: {yaml_file}",
+            )
+
+    def test_core_compute_classes_model_agnostic_and_strict(self) -> None:
+        ccc_names = set()
+        for ccc_file in CCC_FILES:
+            doc = yaml.safe_load(ccc_file.read_text(encoding="utf-8"))
+            self.assertEqual(doc["apiVersion"], "cloud.google.com/v1")
+            self.assertEqual(doc["kind"], "ComputeClass")
+            name = doc["metadata"]["name"]
+            ccc_names.add(name)
+            for token in MODEL_TOKENS:
+                self.assertNotIn(
+                    token,
+                    name.lower(),
+                    f"ComputeClass name must be model-agnostic: {name}",
+                )
+            spec = doc["spec"]
+            self.assertTrue(
+                spec.get("nodePoolAutoCreation", {}).get("enabled"),
+                f"nodePoolAutoCreation.enabled must be true for {name}",
+            )
+            self.assertEqual(
+                spec.get("whenUnsatisfiable"),
+                "DoNotScaleUp",
+                f"whenUnsatisfiable must be DoNotScaleUp for {name}",
+            )
+            self.assertGreaterEqual(len(spec.get("priorities", [])), 2)
+        self.assertEqual(
+            ccc_names,
+            {
+                "tpu-v6e-2x4-strict",
+                "tpu-v6e-2x2-strict",
+                "gpu-h100-80gb-high-x8-strict",
+                "gpu-l4-24gb-x4-strict",
+            },
+        )
+
+    def test_serving_workloads_ports_probes_and_routing_integrity(self) -> None:
+        manifest_files = [
+            p
+            for p in (SERVING_DIR / "manifests").rglob("*.yaml")
+            if p.name != "kustomization.yaml"
+        ]
+        docs = _load_yaml_docs(manifest_files)
+        ccc_names = {
+            yaml.safe_load(f.read_text(encoding="utf-8"))["metadata"]["name"]
+            for f in CCC_FILES
+        }
+
+        serving_labels: list[tuple[str, dict]] = []
+        epp_services: dict[str, set[int]] = {}
+        inference_pools: dict[str, dict] = {}
+        http_routes: list[dict] = []
+
+        for doc in docs:
+            kind = doc["kind"]
+            name = doc["metadata"]["name"]
+            if kind == "Service":
+                epp_services[name] = {
+                    p["port"] for p in doc["spec"].get("ports", [])
+                }
+            elif kind == "InferencePool":
+                inference_pools[name] = doc["spec"]
+                self.assertEqual(doc["spec"]["targetPortNumber"], 8000)
+            elif kind == "HTTPRoute":
+                http_routes.append(doc)
+            elif kind in ("LeaderWorkerSet", "Deployment") and "epp" not in name:
+                if kind == "LeaderWorkerSet":
+                    lwt = doc["spec"]["leaderWorkerTemplate"]
+                    tmpl = lwt.get("leaderTemplate") or lwt["workerTemplate"]
+                else:
+                    tmpl = doc["spec"]["template"]
+
+                labels = tmpl["metadata"]["labels"]
+                serving_labels.append((name, labels))
+                cc = (
+                    tmpl["spec"]
+                    .get("nodeSelector", {})
+                    .get("cloud.google.com/compute-class")
+                )
+                self.assertIn(
+                    cc,
+                    ccc_names,
+                    f"Workload {name} references unknown ComputeClass {cc}",
+                )
+
+                container = tmpl["spec"]["containers"][0]
+                ports = {p["containerPort"] for p in container.get("ports", [])}
+                self.assertIn(8000, ports)
+                for probe in ("startupProbe", "readinessProbe", "livenessProbe"):
+                    http_get = container.get(probe, {}).get("httpGet", {})
+                    self.assertEqual(http_get.get("path"), "/health")
+                    self.assertEqual(http_get.get("port"), 8000)
+
+                # Verify Secret Manager CSI usage (no hardcoded HF token).
+                volumes = {
+                    v["name"]: v for v in tmpl["spec"].get("volumes", [])
+                }
+                self.assertIn("hf-token-csi", volumes)
+                self.assertEqual(
+                    volumes["hf-token-csi"]["csi"]["volumeAttributes"][
+                        "secretProviderClass"
+                    ],
+                    "hf-token-spc",
+                )
+
+        self.assertEqual(
+            set(inference_pools.keys()),
+            {
+                "deepseek-tpu-pool",
+                "deepseek-gpu-pool",
+                "gemma4-tpu-pool",
+                "gemma4-gpu-pool",
+            },
+        )
+        for pool_name, spec in inference_pools.items():
+            match_labels = spec["selector"]["matchLabels"]
+            matched = [
+                wname
+                for wname, wlabels in serving_labels
+                if all(wlabels.get(k) == v for k, v in match_labels.items())
+            ]
+            self.assertTrue(
+                matched,
+                f"InferencePool {pool_name} selector matched 0 workloads",
+            )
+            ext = spec["extensionRef"]
+            self.assertIn(ext["name"], epp_services)
+            self.assertIn(ext["portNumber"], epp_services[ext["name"]])
+
+        self.assertEqual(len(http_routes), 2)
+        for route in http_routes:
+            for rule in route["spec"]["rules"]:
+                for ref in rule["backendRefs"]:
+                    if ref["kind"] == "InferencePool":
+                        self.assertIn(ref["name"], inference_pools)
+
+    def test_cilium_network_policy_denies_metadata_and_apiserver(self) -> None:
+        cnp_path = AGENTIC_DIR / "cilium-networkpolicy.yaml"
+        doc = yaml.safe_load(cnp_path.read_text(encoding="utf-8"))
+        self.assertEqual(doc["apiVersion"], "cilium.io/v2")
+        self.assertEqual(doc["kind"], "CiliumNetworkPolicy")
+        spec = doc["spec"]
+
+        denied_cidrs = [
+            cidr
+            for rule in spec.get("egressDeny", [])
+            for cidr in rule.get("toCIDR", [])
+        ]
+        denied_entities = [
+            entity
+            for rule in spec.get("egressDeny", [])
+            for entity in rule.get("toEntities", [])
+        ]
+        self.assertIn("169.254.169.254/32", denied_cidrs)
+        self.assertIn("kube-apiserver", denied_entities)
+
+    @unittest.skipUnless(shutil.which("kubectl"), "kubectl not available")
+    def test_kustomize_renders_default_and_custom_namespaces(self) -> None:
+        serving_docs = _kustomize_render(SERVING_DIR)
+        self.assertGreaterEqual(len(serving_docs), 30)
+        for doc in serving_docs:
+            if doc["kind"] == "Namespace":
+                self.assertEqual(doc["metadata"]["name"], "llm-inference")
+            else:
+                self.assertEqual(doc["metadata"]["namespace"], "llm-inference")
+
+        agentic_docs = _kustomize_render(AGENTIC_DIR)
+        self.assertEqual(len(agentic_docs), 2)
+        for doc in agentic_docs:
+            if doc["kind"] == "Namespace":
+                self.assertEqual(doc["metadata"]["name"], "agent-substrate")
+            else:
+                self.assertEqual(
+                    doc["metadata"]["namespace"], "agent-substrate"
+                )
+
+        # Verify custom namespace override via a temporary copy of serving stack.
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp_serving = Path(tmpdir) / "serving"
+            shutil.copytree(SERVING_DIR, tmp_serving)
+            cm_path = tmp_serving / "manifests/base/configmap-runtime.yaml"
+            cm_path.write_text(
+                cm_path.read_text(encoding="utf-8").replace(
+                    'INFERENCE_NAMESPACE: "llm-inference"',
+                    'INFERENCE_NAMESPACE: "custom-llm-ns"',
+                ),
+                encoding="utf-8",
+            )
+            custom_docs = _kustomize_render(tmp_serving)
+            for doc in custom_docs:
+                if doc["kind"] == "Namespace":
+                    self.assertEqual(doc["metadata"]["name"], "custom-llm-ns")
+                else:
+                    self.assertEqual(
+                        doc["metadata"]["namespace"], "custom-llm-ns"
+                    )
+                if doc["kind"] == "RoleBinding":
+                    self.assertEqual(
+                        doc["subjects"][0]["namespace"], "custom-llm-ns"
+                    )
+
+
+if __name__ == "__main__":
+    unittest.main()

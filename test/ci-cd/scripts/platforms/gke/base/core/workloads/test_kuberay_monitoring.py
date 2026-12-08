@@ -369,7 +369,9 @@ class KubeRayMonitoringTests(unittest.TestCase):
                                 doc["metadata"]["namespace"], CUSTOM_NAMESPACE
                             )
 
-                    self.assertEqual("kuberay-operator" in deployments, install_operator)
+                    self.assertEqual(
+                        "kuberay-operator" in deployments, install_operator
+                    )
 
                     if monitoring:
                         self.assertIn("ClusterPodMonitoring", kinds)

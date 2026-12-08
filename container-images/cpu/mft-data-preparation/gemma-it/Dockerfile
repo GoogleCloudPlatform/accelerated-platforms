@@ -14,19 +14,28 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-FROM python:3.12.16-slim-bookworm
+FROM python:3.12.16-slim-bookworm AS builder
 
-ENV PATH=/venv/bin:${PATH}
+ENV PATH="/venv/bin:${PATH}"
 ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONUNBUFFERED=1
 
-RUN pip install --upgrade pip \
-  && python -m venv /venv
+RUN --mount=type=cache,target=/root/.cache/pip \
+    pip install --upgrade pip && \
+    python -m venv /venv
 
 COPY --from=primary requirements.txt /venv/requirements.txt
 
-RUN pip install --no-cache-dir -r /venv/requirements.txt
+RUN --mount=type=cache,target=/root/.cache/pip \
+    pip install -r /venv/requirements.txt
 
+FROM python:3.12.16-slim-bookworm AS runtime
+
+ENV PATH="/venv/bin:${PATH}"
+ENV PYTHONDONTWRITEBYTECODE=1
+ENV PYTHONUNBUFFERED=1
+
+COPY --link --from=builder /venv /venv
 COPY --from=primary dataprep.py logging.conf /app/
 COPY --from=data-preparation datapreparation/*.py /app/datapreparation/
 

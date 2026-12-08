@@ -15,41 +15,31 @@
 # limitations under the License.
 
 # --- STAGE 1: Build Stage ---
-# Use a Python image that includes tools for installing dependencies
-FROM python:3.14.0-slim-trixie as builder
+FROM python:3.14.0-slim-trixie AS builder
 
-# Set environment variables
 ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONUNBUFFERED=1
-ENV APP_HOME /usr/src/app
+ENV APP_HOME=/usr/src/app
 
-# Create and set the working directory
 WORKDIR $APP_HOME
 
-# Copy only the requirements file first to leverage Docker cache
 COPY --from=primary requirements.txt .
 
-# Install dependencies
-RUN pip install --no-cache-dir -r requirements.txt
+RUN --mount=type=cache,target=/root/.cache/pip \
+    pip install -r requirements.txt
 
 # --- STAGE 2: Final Runtime Stage ---
-# Use a minimal runtime image for security and size
-FROM python:3.14.0-slim-trixie
+FROM python:3.14.0-slim-trixie AS runtime
 
-# Set environment variables for the runtime
 ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONUNBUFFERED=1
-ENV APP_HOME /usr/src/app
+ENV APP_HOME=/usr/src/app
 
-# Create and set the working directory
 WORKDIR $APP_HOME
 
-# Copy installed dependencies from the builder stage
-COPY --from=builder /usr/local/lib/python3.14/site-packages /usr/local/lib/python3.14/site-packages
-COPY --from=builder /usr/local/bin /usr/local/bin
+COPY --link --from=builder /usr/local/lib/python3.14/site-packages /usr/local/lib/python3.14/site-packages
+COPY --link --from=builder /usr/local/bin /usr/local/bin
 
-# Copy the application script itself
 COPY --from=primary app.py .
 
-# Command to run the application when the container starts
 CMD ["python", "app.py"]

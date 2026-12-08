@@ -1,3 +1,5 @@
+# syntax=docker.io/docker/dockerfile:1.17.1
+
 # Copyright 2024 Google LLC
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
@@ -12,14 +14,30 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-FROM python:3.13.0-slim-bookworm
+FROM python:3.13.0-slim-bookworm AS builder
+
+ENV PATH="/opt/venv/bin:${PATH}"
+ENV PYTHONDONTWRITEBYTECODE=1
+ENV PYTHONUNBUFFERED=1
 
 WORKDIR /workspace
 
+RUN python -m venv /opt/venv
+
 COPY requirements.txt /workspace/
 
-RUN pip install --no-cache-dir -r /workspace/requirements.txt
+RUN --mount=type=cache,target=/root/.cache/pip \
+    pip install -r /workspace/requirements.txt
 
+FROM python:3.13.0-slim-bookworm AS runtime
+
+ENV PATH="/opt/venv/bin:${PATH}"
+ENV PYTHONDONTWRITEBYTECODE=1
+ENV PYTHONUNBUFFERED=1
+
+WORKDIR /workspace
+
+COPY --link --from=builder /opt/venv /opt/venv
 COPY alloydb_connect.py \
     database.py \
     db_setup.py \
@@ -27,7 +45,5 @@ COPY alloydb_connect.py \
     logging.conf \
     table.py \
     /workspace/
-
-ENV PYTHONUNBUFFERED 1
 
 ENTRYPOINT ["python", "db_setup.py"]

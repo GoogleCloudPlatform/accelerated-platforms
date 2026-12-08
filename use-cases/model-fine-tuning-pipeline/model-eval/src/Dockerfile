@@ -1,3 +1,5 @@
+# syntax=docker.io/docker/dockerfile:1.17.1
+
 # Copyright 2024 Google LLC
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
@@ -12,18 +14,31 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-FROM python:3.12.4-slim
+FROM python:3.12.4-slim AS builder
 
-RUN apt-get update && \
-    apt-get -y --no-install-recommends install python3-dev gcc python3-pip git && \
-    rm -rf /var/lib/apt/lists/*
+ENV PATH="/opt/venv/bin:${PATH}"
+ENV PYTHONDONTWRITEBYTECODE=1
+ENV PYTHONUNBUFFERED=1
 
-COPY requirements.txt /
+RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
+    --mount=type=cache,target=/var/lib/apt,sharing=locked \
+    rm -f /etc/apt/apt.conf.d/docker-clean && \
+    apt-get update && \
+    apt-get -y --no-install-recommends install python3-dev gcc git && \
+    python3 -m venv /opt/venv
 
-RUN pip3 install --no-cache-dir -r requirements.txt
+COPY requirements.txt /tmp/requirements.txt
 
+RUN --mount=type=cache,target=/root/.cache/pip \
+    pip install -r /tmp/requirements.txt
+
+FROM python:3.12.4-slim AS runtime
+
+ENV PATH="/opt/venv/bin:${PATH}"
+ENV PYTHONDONTWRITEBYTECODE=1
+ENV PYTHONUNBUFFERED=1
+
+COPY --link --from=builder /opt/venv /opt/venv
 COPY logging.conf validate_fine_tuned_model.py /
 
-ENV PYTHONUNBUFFERED 1
-
-CMD python3 /validate_fine_tuned_model.py
+CMD ["python3", "/validate_fine_tuned_model.py"]

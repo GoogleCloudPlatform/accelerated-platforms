@@ -17,55 +17,55 @@
 ARG PYTORCH_VERSION="2.7.0"
 ARG CUDA_VERSION="12.6"
 
-FROM pytorch/pytorch:${PYTORCH_VERSION}-cuda${CUDA_VERSION}-cudnn9-runtime
+FROM pytorch/pytorch:${PYTORCH_VERSION}-cuda${CUDA_VERSION}-cudnn9-runtime AS builder
 
-ENV CMAKE_BUILD_PARALLEL_LEVEL "8"
-ENV COMFY_VERSION "0.18.5"
-ENV CUDA_VERSION "12.6"
-ENV DEBIAN_FRONTEND "noninteractive"
+ARG CUDA_VERSION="12.6"
+
+ENV CMAKE_BUILD_PARALLEL_LEVEL="8"
+ENV COMFY_VERSION="0.18.5"
+ENV CUDA_VERSION="${CUDA_VERSION}"
+ENV DEBIAN_FRONTEND="noninteractive"
 ENV LD_LIBRARY_PATH="/usr/local/nvidia/lib64:/usr/local/cuda/lib64:${LD_LIBRARY_PATH}"
-ENV PIP_PREFER_BINARY "1"
+ENV PIP_PREFER_BINARY="1"
 
-# Set a non-root user and group
 ARG UID=10000
 ARG GID=10000
 ARG USER=comfyuser
 ARG GROUP=comfygroup
 
-# Set the working directory for the application
-ENV COMFY_DIR "/home/${USER}/comfy"
+ENV COMFY_DIR="/home/${USER}/comfy"
 WORKDIR ${COMFY_DIR}
 
-# Create the group and user
 RUN groupadd --gid ${GID} ${GROUP} \
   && useradd --uid ${UID} --gid ${GID} -m ${USER} \
   && chown -R ${USER}:${GROUP} /home/${USER}
 
 SHELL ["/bin/bash", "-c"]
 
-RUN apt-get update \
-  && apt-get install --yes \
+RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
+  --mount=type=cache,target=/var/lib/apt,sharing=locked \
+  rm -f /etc/apt/apt.conf.d/docker-clean \
+  && apt-get update \
+  && apt-get install --yes --no-install-recommends \
   build-essential \
   curl \
   gettext \
   git \
   libglib2.0-0 \
   unzip \
-  vim \
-  wget \
-  && apt clean --yes \
-  && rm --force --recursive /var/lib/apt/lists/*
+  wget
 
 USER ${USER}
 
-ENV COMFY_HOME "${COMFY_DIR}/ComfyUI"
-ENV PATH "/home/${USER}/.local/bin:${PATH}"
+ENV COMFY_HOME="${COMFY_DIR}/ComfyUI"
+ENV PATH="/home/${USER}/.local/bin:${PATH}"
 
-RUN pip install --break-system-packages --no-cache-dir uv \
-  && uv venv --system-site-packages
-
-RUN source "${COMFY_DIR}/.venv/bin/activate" \
-  && uv pip install --no-cache-dir comfy-cli pip \
+RUN --mount=type=cache,target=/home/${USER}/.cache/pip,uid=${UID},gid=${GID} \
+  --mount=type=cache,target=/home/${USER}/.cache/uv,uid=${UID},gid=${GID} \
+  pip install --break-system-packages uv \
+  && uv venv --system-site-packages \
+  && source "${COMFY_DIR}/.venv/bin/activate" \
+  && uv pip install comfy-cli pip \
   && comfy --skip-prompt --workspace="${COMFY_DIR}" tracking disable \
   && comfy --skip-prompt --workspace="${COMFY_HOME}" install --cuda-version="${CUDA_VERSION}" --fast-deps --nvidia --version="${COMFY_VERSION}" \
   && comfy --skip-prompt set-default "${COMFY_HOME}" \
@@ -74,16 +74,49 @@ RUN source "${COMFY_DIR}/.venv/bin/activate" \
   && comfy node install ComfyUI-VideoHelperSuite@nightly \
   && comfy node install https://github.com/GoogleCloudPlatform/comfyui-google-genmedia-custom-nodes
 
+FROM pytorch/pytorch:${PYTORCH_VERSION}-cuda${CUDA_VERSION}-cudnn9-runtime AS runtime
+
+ARG CUDA_VERSION="12.6"
+
+ENV CUDA_VERSION="${CUDA_VERSION}"
+ENV DEBIAN_FRONTEND="noninteractive"
+ENV LD_LIBRARY_PATH="/usr/local/nvidia/lib64:/usr/local/cuda/lib64:${LD_LIBRARY_PATH}"
+
+ARG UID=10000
+ARG GID=10000
+ARG USER=comfyuser
+ARG GROUP=comfygroup
+
+ENV COMFY_DIR="/home/${USER}/comfy"
+ENV COMFY_HOME="${COMFY_DIR}/ComfyUI"
+ENV PATH="/home/${USER}/.local/bin:${PATH}"
+
+WORKDIR ${COMFY_DIR}
+
+RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
+  --mount=type=cache,target=/var/lib/apt,sharing=locked \
+  rm -f /etc/apt/apt.conf.d/docker-clean \
+  && apt-get update \
+  && apt-get install --yes --no-install-recommends \
+  git \
+  libglib2.0-0 \
+  && groupadd --gid ${GID} ${GROUP} \
+  && useradd --uid ${UID} --gid ${GID} -m ${USER}
+
+COPY --link --chown=${USER}:${GROUP} --from=builder ${COMFY_DIR} ${COMFY_DIR}
+COPY --link --chown=${USER}:${GROUP} --from=builder /home/${USER}/.local /home/${USER}/.local
 COPY --chown=${USER}:${GROUP} --chmod=700 --from=comfyui entrypoint.sh ./
 
-ENV BASE ""
-ENV INPUT_DIR "${COMFY_HOME}/input"
-ENV MODEL_DIR "${COMFY_HOME}/models"
-ENV OUTPUT_DIR "${COMFY_HOME}/output"
-ENV WORKFLOWS_DIR "${COMFY_HOME}/user/default/workflows"
+USER ${USER}
 
-ENV COMFYUI_HOST "0.0.0.0"
-ENV COMFYUI_PORT "8188"
+ENV BASE=""
+ENV INPUT_DIR="${COMFY_HOME}/input"
+ENV MODEL_DIR="${COMFY_HOME}/models"
+ENV OUTPUT_DIR="${COMFY_HOME}/output"
+ENV WORKFLOWS_DIR="${COMFY_HOME}/user/default/workflows"
 
-ENTRYPOINT  [ "./entrypoint.sh" ]
+ENV COMFYUI_HOST="0.0.0.0"
+ENV COMFYUI_PORT="8188"
+
+ENTRYPOINT ["./entrypoint.sh"]
 CMD ["--", "--listen=${COMFYUI_HOST}", "--port=${COMFYUI_PORT}"]

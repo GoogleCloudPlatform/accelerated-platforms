@@ -1,3 +1,5 @@
+# syntax=docker.io/docker/dockerfile:1.17.1
+
 # Copyright 2025 Google LLC
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
@@ -24,7 +26,8 @@ RUN mkdir -p /venv
 
 COPY dependencies/requirements.txt /venv/requirements.txt
 
-RUN python -m venv /venv \
+RUN --mount=type=cache,target=/root/.cache/pip \
+  python -m venv /venv \
   && . /venv/bin/activate \
   && pip install -r /venv/requirements.txt
 
@@ -33,19 +36,19 @@ FROM node:23.3-bookworm AS npm-builder
 SHELL ["/bin/bash", "-o", "errexit", "-o", "nounset", "-o", "pipefail", "-c"]
 
 COPY dependencies/package.json dependencies/package-lock.json /
-RUN npm audit \
-  && npm install --strict-peer-deps \
-  && npm cache clean --force
+RUN --mount=type=cache,target=/root/.npm \
+  npm audit \
+  && npm install --strict-peer-deps
 
 FROM python:3.13-bookworm AS devcontainer
 
 SHELL ["/bin/bash", "-o", "errexit", "-o", "nounset", "-o", "pipefail", "-c"]
 
-COPY --from=shellcheck /bin/shellcheck /usr/bin/
-COPY --from=shfmt /bin/shfmt /usr/bin/
-COPY --from=terraform /bin/terraform /usr/bin/
-COPY --from=python-builder /venv /venv
-COPY --from=npm-builder /node_modules /node_modules
+COPY --link --from=shellcheck /bin/shellcheck /usr/bin/
+COPY --link --from=shfmt /bin/shfmt /usr/bin/
+COPY --link --from=terraform /bin/terraform /usr/bin/
+COPY --link --from=python-builder /venv /venv
+COPY --link --from=npm-builder /node_modules /node_modules
 
 ENV PATH="${PATH}:/venv/bin"
 ENV PATH="${PATH}:/node_modules/.bin"

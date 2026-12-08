@@ -1,3 +1,5 @@
+# syntax=docker.io/docker/dockerfile:1.17.1
+
 # Copyright 2025 Google LLC
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
@@ -12,24 +14,38 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-FROM python:3.13.0-slim-bookworm
+FROM python:3.13.0-slim-bookworm AS builder
+
+ENV PATH="/opt/venv/bin:${PATH}"
+ENV PYTHONDONTWRITEBYTECODE=1
+ENV PYTHONUNBUFFERED=1
 
 WORKDIR /workspace
 
+RUN python -m venv /opt/venv
+
 COPY requirements.txt /workspace/
 
-RUN pip install --no-cache-dir -r /workspace/requirements.txt
-RUN opentelemetry-bootstrap -a install
+RUN --mount=type=cache,target=/root/.cache/pip \
+    pip install -r /workspace/requirements.txt && \
+    opentelemetry-bootstrap -a install
 
-COPY alloydb_connect.py \ 
-    backend_service.py \ 
+FROM python:3.13.0-slim-bookworm AS runtime
+
+ENV PATH="/opt/venv/bin:${PATH}"
+ENV PYTHONDONTWRITEBYTECODE=1
+ENV PYTHONUNBUFFERED=1
+
+WORKDIR /workspace
+
+COPY --link --from=builder /opt/venv /opt/venv
+COPY alloydb_connect.py \
+    backend_service.py \
     generate_embeddings.py \
     logging.conf \
-    prompt_helper.py  \
+    prompt_helper.py \
     rerank.py \
     semantic_search.py \
     /workspace/
 
-ENV PYTHONUNBUFFERED 1
-
-ENTRYPOINT [ "opentelemetry-instrument", "python", "backend_service.py"]
+ENTRYPOINT ["opentelemetry-instrument", "python", "backend_service.py"]

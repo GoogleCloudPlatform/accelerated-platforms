@@ -14,6 +14,7 @@
 
 options:
   logging: CLOUD_LOGGING_ONLY
+  machineType: E2_HIGHCPU_8
 
 steps:
   - name: "ubuntu"
@@ -26,17 +27,28 @@ steps:
     waitFor: ["-"]
 
   - args:
-      - --cache=true
-      - --cache-ttl=48h
-      - --context=dir://${_RAG_DATA_PREPROCESSING_SRC}
-      - --destination=${_AR_REPO_LOCATION}-docker.pkg.dev/${PROJECT_ID}/ci-cd/uc-rag-data-proc-ray-build:${SHORT_SHA}
-      - --dockerfile=${_RAG_DATA_PREPROCESSING_SRC}/Dockerfile
-      - --log-format=text
-      - --log-timestamp=false
-      - --verbosity=info
+      - buildx
+      - create
+      - --driver=docker-container
+      - --name=builder
+      - --use
+    id: "Create Buildx builder"
+    name: "gcr.io/cloud-builders/docker"
+    waitFor: ["-"]
+
+  - args:
+      - buildx
+      - build
+      - --builder=builder
+      - --cache-from=type=registry,ref=${_AR_REPO_LOCATION}-docker.pkg.dev/${PROJECT_ID}/ci-cd/uc-rag-data-proc-ray-build:build-cache
+      - --cache-to=type=registry,ref=${_AR_REPO_LOCATION}-docker.pkg.dev/${PROJECT_ID}/ci-cd/uc-rag-data-proc-ray-build:build-cache,mode=max,image-manifest=true,oci-mediatypes=true
+      - --push
+      - --file=${_RAG_DATA_PREPROCESSING_SRC}/Dockerfile
+      - --tag=${_AR_REPO_LOCATION}-docker.pkg.dev/${PROJECT_ID}/ci-cd/uc-rag-data-proc-ray-build:${SHORT_SHA}
+      - ${_RAG_DATA_PREPROCESSING_SRC}
     id: "Build use-cases/rag-pipeline/data-processing/src image"
-    name: "gcr.io/kaniko-project/executor:latest"
-    waitFor: ["Copy python modules"]
+    name: "gcr.io/cloud-builders/docker"
+    waitFor: ["Copy python modules", "Create Buildx builder"]
 
   - name: "ubuntu"
     entrypoint: "bash"
@@ -46,6 +58,7 @@ steps:
         rm -rf ${_RAG_DATA_PREPROCESSING_SRC}/datapreprocessing
     id: "Remove python modules from cloudbuild container(Not required)"
     waitFor: ["Build use-cases/rag-pipeline/data-processing/src image"]
+
 substitutions:
   _AR_REPO_LOCATION: "us-central1"
   _PYTHON_MODULE_PATH: "modules/python/src/datapreprocessing"

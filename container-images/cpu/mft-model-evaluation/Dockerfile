@@ -14,18 +14,31 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-FROM python:3.12.16-slim
+FROM python:3.12.16-slim AS builder
 
-RUN apt-get update && \
-    apt-get -y --no-install-recommends install python3-dev gcc python3-pip git && \
-    rm -rf /var/lib/apt/lists/*
+ENV PATH="/opt/venv/bin:${PATH}"
+ENV PYTHONDONTWRITEBYTECODE=1
+ENV PYTHONUNBUFFERED=1
 
-COPY --from=primary requirements.txt /
+RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
+    --mount=type=cache,target=/var/lib/apt,sharing=locked \
+    rm -f /etc/apt/apt.conf.d/docker-clean && \
+    apt-get update && \
+    apt-get -y --no-install-recommends install python3-dev gcc git && \
+    python3 -m venv /opt/venv
 
-RUN pip3 install --no-cache-dir -r requirements.txt
+COPY --from=primary requirements.txt /tmp/requirements.txt
 
+RUN --mount=type=cache,target=/root/.cache/pip \
+    pip install -r /tmp/requirements.txt
+
+FROM python:3.12.16-slim AS runtime
+
+ENV PATH="/opt/venv/bin:${PATH}"
+ENV PYTHONDONTWRITEBYTECODE=1
+ENV PYTHONUNBUFFERED=1
+
+COPY --link --from=builder /opt/venv /opt/venv
 COPY --from=primary logging.conf validate_fine_tuned_model.py /
 
-ENV PYTHONUNBUFFERED 1
-
-CMD python3 /validate_fine_tuned_model.py
+CMD ["python3", "/validate_fine_tuned_model.py"]

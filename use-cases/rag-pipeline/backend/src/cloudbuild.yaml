@@ -12,15 +12,30 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-images:
-  - ${_DESTINATION}
 options:
   logging: CLOUD_LOGGING_ONLY
-serviceAccount: 
+  machineType: E2_HIGHCPU_8
+serviceAccount:
+
 steps:
-- name: 'gcr.io/cloud-builders/docker'
-  args:
-  - build
-  - -t
-  - ${_DESTINATION}
-  - .
+  - args:
+      - -c
+      - |
+        set -o errexit
+        set -o nounset
+        set -o pipefail
+        CACHE_REF="$${_DESTINATION%:*}:build-cache"
+        docker buildx create --driver=docker-container --name=builder --use
+        docker buildx build \
+          --builder=builder \
+          --cache-from="type=registry,ref=$${CACHE_REF}" \
+          --cache-to="type=registry,ref=$${CACHE_REF},mode=max,image-manifest=true,oci-mediatypes=true" \
+          --push \
+          --tag="${_DESTINATION}" \
+          .
+    entrypoint: "bash"
+    env:
+      - "_DESTINATION=${_DESTINATION}"
+    id: "Build RAG backend image"
+    name: "gcr.io/cloud-builders/docker"
+    waitFor: ["-"]

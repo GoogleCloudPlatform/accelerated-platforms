@@ -12,9 +12,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-images:
-  - ${_AR_REPO_LOCATION}-docker.pkg.dev/${PROJECT_ID}/ci-cd/uc-mftp-ft-pytorch-build:${SHORT_SHA}
-
 options:
   automapSubstitutions: true
   logging: CLOUD_LOGGING_ONLY
@@ -22,14 +19,29 @@ options:
 
 steps:
   - args:
+      - buildx
+      - create
+      - --driver=docker-container
+      - --name=builder
+      - --use
+    id: "Create Buildx builder"
+    name: "gcr.io/cloud-builders/docker"
+    waitFor: ["-"]
+
+  - args:
+      - buildx
       - build
+      - --builder=builder
+      - --cache-from=type=registry,ref=${_AR_REPO_LOCATION}-docker.pkg.dev/${PROJECT_ID}/ci-cd/uc-mftp-ft-pytorch-build:build-cache
+      - --cache-to=type=registry,ref=${_AR_REPO_LOCATION}-docker.pkg.dev/${PROJECT_ID}/ci-cd/uc-mftp-ft-pytorch-build:build-cache,mode=max,image-manifest=true,oci-mediatypes=true
+      - --push
       - --tag=${_AR_REPO_LOCATION}-docker.pkg.dev/${PROJECT_ID}/ci-cd/uc-mftp-ft-pytorch-build:${SHORT_SHA}
       - --file=Dockerfile
       - .
     dir: "use-cases/model-fine-tuning-pipeline/fine-tuning/pytorch/src"
     id: "Build use-cases/model-fine-tuning-pipeline/fine-tuning/pytorch/src image"
-    name: "docker.io/docker:28.4.0-dind-alpine3.22"
-    waitFor: ["-"]
+    name: "gcr.io/cloud-builders/docker"
+    waitFor: ["Create Buildx builder"]
 
 substitutions:
   _AR_REPO_LOCATION: "us-central1"

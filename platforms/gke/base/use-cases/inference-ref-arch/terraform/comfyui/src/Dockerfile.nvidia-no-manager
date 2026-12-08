@@ -14,12 +14,12 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-ARG PYTORCH_VERSION="2.15.0"
-ARG CUDA_VERSION="13.2"
+ARG PYTORCH_VERSION="2.14.1"
+ARG CUDA_VERSION="13.0"
 
 FROM pytorch/pytorch:${PYTORCH_VERSION}-cuda${CUDA_VERSION}-cudnn9-runtime AS builder
 
-ARG CUDA_VERSION="13.2"
+ARG CUDA_VERSION="13.0"
 
 ENV CMAKE_BUILD_PARALLEL_LEVEL="8"
 ENV COMFY_VERSION="0.18.5"
@@ -79,7 +79,7 @@ RUN --mount=type=cache,target=/home/${USER}/.cache/uv,uid=${UID},gid=${GID} \
 
 FROM pytorch/pytorch:${PYTORCH_VERSION}-cuda${CUDA_VERSION}-cudnn9-runtime AS runtime
 
-ARG CUDA_VERSION="13.2"
+ARG CUDA_VERSION="13.0"
 
 ENV CUDA_VERSION="${CUDA_VERSION}"
 ENV DEBIAN_FRONTEND="noninteractive"

@@ -23,8 +23,8 @@ ENV COMFY_DIR="/comfy"
 ENV COMFYUI_DIR_NAME="ComfyUI"
 ENV COMFYUI_DIR="$${COMFY_DIR}/$${COMFYUI_DIR_NAME}"
 ENV COMFY_VERSION="0.18.5"
-ENV CUDA_VERSION="13.2"
-ENV PYTORCH_VERSION="2.15.0"
+ENV CUDA_VERSION="13.0"
+ENV PYTORCH_VERSION="2.14.1"
 ENV DEBIAN_FRONTEND="noninteractive"
 
 WORKDIR $${COMFY_DIR}
@@ -68,8 +68,8 @@ ARG USER=user
 SHELL ["/bin/bash", "-c"]
 
 ENV COMFY_VERSION="0.18.5"
-ENV CUDA_VERSION="13.2"
-ENV PYTORCH_VERSION="2.15.0"
+ENV CUDA_VERSION="13.0"
+ENV PYTORCH_VERSION="2.14.1"
 
 COPY --link --from=builder $${COMFY_DIR} $${COMFY_DIR}
 COPY --chmod=755 --from=my_context ./etc/workstation-startup.d/110_start-comfyui.sh /etc/workstation-startup.d/110_start-comfyui.sh

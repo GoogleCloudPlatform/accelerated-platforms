@@ -45,9 +45,6 @@ head:
   rayStartParams:
     dashboard-host: "0.0.0.0"
     block: "true"
-%{ if kuberay_monitoring_enabled ~}
-    metrics-export-port: "8080"
-%{ endif ~}
     num-cpus: "0" # Prevent tasks from begins scheduled on the head
   image:
     repository: rayproject/ray
@@ -142,9 +139,6 @@ worker:
   serviceAccountName: ${ray_worker_kubernetes_service_account}
   rayStartParams:
     block: "true"
-%{ if kuberay_monitoring_enabled ~}
-    metrics-export-port: "8080"
-%{ endif ~}
     resources: '"{\"cpu\": 2}"'
   initContainerImage: busybox:1.28
   initContainerSecurityContext: {}
@@ -222,9 +216,6 @@ additionalWorkerGroups:
     serviceAccountName: ${ray_worker_kubernetes_service_account}
     rayStartParams:
       block: "true"
-%{ if kuberay_monitoring_enabled ~}
-      metrics-export-port: "8080"
-%{ endif ~}
       resources: '"{\"l4_gpu\": 2}"'
     initContainerImage: "busybox:1.28"
     initContainerSecurityContext: {}

@@ -44,59 +44,17 @@ def _render_simple_tftpl(
     content = path.read_text(encoding="utf-8")
     if conditionals:
         for flag, enabled in conditionals.items():
-            pattern = re.compile(
-                rf"%\{{\s*if\s+{re.escape(flag)}\s*~\}}\n(.*?)%\{{\s*endif\s*~\}}\n",
-                re.DOTALL,
-            )
-            content = pattern.sub(r"\1" if enabled else "", content)
+            for prefix, value in (("", enabled), ("!", not enabled)):
+                pattern = re.compile(
+                    rf"%\{{\s*if\s+{re.escape(prefix + flag)}\s*~\}}\n"
+                    r"(.*?)"
+                    r"%\{\s*endif\s*~\}\n",
+                    re.DOTALL,
+                )
+                content = pattern.sub(r"\1" if value else "", content)
     for key, value in replacements.items():
         content = content.replace(f"${{{key}}}", value)
     return content
-
-
-def _render_kustomization_tftpl(
-    *,
-    cluster_autopilot_enabled: bool,
-    install_kuberay_operator: bool,
-    kuberay_monitoring_enabled: bool,
-    namespace: str,
-) -> str:
-    """Renders kustomization.tftpl.yaml matching Terraform templatefile() logic."""
-    lines = ["---"]
-    if not cluster_autopilot_enabled:
-        lines.extend(
-            [
-                "patches:",
-                "  - path: patch/gke-managed-components-toleration.yaml",
-                "    target:",
-                "      group: apps",
-                "      kind: Deployment",
-                "      version: v1",
-            ]
-        )
-    lines.append("resources:")
-    if install_kuberay_operator:
-        lines.append("  - manifests.yaml")
-    if kuberay_monitoring_enabled:
-        if install_kuberay_operator:
-            lines.append("  - cluster-pod-monitoring.yaml")
-        lines.extend(
-            [
-                "  - gmp-frontend.yaml",
-                "  - grafana.yaml",
-                "",
-                "configMapGenerator:",
-                "  - name: kuberay-grafana-dashboard-default",
-                f"    namespace: {namespace}",
-                "    files:",
-                "      - dashboards/default_grafana_dashboard.json",
-                "  - name: kuberay-grafana-dashboard-data",
-                f"    namespace: {namespace}",
-                "    files:",
-                "      - dashboards/data_grafana_dashboard.json",
-            ]
-        )
-    return "\n".join(lines) + "\n"
 
 
 class KubeRayMonitoringTests(unittest.TestCase):
@@ -118,6 +76,10 @@ class KubeRayMonitoringTests(unittest.TestCase):
                 self.assertEqual(panel["datasource"]["type"], "prometheus")
                 self.assertEqual(panel["datasource"]["uid"], "${datasource}")
                 self.assertGreater(len(panel.get("targets", [])), 0)
+            if filename == "default_grafana_dashboard.json":
+                panel_ids = {panel["id"] for panel in panels}
+                self.assertIn(24, panel_ids)
+                self.assertIn(41, panel_ids)
 
     def test_namespace_template_is_configurable(self) -> None:
         rendered = _render_simple_tftpl(
@@ -159,7 +121,6 @@ class KubeRayMonitoringTests(unittest.TestCase):
             WORKLOAD_TEMPLATES_DIR / "gmp-frontend.tftpl.yaml",
             {
                 "cluster_project_id": "example-project",
-                "gcp_service_account_email": "kuberay-mon@example-project.iam.gserviceaccount.com",
                 "gmp_frontend_version": "0.19.4-gke.0",
                 "ksa_name": "kuberay-gmp-frontend",
                 "namespace": CUSTOM_NAMESPACE,
@@ -175,13 +136,15 @@ class KubeRayMonitoringTests(unittest.TestCase):
             self.assertEqual(doc["metadata"]["namespace"], CUSTOM_NAMESPACE)
 
         sa = by_kind["ServiceAccount"]
-        self.assertEqual(
-            sa["metadata"]["annotations"]["iam.gke.io/gcp-service-account"],
-            "kuberay-mon@example-project.iam.gserviceaccount.com",
-        )
+        self.assertNotIn("annotations", sa["metadata"])
 
         deploy = by_kind["Deployment"]
-        container = deploy["spec"]["template"]["spec"]["containers"][0]
+        pod_spec = deploy["spec"]["template"]["spec"]
+        self.assertNotIn(
+            "iam.gke.io/gke-metadata-server-enabled",
+            pod_spec.get("nodeSelector", {}),
+        )
+        container = pod_spec["containers"][0]
         self.assertIn("--query.project-id=example-project", container["args"])
         self.assertIn("--web.listen-address=:9090", container["args"])
         sec = container["securityContext"]
@@ -194,7 +157,7 @@ class KubeRayMonitoringTests(unittest.TestCase):
         rendered = _render_simple_tftpl(
             WORKLOAD_TEMPLATES_DIR / "grafana.tftpl.yaml",
             {
-                "grafana_version": "11.5.2",
+                "grafana_version": "13.3.3",
                 "namespace": CUSTOM_NAMESPACE,
             },
         )
@@ -208,6 +171,9 @@ class KubeRayMonitoringTests(unittest.TestCase):
         }
         grafana_ini = configmaps["kuberay-grafana-config"]["grafana.ini"]
         self.assertIn("allow_embedding = true", grafana_ini)
+        self.assertIn("disable_initial_admin_creation = true", grafana_ini)
+        self.assertIn("disable_login_form = true", grafana_ini)
+        self.assertNotIn("cookie_samesite = disabled", grafana_ini)
         self.assertIn("enabled = true", grafana_ini)
         self.assertIn("org_role = Viewer", grafana_ini)
         self.assertIn("serve_from_sub_path = true", grafana_ini)
@@ -257,96 +223,130 @@ class KubeRayMonitoringTests(unittest.TestCase):
         if shutil.which("kubectl") is None:
             self.skipTest("kubectl is not installed on PATH")
 
-        for autopilot, install_operator, monitoring in [
-            (False, True, True),
-            (False, False, True),
-            (True, False, True),
-            (False, True, False),
+        for autopilot in (False, True):
+            with self.subTest(stack="operator", autopilot=autopilot):
+                with tempfile.TemporaryDirectory() as tmpdir:
+                    root = pathlib.Path(tmpdir)
+                    shutil.copytree(WORKLOAD_TEMPLATES_DIR / "patch", root / "patch")
+                    (root / "manifests.yaml").write_text(
+                        yaml.safe_dump(
+                            {
+                                "apiVersion": "apps/v1",
+                                "kind": "Deployment",
+                                "metadata": {
+                                    "name": "kuberay-operator",
+                                    "namespace": CUSTOM_NAMESPACE,
+                                },
+                                "spec": {
+                                    "selector": {
+                                        "matchLabels": {
+                                            "app.kubernetes.io/name": "kuberay-operator"
+                                        }
+                                    },
+                                    "template": {
+                                        "metadata": {
+                                            "labels": {
+                                                "app.kubernetes.io/name": "kuberay-operator"
+                                            }
+                                        },
+                                        "spec": {
+                                            "containers": [
+                                                {
+                                                    "name": "kuberay-operator",
+                                                    "image": "quay.io/kuberay/operator:v1.6.1",
+                                                }
+                                            ]
+                                        },
+                                    },
+                                },
+                            }
+                        ),
+                        encoding="utf-8",
+                    )
+                    (root / "kustomization.yaml").write_text(
+                        _render_simple_tftpl(
+                            WORKLOAD_TEMPLATES_DIR / "kustomization.tftpl.yaml",
+                            {},
+                            conditionals={"cluster_autopilot_enabled": autopilot},
+                        ),
+                        encoding="utf-8",
+                    )
+                    result = subprocess.run(
+                        ["kubectl", "kustomize", str(root)],
+                        capture_output=True,
+                        check=True,
+                        text=True,
+                    )
+                    docs = [d for d in yaml.safe_load_all(result.stdout) if d]
+                    deployments = {
+                        d["metadata"]["name"]: d
+                        for d in docs
+                        if d["kind"] == "Deployment"
+                    }
+                    self.assertIn("kuberay-operator", deployments)
+                    tolerations = deployments["kuberay-operator"]["spec"]["template"][
+                        "spec"
+                    ].get("tolerations", [])
+                    has_gke_toleration = any(
+                        t.get("key") == "components.gke.io/gke-managed-components"
+                        for t in tolerations
+                    )
+                    self.assertEqual(has_gke_toleration, not autopilot)
+
+        for autopilot, install_operator in [
+            (False, True),
+            (False, False),
+            (True, False),
         ]:
             with self.subTest(
+                stack="monitoring",
                 autopilot=autopilot,
                 install_operator=install_operator,
-                monitoring=monitoring,
             ):
                 with tempfile.TemporaryDirectory() as tmpdir:
                     root = pathlib.Path(tmpdir)
                     shutil.copytree(WORKLOAD_TEMPLATES_DIR / "patch", root / "patch")
+                    shutil.copytree(DASHBOARDS_DIR, root / "dashboards")
                     if install_operator:
-                        (root / "manifests.yaml").write_text(
-                            yaml.safe_dump(
-                                {
-                                    "apiVersion": "apps/v1",
-                                    "kind": "Deployment",
-                                    "metadata": {
-                                        "name": "kuberay-operator",
-                                        "namespace": CUSTOM_NAMESPACE,
-                                    },
-                                    "spec": {
-                                        "selector": {
-                                            "matchLabels": {
-                                                "app.kubernetes.io/name": "kuberay-operator"
-                                            }
-                                        },
-                                        "template": {
-                                            "metadata": {
-                                                "labels": {
-                                                    "app.kubernetes.io/name": "kuberay-operator"
-                                                }
-                                            },
-                                            "spec": {
-                                                "containers": [
-                                                    {
-                                                        "name": "kuberay-operator",
-                                                        "image": "quay.io/kuberay/operator:v1.6.1",
-                                                    }
-                                                ]
-                                            },
-                                        },
-                                    },
-                                }
-                            ),
-                            encoding="utf-8",
-                        )
-                    if monitoring:
-                        if install_operator:
-                            (root / "cluster-pod-monitoring.yaml").write_text(
-                                _render_simple_tftpl(
-                                    WORKLOAD_TEMPLATES_DIR
-                                    / "cluster-pod-monitoring.tftpl.yaml",
-                                    {"namespace": CUSTOM_NAMESPACE},
-                                ),
-                                encoding="utf-8",
-                            )
-                        shutil.copytree(DASHBOARDS_DIR, root / "dashboards")
-                        (root / "gmp-frontend.yaml").write_text(
+                        (root / "cluster-pod-monitoring.yaml").write_text(
                             _render_simple_tftpl(
-                                WORKLOAD_TEMPLATES_DIR / "gmp-frontend.tftpl.yaml",
-                                {
-                                    "cluster_project_id": "example-project",
-                                    "gcp_service_account_email": "sa@example-project.iam.gserviceaccount.com",
-                                    "gmp_frontend_version": "0.19.4-gke.0",
-                                    "ksa_name": "kuberay-gmp-frontend",
-                                    "namespace": CUSTOM_NAMESPACE,
-                                },
+                                WORKLOAD_TEMPLATES_DIR
+                                / "cluster-pod-monitoring.tftpl.yaml",
+                                {"namespace": CUSTOM_NAMESPACE},
                             ),
                             encoding="utf-8",
                         )
-                        (root / "grafana.yaml").write_text(
-                            _render_simple_tftpl(
-                                WORKLOAD_TEMPLATES_DIR / "grafana.tftpl.yaml",
-                                {
-                                    "grafana_version": "11.5.2",
-                                    "namespace": CUSTOM_NAMESPACE,
-                                },
-                            ),
-                            encoding="utf-8",
-                        )
+                    (root / "gmp-frontend.yaml").write_text(
+                        _render_simple_tftpl(
+                            WORKLOAD_TEMPLATES_DIR / "gmp-frontend.tftpl.yaml",
+                            {
+                                "cluster_project_id": "example-project",
+                                "gmp_frontend_version": "0.19.4-gke.0",
+                                "ksa_name": "kuberay-gmp-frontend",
+                                "namespace": CUSTOM_NAMESPACE,
+                            },
+                        ),
+                        encoding="utf-8",
+                    )
+                    (root / "grafana.yaml").write_text(
+                        _render_simple_tftpl(
+                            WORKLOAD_TEMPLATES_DIR / "grafana.tftpl.yaml",
+                            {
+                                "grafana_version": "13.3.3",
+                                "namespace": CUSTOM_NAMESPACE,
+                            },
+                        ),
+                        encoding="utf-8",
+                    )
                     (root / "kustomization.yaml").write_text(
-                        _render_kustomization_tftpl(
-                            cluster_autopilot_enabled=autopilot,
-                            install_kuberay_operator=install_operator,
-                            kuberay_monitoring_enabled=monitoring,
-                            namespace=CUSTOM_NAMESPACE,
+                        _render_simple_tftpl(
+                            WORKLOAD_TEMPLATES_DIR
+                            / "monitoring-kustomization.tftpl.yaml",
+                            {"namespace": CUSTOM_NAMESPACE},
+                            conditionals={
+                                "cluster_autopilot_enabled": autopilot,
+                                "install_kuberay_operator": install_operator,
+                            },
                         ),
                         encoding="utf-8",
                     )
@@ -370,41 +370,30 @@ class KubeRayMonitoringTests(unittest.TestCase):
                                 doc["metadata"]["namespace"], CUSTOM_NAMESPACE
                             )
 
-                    self.assertEqual(
-                        "kuberay-operator" in deployments, install_operator
+                    self.assertEqual("ClusterPodMonitoring" in kinds, install_operator)
+                    self.assertEqual("PodMonitoring" in kinds, install_operator)
+                    self.assertIn("kuberay-gmp-frontend", deployments)
+                    self.assertIn("kuberay-grafana", deployments)
+                    grafana_volumes = {
+                        v["name"]: v.get("configMap", {}).get("name", "")
+                        for v in deployments["kuberay-grafana"]["spec"]["template"][
+                            "spec"
+                        ]["volumes"]
+                    }
+                    self.assertTrue(
+                        grafana_volumes["ray-dashboard-default"].startswith(
+                            "kuberay-grafana-dashboard-default-"
+                        )
+                    )
+                    self.assertTrue(
+                        grafana_volumes["ray-dashboard-data"].startswith(
+                            "kuberay-grafana-dashboard-data-"
+                        )
                     )
 
-                    if monitoring:
-                        self.assertEqual(
-                            "ClusterPodMonitoring" in kinds, install_operator
-                        )
-                        self.assertEqual("PodMonitoring" in kinds, install_operator)
-                        self.assertIn("kuberay-gmp-frontend", deployments)
-                        self.assertIn("kuberay-grafana", deployments)
-                        grafana_volumes = {
-                            v["name"]: v.get("configMap", {}).get("name", "")
-                            for v in deployments["kuberay-grafana"]["spec"]["template"][
-                                "spec"
-                            ]["volumes"]
-                        }
-                        self.assertTrue(
-                            grafana_volumes["ray-dashboard-default"].startswith(
-                                "kuberay-grafana-dashboard-default-"
-                            )
-                        )
-                        self.assertTrue(
-                            grafana_volumes["ray-dashboard-data"].startswith(
-                                "kuberay-grafana-dashboard-data-"
-                            )
-                        )
-                    else:
-                        self.assertNotIn("ClusterPodMonitoring", kinds)
-                        self.assertNotIn("kuberay-grafana", deployments)
-
-                    sample_deploy = next(iter(deployments.values()))
-                    tolerations = sample_deploy["spec"]["template"]["spec"].get(
-                        "tolerations", []
-                    )
+                    tolerations = deployments["kuberay-grafana"]["spec"]["template"][
+                        "spec"
+                    ].get("tolerations", [])
                     has_gke_toleration = any(
                         t.get("key") == "components.gke.io/gke-managed-components"
                         for t in tolerations
@@ -449,20 +438,6 @@ class KubeRayMonitoringTests(unittest.TestCase):
                     }
                     if monitoring_enabled:
                         self.assertEqual(
-                            values["head"]["rayStartParams"]["metrics-export-port"],
-                            "8080",
-                        )
-                        self.assertEqual(
-                            values["worker"]["rayStartParams"]["metrics-export-port"],
-                            "8080",
-                        )
-                        self.assertEqual(
-                            values["additionalWorkerGroups"]["gpul4x2"][
-                                "rayStartParams"
-                            ]["metrics-export-port"],
-                            "8080",
-                        )
-                        self.assertEqual(
                             env_map["RAY_PROMETHEUS_HOST"],
                             replacements["ray_prometheus_host"],
                         )
@@ -477,20 +452,6 @@ class KubeRayMonitoringTests(unittest.TestCase):
                         )
                         self.assertEqual(env_map["RAY_GRAFANA_ORG_ID"], "1")
                     else:
-                        self.assertNotIn(
-                            "metrics-export-port",
-                            values["head"]["rayStartParams"],
-                        )
-                        self.assertNotIn(
-                            "metrics-export-port",
-                            values["worker"]["rayStartParams"],
-                        )
-                        self.assertNotIn(
-                            "metrics-export-port",
-                            values["additionalWorkerGroups"]["gpul4x2"][
-                                "rayStartParams"
-                            ],
-                        )
                         for key in (
                             "RAY_PROMETHEUS_HOST",
                             "RAY_PROMETHEUS_NAME",
@@ -512,7 +473,7 @@ class KubeRayMonitoringTests(unittest.TestCase):
         ).read_text(encoding="utf-8")
 
         declared = re.findall(r'variable\s+"(kuberay_[^"]+)"', workloads_vars)
-        self.assertGreaterEqual(len(declared), 7)
+        self.assertGreaterEqual(len(declared), 5)
         for var_name in declared:
             self.assertIn(
                 f"var.{var_name}",

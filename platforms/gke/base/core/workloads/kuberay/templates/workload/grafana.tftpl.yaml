@@ -26,6 +26,9 @@ data:
     check_for_updates = false
     reporting_enabled = false
 
+    [auth]
+    disable_login_form = true
+
     [auth.anonymous]
     enabled = true
     org_role = Viewer
@@ -35,7 +38,7 @@ data:
 
     [security]
     allow_embedding = true
-    cookie_samesite = disabled
+    disable_initial_admin_creation = true
 
     [server]
     root_url = %(protocol)s://%(domain)s:%(http_port)s/grafana/

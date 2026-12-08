@@ -47,7 +47,7 @@ variable "kuberay_gmp_frontend_version" {
 }
 
 variable "kuberay_grafana_version" {
-  default     = "11.5.2"
+  default     = "13.3.3"
   description = "Version of Grafana (grafana/grafana) deployed for KubeRay monitoring dashboards."
   type        = string
 }
@@ -62,18 +62,6 @@ variable "kuberay_monitoring_enabled" {
   default     = true
   description = "Enable Prometheus (GMP ClusterPodMonitoring + GMP query frontend proxy) and in-cluster Grafana with Ray dashboards for KubeRay."
   type        = bool
-}
-
-variable "kuberay_monitoring_service_account_name" {
-  default     = null
-  description = "Optional existing Google Service Account name used by the KubeRay GMP query frontend proxy via Workload Identity."
-  type        = string
-}
-
-variable "kuberay_monitoring_service_account_project_id" {
-  default     = null
-  description = "Optional project ID of the Google Service Account used by the KubeRay GMP query frontend proxy."
-  type        = string
 }
 
 variable "kuberay_version" {

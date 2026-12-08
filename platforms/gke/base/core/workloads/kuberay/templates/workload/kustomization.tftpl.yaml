@@ -21,23 +21,4 @@ patches:
       version: v1
 %{ endif ~}
 resources:
-%{ if install_kuberay_operator ~}
   - manifests.yaml
-%{ endif ~}
-%{ if kuberay_monitoring_enabled ~}
-%{ if install_kuberay_operator ~}
-  - cluster-pod-monitoring.yaml
-%{ endif ~}
-  - gmp-frontend.yaml
-  - grafana.yaml
-
-configMapGenerator:
-  - name: kuberay-grafana-dashboard-default
-    namespace: ${namespace}
-    files:
-      - dashboards/default_grafana_dashboard.json
-  - name: kuberay-grafana-dashboard-data
-    namespace: ${namespace}
-    files:
-      - dashboards/data_grafana_dashboard.json
-%{ endif ~}

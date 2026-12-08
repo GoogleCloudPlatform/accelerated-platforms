@@ -24,7 +24,7 @@
         "x": 0,
         "y": 0
       },
-      "id": 1,
+      "id": 24,
       "title": "Active & Pending Nodes",
       "type": "timeseries",
       "targets": [
@@ -242,6 +242,51 @@
           "expr": "sum(ray_actors{SessionName=~\"$SessionName\"}) by (State)",
           "legendFormat": "{{State}}",
           "refId": "A"
+        }
+      ]
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "max": 100
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 32
+      },
+      "id": 41,
+      "title": "Cluster Utilization",
+      "type": "timeseries",
+      "targets": [
+        {
+          "expr": "sum(ray_node_cpu_utilization{SessionName=~\"$SessionName\"} * ray_node_cpu_count{SessionName=~\"$SessionName\"}) / sum(ray_node_cpu_count{SessionName=~\"$SessionName\"})",
+          "legendFormat": "CPU",
+          "refId": "A"
+        },
+        {
+          "expr": "sum(ray_node_mem_used{SessionName=~\"$SessionName\"}) / sum(ray_node_mem_total{SessionName=~\"$SessionName\"}) * 100",
+          "legendFormat": "Memory",
+          "refId": "B"
+        },
+        {
+          "expr": "sum(ray_node_gpus_utilization{SessionName=~\"$SessionName\"}) / sum(ray_node_gpus_available{SessionName=~\"$SessionName\"})",
+          "legendFormat": "GPU",
+          "refId": "C"
+        },
+        {
+          "expr": "sum(ray_node_gram_used{SessionName=~\"$SessionName\"}) / sum(ray_node_gram_available{SessionName=~\"$SessionName\"} + ray_node_gram_used{SessionName=~\"$SessionName\"}) * 100",
+          "legendFormat": "GRAM",
+          "refId": "D"
         }
       ]
     }

@@ -111,6 +111,72 @@ resource "google_cloudbuild_trigger" "acp_ci_cd_terraform" {
 
 ###################################################################################################
 
+resource "google_cloudbuild_trigger" "container_image_async_load_generator_build" {
+  filename = "test/ci-cd/cloudbuild/container-images/cpu/async-load-generator/cloudbuild.yaml"
+  included_files = [
+    "container-images/cpu/async-load-generator/**",
+    "test/ci-cd/cloudbuild/container-images/cpu/async-load-generator/cloudbuild.yaml",
+  ]
+  location        = var.build_location
+  name            = "container-image-async-load-generator-build"
+  project         = data.google_project.build.project_id
+  service_account = google_service_account.integration.id
+
+  repository_event_config {
+    repository = google_cloudbuildv2_repository.accelerated_platforms.id
+
+    pull_request {
+      branch          = "^main$|^int-"
+      comment_control = "COMMENTS_ENABLED_FOR_EXTERNAL_CONTRIBUTORS_ONLY"
+      invert_regex    = false
+    }
+  }
+}
+
+resource "google_cloudbuild_trigger" "container_image_async_pubsub_subscriber_build" {
+  filename = "test/ci-cd/cloudbuild/container-images/cpu/async-pubsub-subscriber/cloudbuild.yaml"
+  included_files = [
+    "container-images/cpu/async-pubsub-subscriber/**",
+    "test/ci-cd/cloudbuild/container-images/cpu/async-pubsub-subscriber/cloudbuild.yaml",
+  ]
+  location        = var.build_location
+  name            = "container-image-async-pubsub-subscriber-build"
+  project         = data.google_project.build.project_id
+  service_account = google_service_account.integration.id
+
+  repository_event_config {
+    repository = google_cloudbuildv2_repository.accelerated_platforms.id
+
+    pull_request {
+      branch          = "^main$|^int-"
+      comment_control = "COMMENTS_ENABLED_FOR_EXTERNAL_CONTRIBUTORS_ONLY"
+      invert_regex    = false
+    }
+  }
+}
+
+resource "google_cloudbuild_trigger" "container_image_diffusers_flux_build" {
+  filename = "test/ci-cd/cloudbuild/container-images/gpu/diffusers-flux/cloudbuild.yaml"
+  included_files = [
+    "container-images/gpu/diffusers-flux/**",
+    "test/ci-cd/cloudbuild/container-images/gpu/diffusers-flux/cloudbuild.yaml",
+  ]
+  location        = var.build_location
+  name            = "container-image-diffusers-flux-build"
+  project         = data.google_project.build.project_id
+  service_account = google_service_account.integration.id
+
+  repository_event_config {
+    repository = google_cloudbuildv2_repository.accelerated_platforms.id
+
+    pull_request {
+      branch          = "^main$|^int-"
+      comment_control = "COMMENTS_ENABLED_FOR_EXTERNAL_CONTRIBUTORS_ONLY"
+      invert_regex    = false
+    }
+  }
+}
+
 resource "google_cloudbuild_trigger" "container_image_dynamo_trtllm_build" {
   filename = "test/ci-cd/cloudbuild/container-images/gpu/dynamo-trtllm/cloudbuild.yaml"
   included_files = [
@@ -141,6 +207,28 @@ resource "google_cloudbuild_trigger" "container_image_k6_benchmark_build" {
   ]
   location        = var.build_location
   name            = "container-image-k6-benchmark-build"
+  project         = data.google_project.build.project_id
+  service_account = google_service_account.integration.id
+
+  repository_event_config {
+    repository = google_cloudbuildv2_repository.accelerated_platforms.id
+
+    pull_request {
+      branch          = "^main$|^int-"
+      comment_control = "COMMENTS_ENABLED_FOR_EXTERNAL_CONTRIBUTORS_ONLY"
+      invert_regex    = false
+    }
+  }
+}
+
+resource "google_cloudbuild_trigger" "container_image_max_diffusion_sdxl_build" {
+  filename = "test/ci-cd/cloudbuild/container-images/tpu/max-diffusion-sdxl/cloudbuild.yaml"
+  included_files = [
+    "container-images/tpu/max-diffusion-sdxl/**",
+    "test/ci-cd/cloudbuild/container-images/tpu/max-diffusion-sdxl/cloudbuild.yaml",
+  ]
+  location        = var.build_location
+  name            = "container-image-max-diffusion-sdxl-build"
   project         = data.google_project.build.project_id
   service_account = google_service_account.integration.id
 
@@ -230,6 +318,50 @@ resource "google_cloudbuild_trigger" "container_image_mft_model_evaluation_build
   ]
   location        = var.build_location
   name            = "container-image-mft-model-evaluation-build"
+  project         = data.google_project.build.project_id
+  service_account = google_service_account.integration.id
+
+  repository_event_config {
+    repository = google_cloudbuildv2_repository.accelerated_platforms.id
+
+    pull_request {
+      branch          = "^main$|^int-"
+      comment_control = "COMMENTS_ENABLED_FOR_EXTERNAL_CONTRIBUTORS_ONLY"
+      invert_regex    = false
+    }
+  }
+}
+
+resource "google_cloudbuild_trigger" "container_image_offline_batch_dataset_downloader_build" {
+  filename = "test/ci-cd/cloudbuild/container-images/cpu/offline-batch-dataset-downloader/cloudbuild.yaml"
+  included_files = [
+    "container-images/cpu/offline-batch-dataset-downloader/**",
+    "test/ci-cd/cloudbuild/container-images/cpu/offline-batch-dataset-downloader/cloudbuild.yaml",
+  ]
+  location        = var.build_location
+  name            = "container-image-offline-batch-dataset-downloader-build"
+  project         = data.google_project.build.project_id
+  service_account = google_service_account.integration.id
+
+  repository_event_config {
+    repository = google_cloudbuildv2_repository.accelerated_platforms.id
+
+    pull_request {
+      branch          = "^main$|^int-"
+      comment_control = "COMMENTS_ENABLED_FOR_EXTERNAL_CONTRIBUTORS_ONLY"
+      invert_regex    = false
+    }
+  }
+}
+
+resource "google_cloudbuild_trigger" "container_image_offline_batch_worker_build" {
+  filename = "test/ci-cd/cloudbuild/container-images/cpu/offline-batch-worker/cloudbuild.yaml"
+  included_files = [
+    "container-images/cpu/offline-batch-worker/**",
+    "test/ci-cd/cloudbuild/container-images/cpu/offline-batch-worker/cloudbuild.yaml",
+  ]
+  location        = var.build_location
+  name            = "container-image-offline-batch-worker-build"
   project         = data.google_project.build.project_id
   service_account = google_service_account.integration.id
 

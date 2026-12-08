@@ -78,8 +78,7 @@ containerEnv:
     value: "1"
 ```
 
-> [!NOTE]
-> `RAY_GRAFANA_IFRAME_HOST` must be reachable from your browser. In
+> [!NOTE] > `RAY_GRAFANA_IFRAME_HOST` must be reachable from your browser. In
 > `training-ref-arch/terraform/model_fine_tuning`, Grafana is exposed at
 > `/grafana` on the same IAP Gateway hostname as the Ray Dashboard (sharing the
 > same IAP session cookie with no port-forwarding required). For local

@@ -1,0 +1,78 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+apiVersion: cloud.google.com/v1
+kind: ComputeClass
+metadata:
+  name: gpu-l4-24gb-x4-strict
+spec:
+  activeMigration:
+    optimizeRulePriority: true
+  nodePoolAutoCreation:
+    enabled: true
+  nodePoolConfig:
+    imageStreaming:
+      enabled: true
+  priorities:
+    # Priority 1: NVIDIA L4 24GB (4 GPUs) via reservation
+    - gpu:
+        count: 4
+        driverVersion: latest
+        type: nvidia-l4
+      machineType: g2-standard-48
+      maxPodsPerNode: 32
+      reservations:
+        affinity: AnyBestEffort
+      spot: false
+
+    # Priority 2: NVIDIA L4 24GB (4 GPUs) on-demand
+    - gpu:
+        count: 4
+        driverVersion: latest
+        type: nvidia-l4
+      machineType: g2-standard-48
+      maxPodsPerNode: 32
+      spot: false
+
+    # Priority 3: NVIDIA L4 24GB (4 GPUs) DWS FlexStart
+    - flexStart:
+        enabled: true
+        nodeRecycling:
+          leadTimeSeconds: 3600
+      gpu:
+        count: 4
+        driverVersion: latest
+        type: nvidia-l4
+      machineType: g2-standard-48
+      maxPodsPerNode: 32
+      maxRunDurationSeconds: 604800
+
+    # Priority 4: Fallback to NVIDIA A100 40GB (4 GPUs) on-demand
+    - gpu:
+        count: 4
+        driverVersion: latest
+        type: nvidia-tesla-a100
+      machineType: a2-highgpu-4g
+      maxPodsPerNode: 32
+      spot: false
+
+    # Priority 5: NVIDIA L4 24GB (4 GPUs) Spot
+    - gpu:
+        count: 4
+        driverVersion: latest
+        type: nvidia-l4
+      machineType: g2-standard-48
+      maxPodsPerNode: 32
+      spot: true
+  whenUnsatisfiable: DoNotScaleUp

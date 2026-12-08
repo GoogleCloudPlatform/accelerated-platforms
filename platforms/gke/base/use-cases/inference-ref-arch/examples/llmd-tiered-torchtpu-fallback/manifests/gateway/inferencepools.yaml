@@ -1,0 +1,173 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+---
+apiVersion: inference.networking.k8s.io/v1
+kind: InferencePool
+metadata:
+  name: deepseek-tpu-pool
+  namespace: replaced-by-kustomize
+  labels:
+    app.kubernetes.io/part-of: llmd-tiered-torchtpu-fallback
+    llm-d.ai/model: deepseek-v3
+    llm-d.ai/accelerator: tpu-v6e
+spec:
+  targetPortNumber: 8000
+  selector:
+    matchLabels:
+      llm-d.ai/model: deepseek-v3
+      llm-d.ai/accelerator: tpu-v6e
+      llm-d.ai/lws-role: leader
+  extensionRef:
+    group: ""
+    kind: Service
+    name: deepseek-tpu-epp
+    portNumber: 9002
+    failureMode: FailClose
+---
+apiVersion: inference.networking.k8s.io/v1
+kind: InferencePool
+metadata:
+  name: deepseek-gpu-pool
+  namespace: replaced-by-kustomize
+  labels:
+    app.kubernetes.io/part-of: llmd-tiered-torchtpu-fallback
+    llm-d.ai/model: deepseek-v3
+    llm-d.ai/accelerator: gpu
+spec:
+  targetPortNumber: 8000
+  selector:
+    matchLabels:
+      llm-d.ai/model: deepseek-v3
+      llm-d.ai/accelerator: gpu
+      llm-d.ai/lws-role: leader
+  extensionRef:
+    group: ""
+    kind: Service
+    name: deepseek-gpu-epp
+    portNumber: 9002
+    failureMode: FailClose
+---
+apiVersion: inference.networking.k8s.io/v1
+kind: InferencePool
+metadata:
+  name: gemma4-tpu-pool
+  namespace: replaced-by-kustomize
+  labels:
+    app.kubernetes.io/part-of: llmd-tiered-torchtpu-fallback
+    llm-d.ai/model: gemma-4-31b-it
+    llm-d.ai/accelerator: tpu-v6e
+spec:
+  targetPortNumber: 8000
+  selector:
+    matchLabels:
+      llm-d.ai/model: gemma-4-31b-it
+      llm-d.ai/accelerator: tpu-v6e
+      llm-d.ai/role: decode
+  extensionRef:
+    group: ""
+    kind: Service
+    name: gemma4-tpu-epp
+    portNumber: 9002
+    failureMode: FailClose
+---
+apiVersion: inference.networking.k8s.io/v1
+kind: InferencePool
+metadata:
+  name: gemma4-gpu-pool
+  namespace: replaced-by-kustomize
+  labels:
+    app.kubernetes.io/part-of: llmd-tiered-torchtpu-fallback
+    llm-d.ai/model: gemma-4-31b-it
+    llm-d.ai/accelerator: gpu
+spec:
+  targetPortNumber: 8000
+  selector:
+    matchLabels:
+      llm-d.ai/model: gemma-4-31b-it
+      llm-d.ai/accelerator: gpu
+      llm-d.ai/role: decode
+  extensionRef:
+    group: ""
+    kind: Service
+    name: gemma4-gpu-epp
+    portNumber: 9002
+    failureMode: FailClose
+---
+apiVersion: networking.gke.io/v1
+kind: GCPBackendPolicy
+metadata:
+  name: deepseek-tpu-pool-policy
+  namespace: replaced-by-kustomize
+  labels:
+    app.kubernetes.io/part-of: llmd-tiered-torchtpu-fallback
+spec:
+  default:
+    logging:
+      enabled: true
+    timeoutSec: 3600
+  targetRef:
+    group: inference.networking.k8s.io
+    kind: InferencePool
+    name: deepseek-tpu-pool
+---
+apiVersion: networking.gke.io/v1
+kind: GCPBackendPolicy
+metadata:
+  name: deepseek-gpu-pool-policy
+  namespace: replaced-by-kustomize
+  labels:
+    app.kubernetes.io/part-of: llmd-tiered-torchtpu-fallback
+spec:
+  default:
+    logging:
+      enabled: true
+    timeoutSec: 3600
+  targetRef:
+    group: inference.networking.k8s.io
+    kind: InferencePool
+    name: deepseek-gpu-pool
+---
+apiVersion: networking.gke.io/v1
+kind: GCPBackendPolicy
+metadata:
+  name: gemma4-tpu-pool-policy
+  namespace: replaced-by-kustomize
+  labels:
+    app.kubernetes.io/part-of: llmd-tiered-torchtpu-fallback
+spec:
+  default:
+    logging:
+      enabled: true
+    timeoutSec: 3600
+  targetRef:
+    group: inference.networking.k8s.io
+    kind: InferencePool
+    name: gemma4-tpu-pool
+---
+apiVersion: networking.gke.io/v1
+kind: GCPBackendPolicy
+metadata:
+  name: gemma4-gpu-pool-policy
+  namespace: replaced-by-kustomize
+  labels:
+    app.kubernetes.io/part-of: llmd-tiered-torchtpu-fallback
+spec:
+  default:
+    logging:
+      enabled: true
+    timeoutSec: 3600
+  targetRef:
+    group: inference.networking.k8s.io
+    kind: InferencePool
+    name: gemma4-gpu-pool

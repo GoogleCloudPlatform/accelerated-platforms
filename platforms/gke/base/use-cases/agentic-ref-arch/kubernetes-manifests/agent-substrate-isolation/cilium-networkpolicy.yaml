@@ -1,0 +1,62 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: agent-substrate-gvisor-inference-egress
+  namespace: replaced-by-kustomize
+  labels:
+    app.kubernetes.io/part-of: agent-substrate-isolation
+    security.gke.io/sandbox: gvisor-runsc
+spec:
+  description: >-
+    Zero-trust egress policy for Agent Substrate gVisor (runsc) coding agent
+    sandboxes. Permits DNS and traffic strictly to the GKE Inference Gateway
+    internal VIP while explicitly denying access to the GCP Metadata Server
+    (169.254.169.254) and the Kubernetes control plane (kube-apiserver).
+  endpointSelector:
+    matchLabels:
+      workload: substrate-agent
+      sandbox.gke.io/runtime: gvisor
+  egressDeny:
+    # Block GCP Metadata Server and link-local addresses to prevent token theft
+    - toCIDR:
+        - 169.254.169.254/32
+        - 169.254.0.0/16
+    # Block direct access to the Kubernetes control plane API server
+    - toEntities:
+        - kube-apiserver
+  egress:
+    # Allow DNS resolution via kube-dns
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP
+    # Allow traffic to the private GKE Inference Gateway internal VIP (gke-l7-rilb)
+    # Replace 10.0.0.10/32 with the reserved llm-tiered-inference-gateway-ip CIDR.
+    - toCIDR:
+        - 10.0.0.10/32
+      toPorts:
+        - ports:
+            - port: "80"
+              protocol: TCP
+            - port: "443"
+              protocol: TCP

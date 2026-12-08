@@ -1,0 +1,244 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+---
+apiVersion: leaderworkerset.x-k8s.io/v1
+kind: LeaderWorkerSet
+metadata:
+  name: deepseek-v3-gpu-fallback
+  namespace: replaced-by-kustomize
+  labels:
+    app.kubernetes.io/name: deepseek-v3-gpu-fallback
+    app.kubernetes.io/part-of: llmd-tiered-torchtpu-fallback
+    llm-d.ai/model: deepseek-v3
+    llm-d.ai/tier: frontier
+    llm-d.ai/accelerator: gpu
+spec:
+  replicas: 1
+  rolloutStrategy:
+    type: RollingUpdate
+    rollingUpdateConfiguration:
+      maxUnavailable: 1
+      maxSurge: 0
+  leaderWorkerTemplate:
+    size: 2
+    restartPolicy: RecreateGroupOnPodRestart
+    leaderTemplate:
+      metadata:
+        annotations:
+          gke-gcsfuse/volumes: "true"
+          gke-gcsfuse/cpu-limit: "0"
+          gke-gcsfuse/memory-limit: "0"
+          gke-gcsfuse/ephemeral-storage-limit: "0"
+        labels:
+          app: deepseek-v3-gpu-fallback
+          llm-d.ai/model: deepseek-v3
+          llm-d.ai/tier: frontier
+          llm-d.ai/accelerator: gpu
+          llm-d.ai/role: decode
+          llm-d.ai/lws-role: leader
+      spec:
+        serviceAccountName: llm-inference-sa
+        nodeSelector:
+          cloud.google.com/compute-class: gpu-h100-80gb-high-x8-strict
+        containers:
+          - name: inference-server
+            image: docker.io/vllm/vllm-openai:v0.8.5
+            imagePullPolicy: IfNotPresent
+            command:
+              - /bin/bash
+              - -c
+              - |
+                set -euo pipefail
+                export HF_TOKEN="$(cat /var/secrets/hf-token/HF_TOKEN 2>/dev/null || true)"
+                ray start --head --port=6379 --disable-usage-stats
+                exec vllm serve "/gcs/${DEEPSEEK_MODEL_ID}" \
+                  --served-model-name="${DEEPSEEK_MODEL_ID}" \
+                  --host=0.0.0.0 \
+                  --port=8000 \
+                  --tensor-parallel-size=8 \
+                  --pipeline-parallel-size=2 \
+                  --distributed-executor-backend=ray \
+                  --enable-prefix-caching \
+                  --trust-remote-code \
+                  --max-model-len=32768 \
+                  --gpu-memory-utilization=0.92 \
+                  --disable-log-requests
+            envFrom:
+              - configMapRef:
+                  name: llm-runtime-config
+            env:
+              - name: HF_HOME
+                value: /tmp/huggingface
+              - name: VLLM_HOST_IP
+                valueFrom:
+                  fieldRef:
+                    fieldPath: status.podIP
+              - name: NCCL_DEBUG
+                value: WARN
+            ports:
+              - name: http
+                containerPort: 8000
+                protocol: TCP
+              - name: ray-gcs
+                containerPort: 6379
+                protocol: TCP
+            resources:
+              requests:
+                cpu: "64"
+                memory: 512Gi
+                nvidia.com/gpu: "8"
+              limits:
+                memory: 512Gi
+                nvidia.com/gpu: "8"
+            startupProbe:
+              httpGet:
+                path: /health
+                port: 8000
+                scheme: HTTP
+              initialDelaySeconds: 60
+              periodSeconds: 15
+              timeoutSeconds: 5
+              failureThreshold: 120
+            readinessProbe:
+              httpGet:
+                path: /health
+                port: 8000
+                scheme: HTTP
+              periodSeconds: 10
+              timeoutSeconds: 5
+              failureThreshold: 3
+            livenessProbe:
+              httpGet:
+                path: /health
+                port: 8000
+                scheme: HTTP
+              periodSeconds: 30
+              timeoutSeconds: 5
+              failureThreshold: 3
+            volumeMounts:
+              - name: model-weights
+                mountPath: /gcs
+                readOnly: true
+              - name: hf-token-csi
+                mountPath: /var/secrets/hf-token
+                readOnly: true
+              - name: dev-shm
+                mountPath: /dev/shm
+        volumes:
+          - name: model-weights
+            csi:
+              driver: gcsfuse.csi.storage.gke.io
+              volumeAttributes:
+                bucketName: PROJECT_ID-llm-model-weights
+                mountOptions: metadata-cache:ttl-secs:-1,metadata-cache:stat-cache-max-size-mb:-1,metadata-cache:type-cache-max-size-mb:-1,metadata-cache:negative-ttl-secs:0,file-cache:max-size-mb:-1,file-cache:cache-file-for-range-read:true,file-cache:enable-parallel-downloads:true,implicit-dirs,file-system:kernel-list-cache-ttl-secs:-1
+                skipCSIBucketAccessCheck: "true"
+          - name: hf-token-csi
+            csi:
+              driver: secrets-store-gke.csi.k8s.io
+              readOnly: true
+              volumeAttributes:
+                secretProviderClass: hf-token-spc
+          - name: dev-shm
+            emptyDir:
+              medium: Memory
+              sizeLimit: 64Gi
+          - name: gke-gcsfuse-cache
+            emptyDir:
+              medium: Memory
+          - name: gke-gcsfuse-tmp
+            emptyDir:
+              medium: Memory
+          - name: gke-gcsfuse-buffer
+            emptyDir:
+              medium: Memory
+    workerTemplate:
+      metadata:
+        annotations:
+          gke-gcsfuse/volumes: "true"
+          gke-gcsfuse/cpu-limit: "0"
+          gke-gcsfuse/memory-limit: "0"
+          gke-gcsfuse/ephemeral-storage-limit: "0"
+        labels:
+          app: deepseek-v3-gpu-fallback
+          llm-d.ai/model: deepseek-v3
+          llm-d.ai/tier: frontier
+          llm-d.ai/accelerator: gpu
+          llm-d.ai/lws-role: worker
+      spec:
+        serviceAccountName: llm-inference-sa
+        nodeSelector:
+          cloud.google.com/compute-class: gpu-h100-80gb-high-x8-strict
+        containers:
+          - name: inference-worker
+            image: docker.io/vllm/vllm-openai:v0.8.5
+            imagePullPolicy: IfNotPresent
+            command:
+              - /bin/bash
+              - -c
+              - |
+                set -euo pipefail
+                export HF_TOKEN="$(cat /var/secrets/hf-token/HF_TOKEN 2>/dev/null || true)"
+                exec ray start --address="${LWS_LEADER_ADDRESS}:6379" --disable-usage-stats --block
+            envFrom:
+              - configMapRef:
+                  name: llm-runtime-config
+            env:
+              - name: HF_HOME
+                value: /tmp/huggingface
+              - name: NCCL_DEBUG
+                value: WARN
+            resources:
+              requests:
+                cpu: "64"
+                memory: 512Gi
+                nvidia.com/gpu: "8"
+              limits:
+                memory: 512Gi
+                nvidia.com/gpu: "8"
+            volumeMounts:
+              - name: model-weights
+                mountPath: /gcs
+                readOnly: true
+              - name: hf-token-csi
+                mountPath: /var/secrets/hf-token
+                readOnly: true
+              - name: dev-shm
+                mountPath: /dev/shm
+        volumes:
+          - name: model-weights
+            csi:
+              driver: gcsfuse.csi.storage.gke.io
+              volumeAttributes:
+                bucketName: PROJECT_ID-llm-model-weights
+                mountOptions: metadata-cache:ttl-secs:-1,metadata-cache:stat-cache-max-size-mb:-1,metadata-cache:type-cache-max-size-mb:-1,metadata-cache:negative-ttl-secs:0,file-cache:max-size-mb:-1,file-cache:cache-file-for-range-read:true,file-cache:enable-parallel-downloads:true,implicit-dirs,file-system:kernel-list-cache-ttl-secs:-1
+                skipCSIBucketAccessCheck: "true"
+          - name: hf-token-csi
+            csi:
+              driver: secrets-store-gke.csi.k8s.io
+              readOnly: true
+              volumeAttributes:
+                secretProviderClass: hf-token-spc
+          - name: dev-shm
+            emptyDir:
+              medium: Memory
+              sizeLimit: 64Gi
+          - name: gke-gcsfuse-cache
+            emptyDir:
+              medium: Memory
+          - name: gke-gcsfuse-tmp
+            emptyDir:
+              medium: Memory
+          - name: gke-gcsfuse-buffer
+            emptyDir:
+              medium: Memory

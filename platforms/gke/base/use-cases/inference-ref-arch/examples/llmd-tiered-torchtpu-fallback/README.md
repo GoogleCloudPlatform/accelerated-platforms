@@ -1,0 +1,33 @@
+# Tiered LLM Serving Recipe (TorchTPU v6e + NVIDIA GPU Fallback)
+
+Production-grade, two-tier LLM serving stack optimized for coding agents using `llm-d`, `LeaderWorkerSet` (LWS), and GKE Inference Gateway (`gke-l7-rilb`) with Endpoint Picker (EPP) prefix-cache-aware routing.
+
+## Architecture
+
+| Tier | Model | Primary Hardware (TorchTPU) | Fallback Hardware (CUDA vLLM) | InferencePools |
+| --- | --- | --- | --- | --- |
+| **Tier 1 (Frontier)** | `deepseek-ai/DeepSeek-V3` | Multi-host TPU v6e `2x4` LWS (`size: 2`, TP=8, PP=2, `tpu-v6e-2x4-strict`) | Multi-node 8× NVIDIA H100/A100 LWS (`size: 2`, TP=8, PP=2, `gpu-h100-80gb-high-x8-strict`) | `deepseek-tpu-pool` -> `deepseek-gpu-pool` |
+| **Tier 2 (Fast)** | `google/gemma-4-31b-it` | Single-host TPU v6e `2x2` LWS (`size: 1`, TP=4, `tpu-v6e-2x2-strict`) | Single-node 4× NVIDIA L4/A100 Deployment (TP=4, `gpu-l4-24gb-x4-strict`) | `gemma4-tpu-pool` -> `gemma4-gpu-pool` |
+
+### ComputeClass & Failover Separation
+
+- **Intra-accelerator elasticity** is handled by model-agnostic `ComputeClass` manifests under `platforms/gke/base/core/custom_compute_class/templates/manifests/` (`tpu-v6e-2x4-strict`, `tpu-v6e-2x2-strict`, `gpu-h100-80gb-high-x8-strict`, `gpu-l4-24gb-x4-strict`), each configured with `nodePoolAutoCreation.enabled: true` and `whenUnsatisfiable: DoNotScaleUp` (Reservation -> On-Demand -> DWS FlexStart -> Spot).
+- **Cross-accelerator TPU -> GPU fallback** is handled at the GKE Inference Gateway layer via `HTTPRoute` weighted `backendRefs` (`95%` primary warm TPU pool, `5%` warm GPU spillover pool, plus `X-Accelerator-Override: gpu` for deterministic drain/failover) and per-pool EPP ext-proc schedulers (`prefix-cache-scorer`, `kv-cache-utilization-scorer`, `queue-scorer`).
+
+### Enterprise Security & Storage
+
+- **Workload Identity Federation**: `llm-inference-sa` binds to a GCP IAM service account for GCS and Secret Manager access (zero static keys).
+- **Secret Manager CSI**: `hf-token-spc` (`SecretProviderClass`) mounts the Hugging Face token from Secret Manager.
+- **GCS FUSE**: Read-only model weights (`/gcs`) and read-write persistent Pallas compilation cache (`PALLAS_CACHE_DIR=/mnt/pallas-cache`).
+- **Agent Substrate Isolation**: Pair with `platforms/gke/base/use-cases/agentic-ref-arch/kubernetes-manifests/agent-substrate-isolation/` to restrict gVisor (`runsc`) sandboxes strictly to the internal Gateway VIP.
+
+## Validation & Deployment
+
+1. Configure the target namespace in `manifests/base/configmap-runtime.yaml` (`data.INFERENCE_NAMESPACE`, default `llm-inference`) and replace `PROJECT_ID` placeholders with your target GCP project and GCS buckets.
+2. Apply core Custom ComputeClasses via `platforms/gke/base/core/custom_compute_class/`.
+3. Validate and deploy the serving stack:
+
+```bash
+kubectl apply --dry-run=client --validate=false -k .
+kubectl apply -k .
+```

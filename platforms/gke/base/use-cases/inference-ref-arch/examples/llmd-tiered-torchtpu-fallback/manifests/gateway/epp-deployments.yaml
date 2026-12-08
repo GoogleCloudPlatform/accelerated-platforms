@@ -1,0 +1,498 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: llm-epp-sa
+  namespace: replaced-by-kustomize
+  labels:
+    app.kubernetes.io/part-of: llmd-tiered-torchtpu-fallback
+    app.kubernetes.io/component: endpoint-picker
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: llm-epp-role
+  namespace: replaced-by-kustomize
+  labels:
+    app.kubernetes.io/part-of: llmd-tiered-torchtpu-fallback
+rules:
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["inference.networking.k8s.io"]
+    resources: ["inferencepools"]
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: llm-epp-rolebinding
+  namespace: replaced-by-kustomize
+  labels:
+    app.kubernetes.io/part-of: llmd-tiered-torchtpu-fallback
+subjects:
+  - kind: ServiceAccount
+    name: llm-epp-sa
+    namespace: replaced-by-kustomize
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: llm-epp-role
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: epp-prefix-cache-config
+  namespace: replaced-by-kustomize
+  labels:
+    app.kubernetes.io/part-of: llmd-tiered-torchtpu-fallback
+data:
+  epp-tpu-config.yaml: |
+    apiVersion: inference.networking.x-k8s.io/v1alpha1
+    kind: EndpointPickerConfig
+    plugins:
+      - type: prefix-cache-scorer
+        parameters:
+          hashBlockSize: 256
+          maxPrefixBlocksToMatch: 256
+          lruCapacityPerServer: 31250
+      - type: kv-cache-utilization-scorer
+      - type: queue-scorer
+    schedulingProfiles:
+      - name: default
+        plugins:
+          - pluginRef: prefix-cache-scorer
+            weight: 3
+          - pluginRef: kv-cache-utilization-scorer
+            weight: 2
+          - pluginRef: queue-scorer
+            weight: 2
+  epp-gpu-config.yaml: |
+    apiVersion: inference.networking.x-k8s.io/v1alpha1
+    kind: EndpointPickerConfig
+    plugins:
+      - type: prefix-cache-scorer
+        parameters:
+          hashBlockSize: 64
+          maxPrefixBlocksToMatch: 256
+          lruCapacityPerServer: 31250
+      - type: kv-cache-utilization-scorer
+      - type: queue-scorer
+    schedulingProfiles:
+      - name: default
+        plugins:
+          - pluginRef: prefix-cache-scorer
+            weight: 3
+          - pluginRef: kv-cache-utilization-scorer
+            weight: 2
+          - pluginRef: queue-scorer
+            weight: 2
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: deepseek-tpu-epp
+  namespace: replaced-by-kustomize
+  labels:
+    app: deepseek-tpu-epp
+    app.kubernetes.io/part-of: llmd-tiered-torchtpu-fallback
+    app.kubernetes.io/component: endpoint-picker
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: deepseek-tpu-epp
+  template:
+    metadata:
+      annotations:
+        cluster-autoscaler.kubernetes.io/safe-to-evict: "false"
+      labels:
+        app: deepseek-tpu-epp
+        app.kubernetes.io/component: endpoint-picker
+    spec:
+      serviceAccountName: llm-epp-sa
+      containers:
+        - name: epp
+          image: ghcr.io/llm-d/llm-d-inference-scheduler:v0.2.0
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: POD_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+          args:
+            - "--pool-name=deepseek-tpu-pool"
+            - "--pool-namespace=$(POD_NAMESPACE)"
+            - "--grpc-port=9002"
+            - "--grpc-health-port=9003"
+            - "--metrics-port=9090"
+            - "--config-file=/etc/epp/epp-tpu-config.yaml"
+          ports:
+            - name: grpc
+              containerPort: 9002
+              protocol: TCP
+            - name: grpc-health
+              containerPort: 9003
+              protocol: TCP
+            - name: metrics
+              containerPort: 9090
+              protocol: TCP
+          livenessProbe:
+            grpc:
+              port: 9003
+              service: envoy.service.ext_proc.v3.ExternalProcessor
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          readinessProbe:
+            grpc:
+              port: 9003
+              service: envoy.service.ext_proc.v3.ExternalProcessor
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: "500m"
+              memory: 512Mi
+            limits:
+              cpu: "2"
+              memory: 2Gi
+          volumeMounts:
+            - name: epp-config
+              mountPath: /etc/epp
+              readOnly: true
+      volumes:
+        - name: epp-config
+          configMap:
+            name: epp-prefix-cache-config
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: deepseek-tpu-epp
+  namespace: replaced-by-kustomize
+  labels:
+    app: deepseek-tpu-epp
+    app.kubernetes.io/part-of: llmd-tiered-torchtpu-fallback
+spec:
+  selector:
+    app: deepseek-tpu-epp
+  ports:
+    - name: grpc-ext-proc
+      port: 9002
+      targetPort: 9002
+      protocol: TCP
+      appProtocol: http2
+    - name: metrics
+      port: 9090
+      targetPort: 9090
+      protocol: TCP
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: deepseek-gpu-epp
+  namespace: replaced-by-kustomize
+  labels:
+    app: deepseek-gpu-epp
+    app.kubernetes.io/part-of: llmd-tiered-torchtpu-fallback
+    app.kubernetes.io/component: endpoint-picker
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: deepseek-gpu-epp
+  template:
+    metadata:
+      annotations:
+        cluster-autoscaler.kubernetes.io/safe-to-evict: "false"
+      labels:
+        app: deepseek-gpu-epp
+        app.kubernetes.io/component: endpoint-picker
+    spec:
+      serviceAccountName: llm-epp-sa
+      containers:
+        - name: epp
+          image: ghcr.io/llm-d/llm-d-inference-scheduler:v0.2.0
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: POD_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+          args:
+            - "--pool-name=deepseek-gpu-pool"
+            - "--pool-namespace=$(POD_NAMESPACE)"
+            - "--grpc-port=9002"
+            - "--grpc-health-port=9003"
+            - "--metrics-port=9090"
+            - "--config-file=/etc/epp/epp-gpu-config.yaml"
+          ports:
+            - name: grpc
+              containerPort: 9002
+              protocol: TCP
+            - name: grpc-health
+              containerPort: 9003
+              protocol: TCP
+            - name: metrics
+              containerPort: 9090
+              protocol: TCP
+          livenessProbe:
+            grpc:
+              port: 9003
+              service: envoy.service.ext_proc.v3.ExternalProcessor
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          readinessProbe:
+            grpc:
+              port: 9003
+              service: envoy.service.ext_proc.v3.ExternalProcessor
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: "500m"
+              memory: 512Mi
+            limits:
+              cpu: "2"
+              memory: 2Gi
+          volumeMounts:
+            - name: epp-config
+              mountPath: /etc/epp
+              readOnly: true
+      volumes:
+        - name: epp-config
+          configMap:
+            name: epp-prefix-cache-config
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: deepseek-gpu-epp
+  namespace: replaced-by-kustomize
+  labels:
+    app: deepseek-gpu-epp
+    app.kubernetes.io/part-of: llmd-tiered-torchtpu-fallback
+spec:
+  selector:
+    app: deepseek-gpu-epp
+  ports:
+    - name: grpc-ext-proc
+      port: 9002
+      targetPort: 9002
+      protocol: TCP
+      appProtocol: http2
+    - name: metrics
+      port: 9090
+      targetPort: 9090
+      protocol: TCP
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gemma4-tpu-epp
+  namespace: replaced-by-kustomize
+  labels:
+    app: gemma4-tpu-epp
+    app.kubernetes.io/part-of: llmd-tiered-torchtpu-fallback
+    app.kubernetes.io/component: endpoint-picker
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: gemma4-tpu-epp
+  template:
+    metadata:
+      annotations:
+        cluster-autoscaler.kubernetes.io/safe-to-evict: "false"
+      labels:
+        app: gemma4-tpu-epp
+        app.kubernetes.io/component: endpoint-picker
+    spec:
+      serviceAccountName: llm-epp-sa
+      containers:
+        - name: epp
+          image: ghcr.io/llm-d/llm-d-inference-scheduler:v0.2.0
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: POD_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+          args:
+            - "--pool-name=gemma4-tpu-pool"
+            - "--pool-namespace=$(POD_NAMESPACE)"
+            - "--grpc-port=9002"
+            - "--grpc-health-port=9003"
+            - "--metrics-port=9090"
+            - "--config-file=/etc/epp/epp-tpu-config.yaml"
+          ports:
+            - name: grpc
+              containerPort: 9002
+              protocol: TCP
+            - name: grpc-health
+              containerPort: 9003
+              protocol: TCP
+            - name: metrics
+              containerPort: 9090
+              protocol: TCP
+          livenessProbe:
+            grpc:
+              port: 9003
+              service: envoy.service.ext_proc.v3.ExternalProcessor
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          readinessProbe:
+            grpc:
+              port: 9003
+              service: envoy.service.ext_proc.v3.ExternalProcessor
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: "500m"
+              memory: 512Mi
+            limits:
+              cpu: "2"
+              memory: 2Gi
+          volumeMounts:
+            - name: epp-config
+              mountPath: /etc/epp
+              readOnly: true
+      volumes:
+        - name: epp-config
+          configMap:
+            name: epp-prefix-cache-config
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: gemma4-tpu-epp
+  namespace: replaced-by-kustomize
+  labels:
+    app: gemma4-tpu-epp
+    app.kubernetes.io/part-of: llmd-tiered-torchtpu-fallback
+spec:
+  selector:
+    app: gemma4-tpu-epp
+  ports:
+    - name: grpc-ext-proc
+      port: 9002
+      targetPort: 9002
+      protocol: TCP
+      appProtocol: http2
+    - name: metrics
+      port: 9090
+      targetPort: 9090
+      protocol: TCP
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gemma4-gpu-epp
+  namespace: replaced-by-kustomize
+  labels:
+    app: gemma4-gpu-epp
+    app.kubernetes.io/part-of: llmd-tiered-torchtpu-fallback
+    app.kubernetes.io/component: endpoint-picker
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: gemma4-gpu-epp
+  template:
+    metadata:
+      annotations:
+        cluster-autoscaler.kubernetes.io/safe-to-evict: "false"
+      labels:
+        app: gemma4-gpu-epp
+        app.kubernetes.io/component: endpoint-picker
+    spec:
+      serviceAccountName: llm-epp-sa
+      containers:
+        - name: epp
+          image: ghcr.io/llm-d/llm-d-inference-scheduler:v0.2.0
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: POD_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+          args:
+            - "--pool-name=gemma4-gpu-pool"
+            - "--pool-namespace=$(POD_NAMESPACE)"
+            - "--grpc-port=9002"
+            - "--grpc-health-port=9003"
+            - "--metrics-port=9090"
+            - "--config-file=/etc/epp/epp-gpu-config.yaml"
+          ports:
+            - name: grpc
+              containerPort: 9002
+              protocol: TCP
+            - name: grpc-health
+              containerPort: 9003
+              protocol: TCP
+            - name: metrics
+              containerPort: 9090
+              protocol: TCP
+          livenessProbe:
+            grpc:
+              port: 9003
+              service: envoy.service.ext_proc.v3.ExternalProcessor
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          readinessProbe:
+            grpc:
+              port: 9003
+              service: envoy.service.ext_proc.v3.ExternalProcessor
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: "500m"
+              memory: 512Mi
+            limits:
+              cpu: "2"
+              memory: 2Gi
+          volumeMounts:
+            - name: epp-config
+              mountPath: /etc/epp
+              readOnly: true
+      volumes:
+        - name: epp-config
+          configMap:
+            name: epp-prefix-cache-config
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: gemma4-gpu-epp
+  namespace: replaced-by-kustomize
+  labels:
+    app: gemma4-gpu-epp
+    app.kubernetes.io/part-of: llmd-tiered-torchtpu-fallback
+spec:
+  selector:
+    app: gemma4-gpu-epp
+  ports:
+    - name: grpc-ext-proc
+      port: 9002
+      targetPort: 9002
+      protocol: TCP
+      appProtocol: http2
+    - name: metrics
+      port: 9090
+      targetPort: 9090
+      protocol: TCP

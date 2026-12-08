@@ -1,0 +1,143 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: deepseek-frontier-route
+  namespace: replaced-by-kustomize
+  labels:
+    app.kubernetes.io/part-of: llmd-tiered-torchtpu-fallback
+    llm-d.ai/tier: frontier
+spec:
+  parentRefs:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: llm-tiered-inference-gateway
+  rules:
+    # Deterministic GPU fallback override (for failover testing or TPU drain)
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /v1/chat/completions
+          headers:
+            - name: X-Model-Tier
+              value: frontier
+            - name: X-Accelerator-Override
+              value: gpu
+      backendRefs:
+        - group: inference.networking.k8s.io
+          kind: InferencePool
+          name: deepseek-gpu-pool
+          weight: 100
+    # Primary Frontier Tier: warm TPU v6e pool with automatic GPU spillover/failover
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /v1/chat/completions
+          headers:
+            - name: X-Model-Tier
+              value: frontier
+        - path:
+            type: PathPrefix
+            value: /v1/chat/completions
+          headers:
+            - name: X-Model-Id
+              value: deepseek-ai/DeepSeek-V3
+        - path:
+            type: PathPrefix
+            value: /v1/completions
+          headers:
+            - name: X-Model-Tier
+              value: frontier
+        - path:
+            type: PathPrefix
+            value: /v1/models
+          headers:
+            - name: X-Model-Tier
+              value: frontier
+      backendRefs:
+        - group: inference.networking.k8s.io
+          kind: InferencePool
+          name: deepseek-tpu-pool
+          weight: 95
+        - group: inference.networking.k8s.io
+          kind: InferencePool
+          name: deepseek-gpu-pool
+          weight: 5
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: gemma4-fast-route
+  namespace: replaced-by-kustomize
+  labels:
+    app.kubernetes.io/part-of: llmd-tiered-torchtpu-fallback
+    llm-d.ai/tier: fast
+spec:
+  parentRefs:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: llm-tiered-inference-gateway
+  rules:
+    # Deterministic GPU fallback override (for failover testing or TPU drain)
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /v1/chat/completions
+          headers:
+            - name: X-Model-Tier
+              value: fast
+            - name: X-Accelerator-Override
+              value: gpu
+      backendRefs:
+        - group: inference.networking.k8s.io
+          kind: InferencePool
+          name: gemma4-gpu-pool
+          weight: 100
+    # Primary Fast Triage Tier: warm TPU v6e-4 pool with automatic GPU spillover/failover
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /v1/chat/completions
+          headers:
+            - name: X-Model-Tier
+              value: fast
+        - path:
+            type: PathPrefix
+            value: /v1/chat/completions
+          headers:
+            - name: X-Model-Id
+              value: google/gemma-4-31b-it
+        - path:
+            type: PathPrefix
+            value: /v1/completions
+          headers:
+            - name: X-Model-Tier
+              value: fast
+        - path:
+            type: PathPrefix
+            value: /v1/models
+          headers:
+            - name: X-Model-Tier
+              value: fast
+      backendRefs:
+        - group: inference.networking.k8s.io
+          kind: InferencePool
+          name: gemma4-tpu-pool
+          weight: 95
+        - group: inference.networking.k8s.io
+          kind: InferencePool
+          name: gemma4-gpu-pool
+          weight: 5

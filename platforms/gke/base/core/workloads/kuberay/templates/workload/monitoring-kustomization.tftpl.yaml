@@ -12,8 +12,17 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 ---
-%{ if !cluster_autopilot_enabled ~}
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
 patches:
+  - patch: |-
+      - op: replace
+        path: /metadata/namespace
+        value: ${namespace}
+    target:
+      kind: ConfigMap|Deployment|PodMonitoring|Service|ServiceAccount
+%{ if !cluster_autopilot_enabled ~}
   - path: patch/gke-managed-components-toleration.yaml
     target:
       group: apps
@@ -29,34 +38,34 @@ resources:
 
 configMapGenerator:
   - name: kuberay-grafana-dashboard-default
-    namespace: ${namespace}
+    namespace: replaced-by-kustomize
     files:
       - dashboards/default_grafana_dashboard.json
   - name: kuberay-grafana-dashboard-data
-    namespace: ${namespace}
+    namespace: replaced-by-kustomize
     files:
       - dashboards/data_grafana_dashboard.json
   - name: kuberay-grafana-dashboard-data-llm
-    namespace: ${namespace}
+    namespace: replaced-by-kustomize
     files:
       - dashboards/data_llm_grafana_dashboard.json
   - name: kuberay-grafana-dashboard-serve
-    namespace: ${namespace}
+    namespace: replaced-by-kustomize
     files:
       - dashboards/serve_grafana_dashboard.json
   - name: kuberay-grafana-dashboard-serve-deployment
-    namespace: ${namespace}
+    namespace: replaced-by-kustomize
     files:
       - dashboards/serve_deployment_grafana_dashboard.json
   - name: kuberay-grafana-dashboard-serve-llm
-    namespace: ${namespace}
+    namespace: replaced-by-kustomize
     files:
       - dashboards/serve_llm_grafana_dashboard.json
   - name: kuberay-grafana-dashboard-serve-llm-sglang
-    namespace: ${namespace}
+    namespace: replaced-by-kustomize
     files:
       - dashboards/serve_llm_sglang_grafana_dashboard.json
   - name: kuberay-grafana-dashboard-train
-    namespace: ${namespace}
+    namespace: replaced-by-kustomize
     files:
       - dashboards/train_grafana_dashboard.json

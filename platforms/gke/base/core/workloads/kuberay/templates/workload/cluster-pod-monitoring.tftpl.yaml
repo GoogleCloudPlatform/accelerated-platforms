@@ -29,7 +29,7 @@ apiVersion: monitoring.googleapis.com/v1
 kind: PodMonitoring
 metadata:
   name: kuberay-operator
-  namespace: ${namespace}
+  namespace: replaced-by-kustomize
 spec:
   selector:
     matchLabels:

@@ -104,11 +104,10 @@ class KubeRayMonitoringTests(unittest.TestCase):
         self.assertEqual(ns["kind"], "Namespace")
         self.assertEqual(ns["metadata"]["name"], CUSTOM_NAMESPACE)
 
-    def test_cluster_pod_monitoring_template_uses_configured_namespace(self) -> None:
-        rendered = _render_simple_tftpl(
-            WORKLOAD_TEMPLATES_DIR / "cluster-pod-monitoring.tftpl.yaml",
-            {"namespace": CUSTOM_NAMESPACE},
-        )
+    def test_cluster_pod_monitoring_template_uses_kustomize_placeholder(self) -> None:
+        rendered = (
+            WORKLOAD_TEMPLATES_DIR / "cluster-pod-monitoring.tftpl.yaml"
+        ).read_text(encoding="utf-8")
         docs = [doc for doc in yaml.safe_load_all(rendered) if doc]
         by_kind = {doc["kind"]: doc for doc in docs}
         self.assertIn("ClusterPodMonitoring", by_kind)
@@ -116,6 +115,7 @@ class KubeRayMonitoringTests(unittest.TestCase):
 
         cpm = by_kind["ClusterPodMonitoring"]
         self.assertEqual(cpm["apiVersion"], "monitoring.googleapis.com/v1")
+        self.assertNotIn("namespace", cpm["metadata"])
         self.assertEqual(
             cpm["spec"]["selector"]["matchLabels"],
             {"ray.io/is-ray-node": "yes"},
@@ -124,7 +124,7 @@ class KubeRayMonitoringTests(unittest.TestCase):
         self.assertEqual(cpm["spec"]["endpoints"][0]["path"], "/metrics")
 
         pm = by_kind["PodMonitoring"]
-        self.assertEqual(pm["metadata"]["namespace"], CUSTOM_NAMESPACE)
+        self.assertEqual(pm["metadata"]["namespace"], "replaced-by-kustomize")
         self.assertEqual(
             pm["spec"]["selector"]["matchLabels"],
             {"app.kubernetes.io/name": "kuberay-operator"},
@@ -137,7 +137,6 @@ class KubeRayMonitoringTests(unittest.TestCase):
                 "cluster_project_id": "example-project",
                 "gmp_frontend_version": "0.19.4-gke.0",
                 "ksa_name": "kuberay-gmp-frontend",
-                "namespace": CUSTOM_NAMESPACE,
             },
         )
         self.assertNotIn("kuberay-operator", rendered)
@@ -147,7 +146,7 @@ class KubeRayMonitoringTests(unittest.TestCase):
             set(by_kind.keys()), {"ServiceAccount", "Deployment", "Service"}
         )
         for doc in docs:
-            self.assertEqual(doc["metadata"]["namespace"], CUSTOM_NAMESPACE)
+            self.assertEqual(doc["metadata"]["namespace"], "replaced-by-kustomize")
 
         sa = by_kind["ServiceAccount"]
         self.assertNotIn("annotations", sa["metadata"])
@@ -172,13 +171,12 @@ class KubeRayMonitoringTests(unittest.TestCase):
             WORKLOAD_TEMPLATES_DIR / "grafana.tftpl.yaml",
             {
                 "grafana_version": "13.4.0",
-                "namespace": CUSTOM_NAMESPACE,
             },
         )
         self.assertNotIn("kuberay-operator", rendered)
         docs = [d for d in yaml.safe_load_all(rendered) if d]
         for doc in docs:
-            self.assertEqual(doc["metadata"]["namespace"], CUSTOM_NAMESPACE)
+            self.assertEqual(doc["metadata"]["namespace"], "replaced-by-kustomize")
 
         configmaps = {
             d["metadata"]["name"]: d["data"] for d in docs if d["kind"] == "ConfigMap"
@@ -199,10 +197,7 @@ class KubeRayMonitoringTests(unittest.TestCase):
         ds = datasources["datasources"][0]
         self.assertEqual(ds["name"], "Prometheus")
         self.assertEqual(ds["uid"], "prometheus")
-        self.assertEqual(
-            ds["url"],
-            f"http://kuberay-gmp-frontend.{CUSTOM_NAMESPACE}.svc.cluster.local:9090",
-        )
+        self.assertEqual(ds["url"], "http://kuberay-gmp-frontend:9090")
         self.assertTrue(ds["isDefault"])
 
         dashboards_cfg = yaml.safe_load(
@@ -371,6 +366,7 @@ class KubeRayMonitoringTests(unittest.TestCase):
                         check=True,
                         text=True,
                     )
+                    self.assertNotIn("replaced-by-kustomize", result.stdout)
                     docs = [d for d in yaml.safe_load_all(result.stdout) if d]
                     kinds = {d["kind"] for d in docs}
                     deployments = {
@@ -379,7 +375,9 @@ class KubeRayMonitoringTests(unittest.TestCase):
                         if d["kind"] == "Deployment"
                     }
                     for doc in docs:
-                        if doc["kind"] != "ClusterPodMonitoring":
+                        if doc["kind"] == "ClusterPodMonitoring":
+                            self.assertNotIn("namespace", doc["metadata"])
+                        else:
                             self.assertEqual(
                                 doc["metadata"]["namespace"], CUSTOM_NAMESPACE
                             )

@@ -39,11 +39,73 @@ with pre-provisioned Ray dashboards and Ray Dashboard iframe embedding support.
 
 ## Prerequisites
 
+- The [GKE Base Platform](/docs/platforms/gke/base/README.md) (or
+  [Training reference implementation](/platforms/gke/base/use-cases/training-ref-arch/terraform/README.md))
+  is initialized and deployed.
 - Google Cloud Managed Service for Prometheus enabled on the GKE cluster
   (enabled by default on GKE Autopilot and in ACP Standard clusters).
 - Workload Identity Federation for GKE enabled on the cluster.
-- Core KubeRay terraservice applied with `kuberay_monitoring_enabled = true`
-  (the default).
+- `kuberay_monitoring_enabled = true` (the default).
+
+## Deploy the KubeRay monitoring stack
+
+### Option 1: Deploy with the Training reference architecture (full stack)
+
+To deploy the GKE Standard cluster, `core/workloads/kuberay` (GMP frontend proxy
+and Grafana), and the `model_fine_tuning` RayCluster with IAP Gateway routing
+for `/grafana`:
+
+1. Set the required environment variables:
+
+   ```shell
+   export ACP_REPO_DIR="$(git rev-parse --show-toplevel)"
+   export TF_PLUGIN_CACHE_DIR="${ACP_REPO_DIR}/.terraform.d/plugin-cache"
+   mkdir -p "${TF_PLUGIN_CACHE_DIR}"
+   export TF_VAR_platform_default_project_id="<YOUR_PROJECT_ID>"
+   export TF_VAR_platform_default_region="us-central1"
+   export TF_VAR_platform_name="<YOUR_PLATFORM_NAME>"
+   export TF_VAR_mft_iap_domain="<YOUR_IAP_DOMAIN>"
+   ```
+
+2. Deploy the core platform and training base (includes
+   `workloads/auto_monitoring` and `workloads/kuberay`):
+
+   ```shell
+   "${ACP_REPO_DIR}/platforms/gke/base/use-cases/training-ref-arch/terraform/deploy-standard.sh"
+   ```
+
+3. Apply the `model_fine_tuning` Terraservice (deploys the RayCluster and
+   exposes the Ray Dashboard and `/grafana` through the IAP Gateway):
+
+   ```shell
+   cd "${ACP_REPO_DIR}/platforms/gke/base/use-cases/training-ref-arch/terraform/model_fine_tuning" && \
+   rm -rf .terraform/ terraform.tfstate* && \
+   terraform init && \
+   terraform plan -input=false -out=tfplan && \
+   terraform apply -input=false tfplan && \
+   rm tfplan
+   ```
+
+### Option 2: Deploy `core/workloads/kuberay` on an existing ACP GKE cluster
+
+If you already have an ACP GKE Standard or Autopilot cluster deployed, apply the
+`core/workloads/kuberay` Terraservice directly:
+
+```shell
+export TF_PLUGIN_CACHE_DIR="${ACP_REPO_DIR}/.terraform.d/plugin-cache"
+cd "${ACP_REPO_DIR}/platforms/gke/base/core/workloads/kuberay" && \
+rm -rf .terraform/ terraform.tfstate* && \
+terraform init && \
+terraform plan -input=false -out=tfplan && \
+terraform apply -input=false tfplan && \
+rm tfplan
+```
+
+> [!NOTE]  
+> All namespaced monitoring manifests use `namespace: replaced-by-kustomize` and
+> receive their target namespace via Kustomize in
+> `monitoring-kustomization.tftpl.yaml`, while `ClusterPodMonitoring` remains
+> cluster-scoped.
 
 ## Configuration Variables
 
@@ -143,6 +205,25 @@ as:
 - `ray_object_store_memory`
 - `ray_tasks`
 - `ray_data_output_bytes`
+
+## Clean up
+
+- If deployed via the Training reference architecture, destroy
+  `model_fine_tuning` first and then run `teardown-standard.sh`:
+
+  ```shell
+  cd "${ACP_REPO_DIR}/platforms/gke/base/use-cases/training-ref-arch/terraform/model_fine_tuning" && \
+  terraform destroy -auto-approve
+  "${ACP_REPO_DIR}/platforms/gke/base/use-cases/training-ref-arch/terraform/teardown-standard.sh"
+  ```
+
+- If deployed standalone on an existing cluster, destroy
+  `core/workloads/kuberay`:
+
+  ```shell
+  cd "${ACP_REPO_DIR}/platforms/gke/base/core/workloads/kuberay" && \
+  terraform destroy -auto-approve
+  ```
 
 ## References
 

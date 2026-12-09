@@ -19,7 +19,7 @@ metadata:
     app.kubernetes.io/component: monitoring
     app.kubernetes.io/name: kuberay-grafana
   name: kuberay-grafana-config
-  namespace: ${namespace}
+  namespace: replaced-by-kustomize
 data:
   grafana.ini: |
     [analytics]
@@ -54,7 +54,7 @@ metadata:
     app.kubernetes.io/component: monitoring
     app.kubernetes.io/name: kuberay-grafana
   name: kuberay-grafana-provisioning
-  namespace: ${namespace}
+  namespace: replaced-by-kustomize
 data:
   datasources.yaml: |
     apiVersion: 1
@@ -63,7 +63,7 @@ data:
         uid: prometheus
         type: prometheus
         access: proxy
-        url: http://kuberay-gmp-frontend.${namespace}.svc.cluster.local:9090
+        url: http://kuberay-gmp-frontend:9090
         isDefault: true
         editable: false
   dashboards.yaml: |
@@ -86,7 +86,7 @@ metadata:
     app.kubernetes.io/component: monitoring
     app.kubernetes.io/name: kuberay-grafana
   name: kuberay-grafana
-  namespace: ${namespace}
+  namespace: replaced-by-kustomize
 spec:
   replicas: 1
   selector:
@@ -231,7 +231,7 @@ metadata:
     app.kubernetes.io/component: monitoring
     app.kubernetes.io/name: kuberay-grafana
   name: kuberay-grafana
-  namespace: ${namespace}
+  namespace: replaced-by-kustomize
 spec:
   ports:
     - name: http

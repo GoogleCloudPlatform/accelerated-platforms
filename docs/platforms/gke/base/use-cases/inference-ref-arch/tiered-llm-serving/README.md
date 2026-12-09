@@ -52,12 +52,8 @@ flowchart TD
   `gpu-l4-24gb-x4-strict`), GMP auto-monitoring, LWS, and Inference Gateway
   CRDs.
 
-- Enable GKE Pod Snapshots on the cluster (until cluster-level Pod Snapshots
-  Terraform support is merged):
-
-  ```shell
-  gcloud beta container clusters update "${cluster_name}" --enable-pod-snapshots --location="${cluster_region}" --project="${cluster_project_id}"
-  ```
+- Ensure **GKE Pod Snapshots** is enabled on the cluster (via core cluster
+  Terraform configuration).
 
 - Get access to both models by accepting their license terms on Hugging Face:
 
@@ -259,16 +255,13 @@ directly:
 
 ### 1. Verify IAP-protected public endpoint & TLS certificate
 
-- Check the Google-managed SSL certificate status until `ACTIVE`.
+Wait until the Google-managed TLS certificate provisioned by Terraform is up and
+running (`ACTIVE`, typically 10–15 minutes after DNS propagation).
+
+- Get the public router URL from Terraform outputs.
 
   ```shell
-  gcloud compute ssl-certificates describe "${cluster_name}-router-cert" --global --project="${cluster_project_id}" --format="value(managed.status,managed.domainStatus)"
-  ```
-
-- Set the public router URL.
-
-  ```shell
-  export ROUTER_URL="https://llm-router.${cluster_name}.endpoints.${cluster_project_id}.cloud.goog"
+  export ROUTER_URL="$(terraform -chdir="${ACP_REPO_DIR}/platforms/gke/base/use-cases/inference-ref-arch/examples/llmd-tiered-torchtpu-fallback/terraform" output -raw external_router_url)"
   ```
 
 - Verify unauthenticated requests are intercepted by IAP (`302` redirect or

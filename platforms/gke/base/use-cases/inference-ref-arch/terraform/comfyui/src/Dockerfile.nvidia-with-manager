@@ -98,12 +98,14 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
   rm -f /etc/apt/apt.conf.d/docker-clean \
   && apt-get update \
   && apt-get install --yes --no-install-recommends \
+  gettext-base \
   git \
   libglib2.0-0 \
   && groupadd --gid ${GID} ${GROUP} \
   && useradd --uid ${UID} --gid ${GID} -m ${USER}
 
 COPY --link --chown=${UID}:${GID} --from=builder ${COMFY_DIR} ${COMFY_DIR}
+COPY --link --chown=${UID}:${GID} --from=builder /home/${USER}/.config /home/${USER}/.config
 COPY --link --chown=${UID}:${GID} --from=builder /home/${USER}/.local /home/${USER}/.local
 COPY --chown=${USER}:${GROUP} --chmod=700 --from=comfyui entrypoint.sh ./
 

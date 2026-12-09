@@ -14,18 +14,36 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-FROM python:3.12.16-slim
+FROM python:3.14-slim-trixie AS builder
 
-RUN apt-get update && \
-    apt-get -y --no-install-recommends install python3-dev gcc python3-pip git && \
-    rm -rf /var/lib/apt/lists/*
+ENV PATH="/opt/venv/bin:${PATH}"
+ENV PYTHONDONTWRITEBYTECODE=1
+ENV PYTHONUNBUFFERED=1
 
-COPY --from=primary requirements.txt /
+RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
+    --mount=type=cache,target=/var/lib/apt,sharing=locked \
+    rm -f /etc/apt/apt.conf.d/docker-clean && \
+    apt-get update && \
+    apt-get -y --no-install-recommends install python3-dev gcc git && \
+    python3 -m venv /opt/venv
 
-RUN pip3 install --no-cache-dir -r requirements.txt
+COPY --from=primary requirements.txt /tmp/requirements.txt
 
-COPY --from=primary logging.conf validate_fine_tuned_model.py /
+RUN --mount=type=cache,target=/root/.cache/pip \
+    pip install -r /tmp/requirements.txt
 
-ENV PYTHONUNBUFFERED 1
+FROM python:3.14-slim-trixie AS runtime
 
-CMD python3 /validate_fine_tuned_model.py
+ENV PATH="/opt/venv/bin:${PATH}"
+ENV PYTHONDONTWRITEBYTECODE=1
+ENV PYTHONUNBUFFERED=1
+
+RUN groupadd --gid 10001 appuser && \
+    useradd --uid 10001 --gid 10001 --create-home --shell /usr/sbin/nologin appuser
+
+COPY --link --from=builder /opt/venv /opt/venv
+COPY --chown=10001:10001 --from=primary logging.conf validate_fine_tuned_model.py /
+
+USER 10001:10001
+
+CMD ["python3", "/validate_fine_tuned_model.py"]

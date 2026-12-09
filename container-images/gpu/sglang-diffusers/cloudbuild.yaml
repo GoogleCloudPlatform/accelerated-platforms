@@ -12,21 +12,33 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-images:
-  - ${_DESTINATION}
-
 options:
   logging: CLOUD_LOGGING_ONLY
   machineType: E2_HIGHCPU_8
 
 steps:
   - args:
-      - build
-      - --build-arg=SGLANG_BASE_IMAGE=${_SGLANG_BASE_IMAGE}
-      - --tag=${_DESTINATION}
-      - .
+      - -c
+      - |
+        set -o errexit
+        set -o nounset
+        set -o pipefail
+        CACHE_REF="$${_DESTINATION%:*}:build-cache"
+        docker buildx create --driver=docker-container --name=builder --use
+        docker buildx build \
+          --builder=builder \
+          --cache-from="type=registry,ref=$${CACHE_REF}" \
+          --cache-to="type=registry,ref=$${CACHE_REF},mode=max,image-manifest=true,oci-mediatypes=true" \
+          --push \
+          --build-arg="SGLANG_BASE_IMAGE=${_SGLANG_BASE_IMAGE}" \
+          --file=container-images/gpu/sglang-diffusers/Dockerfile \
+          --tag="${_DESTINATION}" \
+          .
+    entrypoint: "bash"
+    env:
+      - "_DESTINATION=${_DESTINATION}"
     id: "Build SGLang-Diffusers image"
-    name: "mirror.gcr.io/library/docker:28.3.3-dind-alpine3.22@sha256:a56b3bdde89315ed2cc0e4906e582b5033d93bf20d9cb9510c2cdd4e7f7690b1"
+    name: "gcr.io/cloud-builders/docker"
     waitFor: ["-"]
 
 substitutions:

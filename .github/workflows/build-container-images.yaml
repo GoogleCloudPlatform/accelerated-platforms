@@ -55,17 +55,20 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
       - name: Validate Docker build configuration
+        env:
+          BUILD_CONTEXTS: ${{ matrix.container-images.build-contexts }}
+          CONTEXT_DIRECTORY: ${{ matrix.container-images.context-directory }}
         shell: bash
         run: |
           DOCKER_BUILD_COMMAND=(docker buildx build --check)
 
-          if [[ -n "${{ matrix.container-images.build-contexts }}" ]]; then
-            # TODO: add more parsing logic if there's more than one build context
-            # xargs trims the string
-            DOCKER_BUILD_COMMAND+=(--build-context="$(xargs echo "${{ matrix.container-images.build-contexts }}")")
+          if [[ -n "${BUILD_CONTEXTS}" ]]; then
+            for ctx in ${BUILD_CONTEXTS}; do
+              DOCKER_BUILD_COMMAND+=(--build-context="${ctx}")
+            done
           fi
 
-          DOCKER_BUILD_COMMAND+=("${{ matrix.container-images.context-directory }}")
+          DOCKER_BUILD_COMMAND+=("${CONTEXT_DIRECTORY}")
           echo "Running: ${DOCKER_BUILD_COMMAND[*]}"
           "${DOCKER_BUILD_COMMAND[@]}"
       - name: Extract metadata (tags, labels) for Docker
@@ -99,10 +102,62 @@ jobs:
           platforms: linux/amd64
           tags: ${{ steps.meta.outputs.tags }}
     strategy:
+      fail-fast: false
       matrix:
         container-images:
           - name: devcontainer
             context-directory: .devcontainer
+          - name: async-load-generator
+            context-directory: container-images/cpu/async-load-generator
+            build-contexts: primary=container-images/cpu/async-load-generator/src
+            check-only: true
+          - name: async-pubsub-subscriber
+            context-directory: container-images/cpu/async-pubsub-subscriber
+            build-contexts: primary=container-images/cpu/async-pubsub-subscriber/src
+            check-only: true
+          - name: k6-benchmark
+            context-directory: container-images/cpu/k6-benchmark
+            build-contexts: primary=container-images/cpu/k6-benchmark
+            check-only: true
+          - name: mft-data-preparation-gemma-it
+            context-directory: container-images/cpu/mft-data-preparation/gemma-it
+            build-contexts: |
+              data-preparation=modules/python/src
+              primary=container-images/cpu/mft-data-preparation/gemma-it/src
+            check-only: true
+          - name: mft-data-processing-ray
+            context-directory: container-images/cpu/mft-data-processing/ray
+            build-contexts: |
+              data-processing=modules/python/src
+              primary=container-images/cpu/mft-data-processing/ray/src
+            check-only: true
+          - name: mft-fine-tuning-pytorch
+            context-directory: container-images/cpu/mft-fine-tuning/pytorch
+            build-contexts: primary=container-images/cpu/mft-fine-tuning/pytorch/src
+            check-only: true
+          - name: mft-model-evaluation
+            context-directory: container-images/cpu/mft-model-evaluation
+            build-contexts: primary=container-images/cpu/mft-model-evaluation/src
+            check-only: true
+          - name: offline-batch-dataset-downloader
+            context-directory: container-images/cpu/offline-batch-dataset-downloader
+            build-contexts: primary=container-images/cpu/offline-batch-dataset-downloader/src
+            check-only: true
+          - name: offline-batch-worker
+            context-directory: container-images/cpu/offline-batch-worker
+            build-contexts: primary=container-images/cpu/offline-batch-worker/src
+            check-only: true
+          - name: diffusers-flux
+            context-directory: container-images/gpu/diffusers-flux
+            build-contexts: primary=container-images/gpu/diffusers-flux/src
+            check-only: true
           - name: dynamo-trtllm
             context-directory: container-images/gpu/dynamo-trtllm
+            check-only: true
+          - name: sglang-diffusers
+            context-directory: container-images/gpu/sglang-diffusers
+            check-only: true
+          - name: max-diffusion-sdxl
+            context-directory: container-images/tpu/max-diffusion-sdxl
+            build-contexts: primary=container-images/tpu/max-diffusion-sdxl/src
             check-only: true

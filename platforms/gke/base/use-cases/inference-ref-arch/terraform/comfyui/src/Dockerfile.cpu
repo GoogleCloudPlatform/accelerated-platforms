@@ -14,35 +14,36 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-ARG python_version=3.13.9
+ARG python_version=3.14
 
-FROM python:${python_version}-slim-trixie
+FROM python:${python_version}-slim-trixie AS builder
 
 ENV CMAKE_BUILD_PARALLEL_LEVEL="8"
 ENV COMFY_VERSION="0.18.5"
 ENV DEBIAN_FRONTEND="noninteractive"
 ENV PIP_PREFER_BINARY="1"
-ENV PYTORCH_VERSION="2.7.0"
+ENV PYTORCH_VERSION="2.15.0"
 
-# Set a non-root user and group
 ARG UID=10000
 ARG GID=10000
 ARG USER=comfyuser
 ARG GROUP=comfygroup
 
-# Set the working directory for the application
 ENV COMFY_DIR="/home/${USER}/comfy"
 WORKDIR ${COMFY_DIR}
 
-# Create the group and user
 RUN groupadd --gid ${GID} ${GROUP} \
   && useradd --uid ${UID} --gid ${GID} -m ${USER} \
   && chown -R ${USER}:${GROUP} /home/${USER}
 
 SHELL ["/bin/bash", "-c"]
 
-RUN apt-get update \
-  && apt-get install --yes \
+RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
+  --mount=type=cache,target=/var/lib/apt,sharing=locked \
+  --mount=type=cache,target=/root/.cache/pip \
+  rm -f /etc/apt/apt.conf.d/docker-clean \
+  && apt-get update \
+  && apt-get install --yes --no-install-recommends \
   build-essential \
   cmake \
   curl \
@@ -53,22 +54,59 @@ RUN apt-get update \
   pkg-config \
   unzip \
   wget \
-  && apt clean --yes \
-  && rm --force --recursive /var/lib/apt/lists/* \
-  && pip install --no-cache-dir uv
+  && pip install uv
 
 USER ${USER}
 
 ENV COMFY_HOME="${COMFY_DIR}/ComfyUI"
 ENV PATH="/home/${USER}/.local/bin:${PATH}"
 
-RUN uv venv \
+RUN --mount=type=cache,target=/home/${USER}/.cache/uv,uid=${UID},gid=${GID} \
+  --mount=type=cache,target=/home/${USER}/.cache/pip,uid=${UID},gid=${GID} \
+  uv venv \
   && source "${COMFY_DIR}/.venv/bin/activate" \
-  && uv pip install --no-cache-dir comfy-cli pip \
+  && uv pip install comfy-cli pip \
   && uv pip install torch==${PYTORCH_VERSION} torchvision torchaudio --index-url https://download.pytorch.org/whl/cpu \
   && comfy --skip-prompt --workspace=${COMFY_DIR} tracking disable \
   && comfy --skip-prompt --workspace=${COMFY_HOME} install --cpu --fast-deps --version=${COMFY_VERSION} \
-  && comfy --skip-prompt set-default ${COMFY_HOME}
+  && comfy --skip-prompt set-default ${COMFY_HOME} \
+  && comfy node install comfyui-browser \
+  && comfy node install ComfyUI-Custom-Scripts@nightly \
+  && comfy node install ComfyUI-VideoHelperSuite@nightly \
+  && comfy node install https://github.com/GoogleCloudPlatform/comfyui-google-genmedia-custom-nodes
+
+FROM python:${python_version}-slim-trixie AS runtime
+
+ENV DEBIAN_FRONTEND="noninteractive"
+
+ARG UID=10000
+ARG GID=10000
+ARG USER=comfyuser
+ARG GROUP=comfygroup
+
+ENV COMFY_DIR="/home/${USER}/comfy"
+ENV COMFY_HOME="${COMFY_DIR}/ComfyUI"
+ENV PATH="/home/${USER}/.local/bin:${PATH}"
+
+WORKDIR ${COMFY_DIR}
+
+RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
+  --mount=type=cache,target=/var/lib/apt,sharing=locked \
+  rm -f /etc/apt/apt.conf.d/docker-clean \
+  && apt-get update \
+  && apt-get install --yes --no-install-recommends \
+  gettext-base \
+  git \
+  libglib2.0-0 \
+  libgl1 \
+  && groupadd --gid ${GID} ${GROUP} \
+  && useradd --uid ${UID} --gid ${GID} -m ${USER}
+
+COPY --link --chown=${UID}:${GID} --from=builder ${COMFY_DIR} ${COMFY_DIR}
+COPY --link --chown=${UID}:${GID} --from=builder /home/${USER}/.config /home/${USER}/.config
+COPY --chown=${USER}:${GROUP} --chmod=700 --from=comfyui entrypoint.sh ./
+
+USER ${USER}
 
 ENV INPUT_DIR="${COMFY_HOME}/input"
 ENV MODEL_DIR="${COMFY_HOME}/models"
@@ -78,13 +116,5 @@ ENV WORKFLOWS_DIR="${COMFY_HOME}/user/default/workflows"
 ENV COMFYUI_HOST="0.0.0.0"
 ENV COMFYUI_PORT="8188"
 
-RUN source "${COMFY_DIR}/.venv/bin/activate" \
-  && comfy node install comfyui-browser \
-  && comfy node install ComfyUI-Custom-Scripts@nightly \
-  && comfy node install ComfyUI-VideoHelperSuite@nightly \
-  && comfy node install https://github.com/GoogleCloudPlatform/comfyui-google-genmedia-custom-nodes
-
-COPY --chown=${USER}:${GROUP} --chmod=700 --from=comfyui entrypoint.sh ./
-
-ENTRYPOINT  [ "./entrypoint.sh" ]
+ENTRYPOINT ["./entrypoint.sh"]
 CMD ["--", "--cpu", "--listen=${COMFYUI_HOST}", "--port=${COMFYUI_PORT}"]

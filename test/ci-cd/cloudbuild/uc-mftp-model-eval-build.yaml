@@ -14,20 +14,33 @@
 
 options:
   logging: CLOUD_LOGGING_ONLY
+  machineType: E2_HIGHCPU_8
+  workerRelease: rapid
 
 steps:
   - args:
-      - --cache=true
-      - --cache-ttl=48h
-      - --context=dir://use-cases/model-fine-tuning-pipeline/model-eval/src
-      - --destination=${_AR_REPO_LOCATION}-docker.pkg.dev/${PROJECT_ID}/ci-cd/uc-mftp-model-eval-build:${SHORT_SHA}
-      - --dockerfile=use-cases/model-fine-tuning-pipeline/model-eval/src/Dockerfile
-      - --log-format=text
-      - --log-timestamp=false
-      - --verbosity=info
-    id: "Build use-cases/model-fine-tuning-pipeline/model-eval/src image"
-    name: "gcr.io/kaniko-project/executor:latest"
+      - buildx
+      - create
+      - --driver=docker-container
+      - --name=builder
+      - --use
+    id: "Create Buildx builder"
+    name: "gcr.io/cloud-builders/docker"
     waitFor: ["-"]
+
+  - args:
+      - buildx
+      - build
+      - --builder=builder
+      - --cache-from=type=registry,ref=${_AR_REPO_LOCATION}-docker.pkg.dev/${PROJECT_ID}/ci-cd/uc-mftp-model-eval-build:build-cache
+      - --cache-to=type=registry,ref=${_AR_REPO_LOCATION}-docker.pkg.dev/${PROJECT_ID}/ci-cd/uc-mftp-model-eval-build:build-cache,mode=max,image-manifest=true,oci-mediatypes=true
+      - --push
+      - --file=use-cases/model-fine-tuning-pipeline/model-eval/src/Dockerfile
+      - --tag=${_AR_REPO_LOCATION}-docker.pkg.dev/${PROJECT_ID}/ci-cd/uc-mftp-model-eval-build:${SHORT_SHA}
+      - use-cases/model-fine-tuning-pipeline/model-eval/src
+    id: "Build use-cases/model-fine-tuning-pipeline/model-eval/src image"
+    name: "gcr.io/cloud-builders/docker"
+    waitFor: ["Create Buildx builder"]
 
 substitutions:
   _AR_REPO_LOCATION: "us-central1"

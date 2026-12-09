@@ -1,3 +1,5 @@
+# syntax=docker.io/docker/dockerfile:1.17.1
+
 # Copyright 2024 Google LLC
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
@@ -12,24 +14,37 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-FROM python:3.12.8-slim-bookworm as build-stage
+FROM python:3.14-slim-trixie AS builder
 
-ENV PATH=/venv/bin:${PATH}
+ENV PATH="/venv/bin:${PATH}"
 ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONUNBUFFERED=1
 
-RUN apt-get -y update \
-    && pip install --upgrade pip \
-    && python -m venv /venv
+RUN --mount=type=cache,target=/root/.cache/pip \
+    pip install --upgrade pip && \
+    python -m venv /venv
 
 COPY requirements.txt /venv/requirements.txt
 
-RUN pip install --no-cache-dir -r /venv/requirements.txt
+RUN --mount=type=cache,target=/root/.cache/pip \
+    pip install -r /venv/requirements.txt
 
-COPY logging.conf preprocessing_finetuning.py /app/
+FROM python:3.14-slim-trixie AS runtime
 
-COPY datapreprocessing /app/datapreprocessing
+ENV PATH="/venv/bin:${PATH}"
+ENV PYTHONDONTWRITEBYTECODE=1
+ENV PYTHONUNBUFFERED=1
+
+RUN groupadd --gid 10001 appuser && \
+    useradd --uid 10001 --gid 10001 --create-home --shell /usr/sbin/nologin appuser
+RUN mkdir -p /app && chown 10001:10001 /app
+
+COPY --link --from=builder /venv /venv
+COPY --chown=10001:10001 logging.conf preprocessing_finetuning.py /app/
+COPY --chown=10001:10001 datapreprocessing /app/datapreprocessing
 
 WORKDIR /app
+
+USER 10001:10001
 
 CMD ["python", "preprocessing_finetuning.py"]

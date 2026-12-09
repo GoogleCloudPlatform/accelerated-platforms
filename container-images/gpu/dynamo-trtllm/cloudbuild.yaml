@@ -12,22 +12,33 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-images:
-  - ${_DESTINATION}
-
 options:
   # The base image is about 17 GiB compressed and 35 GiB uncompressed, which
   # doesn't fit on the default build disk next to the compressed layers that
   # BuildKit keeps.
   diskSizeGb: 200
   logging: CLOUD_LOGGING_ONLY
-  machineType: E2_HIGHCPU_8
 
 steps:
   - args:
-      - build
-      - --tag=${_DESTINATION}
-      - container-images/gpu/dynamo-trtllm
+      - -c
+      - |
+        set -o errexit
+        set -o nounset
+        set -o pipefail
+        CACHE_REF="$${_DESTINATION%:*}:build-cache"
+        docker buildx create --driver=docker-container --name=builder --use
+        docker buildx build \
+          --builder=builder \
+          --cache-from="type=registry,ref=$${CACHE_REF}" \
+          --cache-to="type=registry,ref=$${CACHE_REF},mode=max,image-manifest=true,oci-mediatypes=true" \
+          --push \
+          --file=container-images/gpu/dynamo-trtllm/Dockerfile \
+          --tag="${_DESTINATION}" \
+          .
+    entrypoint: "bash"
+    env:
+      - "_DESTINATION=${_DESTINATION}"
     id: "Build Dynamo TensorRT-LLM image"
-    name: "docker.io/docker:28.3.3-dind-alpine3.22"
+    name: "gcr.io/cloud-builders/docker"
     waitFor: ["-"]

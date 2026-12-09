@@ -17,34 +17,23 @@
 ARG AR_PROJECT_ID
 ARG AR_LOCATION
 
-FROM $${AR_LOCATION}-docker.pkg.dev/$${AR_PROJECT_ID}/${cloudbuild_cws_image_registry_upstream_name}/base:latest
+FROM $${AR_LOCATION}-docker.pkg.dev/$${AR_PROJECT_ID}/${cloudbuild_cws_image_registry_upstream_name}/base:latest AS builder
 
-ENV COMFY_VERSION="0.3.45"
-ENV CUDA_VERSION "12.6"
-ENV PYTORCH_VERSION="2.7.0"
-
-ARG GID=1000
-ARG UID=1000
-ARG USER=user
-
-# Set the working directory for the application
+ENV COMFY_VERSION="0.18.5"
+ENV CUDA_VERSION="13.0"
+ENV PYTORCH_VERSION="2.14.1"
 ENV COMFY_DIR="/comfy"
-WORKDIR $${COMFY_DIR}
+ENV COMFYUI_DIR="$${COMFY_DIR}/ComfyUI"
 
+WORKDIR $${COMFY_DIR}
 SHELL ["/bin/bash", "-c"]
 
-COPY --chmod=700 --from=my_context ./ /
-
-RUN pip install --break-system-packages --no-cache-dir uv && \ 
-  uv venv
-
-ENV USER_HOME_DIR="/home/$${USER}"
-ENV COMFYUI_DIR="$${COMFY_DIR}/ComfyUI"
-ENV LD_LIBRARY_PATH="/var/lib/nvidia/lib64"
-ENV PATH="/home/$${USER}/.local/bin:$${PATH}:/var/lib/nvidia/bin:/var/lib/nvidia/bin"
-
-RUN source $${COMFY_DIR}/.venv/bin/activate && \
-  uv pip install --no-cache-dir comfy-cli pip && \
+RUN --mount=type=cache,target=/root/.cache/pip \
+  --mount=type=cache,target=/root/.cache/uv \
+  pip install --break-system-packages uv && \
+  uv venv && \
+  source $${COMFY_DIR}/.venv/bin/activate && \
+  uv pip install comfy-cli pip && \
   uv pip install torch==$${PYTORCH_VERSION} torchvision torchaudio --index-url https://download.pytorch.org/whl/cu$${CUDA_VERSION//.} && \
   comfy --skip-prompt --workspace=$${COMFY_DIR} tracking disable && \
   comfy --skip-prompt --workspace=$${COMFYUI_DIR} install --cuda-version=$${CUDA_VERSION} --fast-deps --nvidia --version=$${COMFY_VERSION} && \
@@ -52,12 +41,38 @@ RUN source $${COMFY_DIR}/.venv/bin/activate && \
   comfy node install ComfyUI-VideoHelperSuite@nightly && \
   comfy node install ComfyUI-Custom-Scripts@nightly
 
-ARG COMFYUI_CUSTOM_NODE_PATH="$${COMFYUI_HOME}/custom_nodes"
-ENV INPUT_DIR="$${COMFYUI_HOME}/input"
-ENV MODEL_DIR="$${COMFYUI_HOME}/models"
-ENV OUTPUT_DIR="$${COMFYUI_HOME}/output"
-ENV WORKFLOWS_DIR="$${COMFYUI_HOME}/user/default/workflows"
-
+ARG COMFYUI_CUSTOM_NODE_PATH="$${COMFYUI_DIR}/custom_nodes"
 COPY --chmod=700 --from=custom_nodes ./google_genmedia $${COMFYUI_CUSTOM_NODE_PATH}/google_genmedia
 
-RUN uv pip install -r $${COMFYUI_CUSTOM_NODE_PATH}/google_genmedia/requirements.txt
+RUN --mount=type=cache,target=/root/.cache/uv \
+  source $${COMFY_DIR}/.venv/bin/activate && \
+  uv pip install -r $${COMFYUI_CUSTOM_NODE_PATH}/google_genmedia/requirements.txt
+
+FROM $${AR_LOCATION}-docker.pkg.dev/$${AR_PROJECT_ID}/${cloudbuild_cws_image_registry_upstream_name}/base:latest AS runtime
+
+ENV COMFY_VERSION="0.18.5"
+ENV CUDA_VERSION="13.0"
+ENV PYTORCH_VERSION="2.14.1"
+
+ARG GID=1000
+ARG UID=1000
+ARG USER=user
+
+ENV COMFY_DIR="/comfy"
+WORKDIR $${COMFY_DIR}
+
+SHELL ["/bin/bash", "-c"]
+
+COPY --chmod=700 --from=my_context ./ /
+COPY --link --from=builder $${COMFY_DIR} $${COMFY_DIR}
+
+ENV USER_HOME_DIR="/home/$${USER}"
+ENV COMFYUI_DIR="$${COMFY_DIR}/ComfyUI"
+ENV LD_LIBRARY_PATH="/var/lib/nvidia/lib64"
+ENV PATH="/home/$${USER}/.local/bin:$${PATH}:/var/lib/nvidia/bin"
+
+ARG COMFYUI_CUSTOM_NODE_PATH="$${COMFYUI_DIR}/custom_nodes"
+ENV INPUT_DIR="$${COMFYUI_DIR}/input"
+ENV MODEL_DIR="$${COMFYUI_DIR}/models"
+ENV OUTPUT_DIR="$${COMFYUI_DIR}/output"
+ENV WORKFLOWS_DIR="$${COMFYUI_DIR}/user/default/workflows"

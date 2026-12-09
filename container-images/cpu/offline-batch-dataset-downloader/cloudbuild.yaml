@@ -12,20 +12,30 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-images:
-  - ${_DESTINATION}
-
 options:
   logging: CLOUD_LOGGING_ONLY
-  machineType: E2_HIGHCPU_8
 
 steps:
   - args:
-      - build
-      - --build-context=primary=container-images/cpu/offline-batch-dataset-downloader/src
-      - --file=container-images/cpu/offline-batch-dataset-downloader/Dockerfile
-      - --tag=${_DESTINATION}
-      - .
+      - -c
+      - |
+        set -o errexit
+        set -o nounset
+        set -o pipefail
+        CACHE_REF="$${_DESTINATION%:*}:build-cache"
+        docker buildx create --driver=docker-container --name=builder --use
+        docker buildx build \
+          --builder=builder \
+          --cache-from="type=registry,ref=$${CACHE_REF}" \
+          --cache-to="type=registry,ref=$${CACHE_REF},mode=max,image-manifest=true,oci-mediatypes=true" \
+          --push \
+          --build-context=primary=container-images/cpu/offline-batch-dataset-downloader/src \
+          --file=container-images/cpu/offline-batch-dataset-downloader/Dockerfile \
+          --tag="${_DESTINATION}" \
+          .
+    entrypoint: "bash"
+    env:
+      - "_DESTINATION=${_DESTINATION}"
     id: "Build Offline Batch Dataset Downloader image"
-    name: "docker.io/docker:28.3.3-dind-alpine3.22"
+    name: "gcr.io/cloud-builders/docker"
     waitFor: ["-"]

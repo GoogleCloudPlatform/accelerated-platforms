@@ -15,41 +15,39 @@
 # limitations under the License.
 
 # --- STAGE 1: Build Stage ---
-# Use a Python image that includes tools for installing dependencies
-FROM python:3.14.0-slim-trixie as builder
+FROM python:3.14-slim-trixie AS builder
 
-# Set environment variables
+ENV PATH="/opt/venv/bin:${PATH}"
 ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONUNBUFFERED=1
-ENV APP_HOME /usr/src/app
+ENV APP_HOME=/usr/src/app
 
-# Create and set the working directory
 WORKDIR $APP_HOME
 
-# Copy only the requirements file first to leverage Docker cache
+RUN python -m venv /opt/venv
+
 COPY --from=primary requirements.txt .
 
-# Install dependencies
-RUN pip install --no-cache-dir -r requirements.txt
+RUN --mount=type=cache,target=/root/.cache/pip \
+    pip install -r requirements.txt
 
 # --- STAGE 2: Final Runtime Stage ---
-# Use a minimal runtime image for security and size
-FROM python:3.14.0-slim-trixie
+FROM python:3.14-slim-trixie AS runtime
 
-# Set environment variables for the runtime
+ENV PATH="/opt/venv/bin:${PATH}"
 ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONUNBUFFERED=1
-ENV APP_HOME /usr/src/app
+ENV APP_HOME=/usr/src/app
 
-# Create and set the working directory
+RUN groupadd --gid 10001 appuser && \
+    useradd --uid 10001 --gid 10001 --create-home --shell /usr/sbin/nologin appuser && \
+    mkdir -p $APP_HOME && chown 10001:10001 $APP_HOME
+
 WORKDIR $APP_HOME
 
-# Copy installed dependencies from the builder stage
-COPY --from=builder /usr/local/lib/python3.14/site-packages /usr/local/lib/python3.14/site-packages
-COPY --from=builder /usr/local/bin /usr/local/bin
+COPY --link --from=builder /opt/venv /opt/venv
+COPY --chown=10001:10001 --from=primary app.py .
 
-# Copy the application script itself
-COPY --from=primary app.py .
+USER 10001:10001
 
-# Command to run the application when the container starts
 CMD ["python", "app.py"]

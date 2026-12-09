@@ -1,3 +1,5 @@
+# syntax=docker.io/docker/dockerfile:1.17.1
+
 # Copyright 2024 Google LLC
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
@@ -12,18 +14,36 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-FROM python:3.12.4-slim
+FROM python:3.14-slim-trixie AS builder
 
-RUN apt-get update && \
-    apt-get -y --no-install-recommends install python3-dev gcc python3-pip git && \
-    rm -rf /var/lib/apt/lists/*
+ENV PATH="/opt/venv/bin:${PATH}"
+ENV PYTHONDONTWRITEBYTECODE=1
+ENV PYTHONUNBUFFERED=1
 
-COPY requirements.txt /
+RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
+    --mount=type=cache,target=/var/lib/apt,sharing=locked \
+    rm -f /etc/apt/apt.conf.d/docker-clean && \
+    apt-get update && \
+    apt-get -y --no-install-recommends install python3-dev gcc git && \
+    python3 -m venv /opt/venv
 
-RUN pip3 install --no-cache-dir -r /requirements.txt
+COPY requirements.txt /tmp/requirements.txt
 
-COPY dataprep.py logging.conf openai_credentials_refresher.py /
+RUN --mount=type=cache,target=/root/.cache/pip \
+    pip install -r /tmp/requirements.txt
 
-ENV PYTHONUNBUFFERED 1
+FROM python:3.14-slim-trixie AS runtime
 
-CMD python3 /dataprep.py
+ENV PATH="/opt/venv/bin:${PATH}"
+ENV PYTHONDONTWRITEBYTECODE=1
+ENV PYTHONUNBUFFERED=1
+
+RUN groupadd --gid 10001 appuser && \
+    useradd --uid 10001 --gid 10001 --create-home --shell /usr/sbin/nologin appuser
+
+COPY --link --from=builder /opt/venv /opt/venv
+COPY --chown=10001:10001 dataprep.py logging.conf openai_credentials_refresher.py /
+
+USER 10001:10001
+
+CMD ["python3", "/dataprep.py"]

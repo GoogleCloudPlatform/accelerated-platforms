@@ -1,3 +1,5 @@
+# syntax=docker.io/docker/dockerfile:1.17.1
+
 # Copyright 2025 Google LLC
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
@@ -12,28 +14,46 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-FROM python:3.11-slim
+FROM python:3.14-slim-trixie AS builder
 
-# Set working directory
+ENV PATH="/opt/venv/bin:${PATH}"
+ENV PYTHONDONTWRITEBYTECODE=1
+ENV PYTHONUNBUFFERED=1
+
+WORKDIR /app
+
+RUN python -m venv /opt/venv
+
+COPY requirements.txt .
+RUN --mount=type=cache,target=/root/.cache/pip \
+    pip install -r requirements.txt
+
+FROM python:3.14-slim-trixie AS runtime
+
+ENV PATH="/opt/venv/bin:${PATH}"
+ENV PYTHONDONTWRITEBYTECODE=1
+ENV PYTHONUNBUFFERED=1
+
+RUN groupadd --gid 10001 appuser && \
+    useradd --uid 10001 --gid 10001 --create-home --shell /usr/sbin/nologin appuser
+RUN mkdir -p /app && chown 10001:10001 /app
+
 WORKDIR /app
 
 ARG MODEL_NAME
 
-# Copy requirements and install dependencies
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
-
-# Copy application code
-COPY gradio_app.py logging.conf .
+COPY --link --from=builder /opt/venv /opt/venv
+COPY --chown=10001:10001 gradio_app.py logging.conf .
 
 # Expose Gradio's default port
+USER 10001:10001
+
 EXPOSE 7860
 
-# environment variable for Gateway (will be overridden by K8s)
+# Environment variable for Gateway (will be overridden by K8s)
 ENV GATEWAY_URL="http://localhost:8000"
 
-# environment variable for the model to use
+# Environment variable for the model to use
 ENV MODEL=${MODEL_NAME}
 
-# Run the application
 CMD ["python", "gradio_app.py"]

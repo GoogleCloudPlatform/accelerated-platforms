@@ -63,3 +63,7 @@ probe-capacity.sh
 # Agent Substrate Security Demo runtime cache
 platforms/gke/base/use-cases/agent-substrate-security-demo/.state/
 platforms/gke/base/use-cases/agent-substrate-security-demo/bin/
+
+# TorchTitan TPU SFT rendered Kustomize files
+platforms/gke/base/use-cases/training-ref-arch/kubernetes-manifests/sft-tpu-torchtitan-*/base/runtime.env
+platforms/gke/base/use-cases/training-ref-arch/kubernetes-manifests/sft-tpu-torchtitan-*/base/secretproviderclass-huggingface-tokens.yaml

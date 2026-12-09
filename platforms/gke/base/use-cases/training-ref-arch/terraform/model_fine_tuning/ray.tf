@@ -20,7 +20,7 @@ locals {
   ray_grafana_iframe_host                 = var.mft_ray_grafana_iframe_host != null ? var.mft_ray_grafana_iframe_host : "https://${local.mft_endpoints["ray-dashboard"].host}/grafana"
   ray_operator_type                       = var.cluster_addons_ray_operator_enabled ? "managed" : "self-managed"
   ray_prometheus_host                     = var.mft_ray_prometheus_host != null ? var.mft_ray_prometheus_host : "http://kuberay-gmp-frontend.${var.kuberay_kubernetes_namespace}.svc.cluster.local:9090"
-  ray_helm_ray_cluster_chart_version      = "1.3.0"
+  ray_helm_ray_cluster_chart_version      = "1.8.0"
 }
 
 data "helm_template" "ray_cluster" {

@@ -65,7 +65,7 @@ variable "kuberay_monitoring_enabled" {
 }
 
 variable "kuberay_version" {
-  default     = "1.6.1"
+  default     = "1.8.0"
   description = "Version of KubeRay (https://github.com/ray-project/kuberay) to install."
   type        = string
 }

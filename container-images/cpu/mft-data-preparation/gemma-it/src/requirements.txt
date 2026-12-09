@@ -1,10 +1,10 @@
 datasets==5.2.0
 gcsfs==2026.10.1
-# pandas is the version of the Ray cluster image (rayproject/ray:2.60.0-py312),
+# pandas is the version of the Ray cluster image (rayproject/ray:2.61.0-py312),
 # and pyarrow is the lowest version that datasets accepts. The image has pyarrow
 # 23.0.1, and the driver of the Ray job runs with it. The tasks can't read what
 # the driver sends them when their pyarrow version differs more than that.
 pandas==2.3.3
 pyarrow==24.0.0
-ray[data,default]==2.60.0
+ray[data,default]==2.61.0
 thejsonlogger==0.0.5

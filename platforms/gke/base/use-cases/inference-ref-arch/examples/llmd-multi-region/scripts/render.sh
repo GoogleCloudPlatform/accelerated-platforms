@@ -23,7 +23,7 @@
 # Only these variables are substituted. Anything else that looks like a shell
 # variable (for example, the Kubernetes $(VAR) syntax) is left untouched.
 # shellcheck disable=SC2016
-MR_TEMPLATE_VARS='${MR_HPA_RUNNING_METRIC} ${MR_HPA_TARGET_RUNNING} ${MR_POD_SNAPSHOTS_BUCKET} ${MR_POD_SNAPSHOT_MEMORY_LIMIT} ${MR_GPU_MACHINE_TYPE} ${MR_ACCELERATOR_TYPE} ${MR_HPA_MAX_REPLICAS} ${MR_HPA_METRIC} ${MR_HPA_TARGET_AVERAGE} ${MR_GPU_HOLD_IMAGE} ${MR_LLMD_GIT_REF} ${MR_REPLICAS_PER_REGION} ${MR_NAMESPACE} ${MR_COMPUTE_CLASS} ${MR_VLLM_IMAGE} ${MR_GPU_COUNT} ${MR_MODELS_BUCKET} ${MR_MODEL_PATH} ${MR_SERVED_MODEL_NAME} ${MR_TENSOR_PARALLEL_SIZE} ${MR_MAX_MODEL_LEN} ${MR_GPU_MEMORY_UTILIZATION} ${MR_NEG_NAME_BASELINE} ${MR_ROUTER_PRIORITY_CLASS}'
+MR_TEMPLATE_VARS='${MR_HPA_RUNNING_METRIC} ${MR_HPA_TARGET_RUNNING} ${MR_POD_SNAPSHOTS_BUCKET} ${MR_POD_SNAPSHOT_MEMORY_LIMIT} ${MR_GPU_MACHINE_TYPE} ${MR_ACCELERATOR_TYPE} ${MR_HPA_MAX_REPLICAS} ${MR_HPA_METRIC} ${MR_HPA_TARGET_AVERAGE} ${MR_GPU_HOLD_IMAGE} ${MR_LLMD_GIT_REF} ${MR_REPLICAS_PER_REGION} ${MR_NAMESPACE} ${MR_COMPUTE_CLASS} ${MR_VLLM_IMAGE} ${MR_GPU_COUNT} ${MR_MODELS_BUCKET} ${MR_MODEL_PATH} ${MR_SERVED_MODEL_NAME} ${MR_TENSOR_PARALLEL_SIZE} ${MR_MAX_MODEL_LEN} ${MR_GPU_MEMORY_UTILIZATION} ${MR_NEG_NAME_BASELINE} ${MR_ROUTER_PRIORITY_CLASS} ${MR_ROUTER_RELEASE} ${MR_ROUTER_PRESTOP_SEC}'
 export MR_GATEWAY_NAME="${MR_GATEWAY_NAME:-llm-mr-gateway}"
 # Cross-region load balancer backend service timeout (seconds), which bounds a
 # whole (streaming) response. The regional llm-d router's Envoy keeps the
@@ -70,12 +70,20 @@ mr_router_short_name() {
   case "${1}" in
   precise-prefix-cache-routing) echo "ppcr" ;;
   optimized-baseline) echo "ob" ;;
+  flow-control) echo "fc" ;;
   *) echo "${1}" ;;
   esac
 }
 
-# Router releases deployed in every region. Both select the llm-d arm pods.
-export MR_LLMD_ROUTER_RELEASES="${MR_LLMD_ROUTER_RELEASES:-precise-prefix-cache-routing optimized-baseline}"
+# Router releases deployed in every region. All select the llm-d arm pods.
+# Include the upstream flow-control release when MR_LLMD_FLOW_CONTROL=true.
+if [[ -z "${MR_LLMD_ROUTER_RELEASES:-}" ]]; then
+  if [[ "${MR_LLMD_FLOW_CONTROL:-false}" == "true" ]]; then
+    export MR_LLMD_ROUTER_RELEASES="precise-prefix-cache-routing optimized-baseline flow-control"
+  else
+    export MR_LLMD_ROUTER_RELEASES="precise-prefix-cache-routing optimized-baseline"
+  fi
+fi
 
 # Optional override of the prefix-cache-affinity-filter peakPrefillThroughput
 # (tokens/s). Upstream calibrated it for Qwen3-32B on H100 80 GB with TP=2; use
@@ -94,7 +102,8 @@ mr_fetch_llmd_values() {
     recipes/router/base.values.yaml \
     recipes/router/features/monitoring-gke.values.yaml \
     precise-prefix-cache-routing/router/precise-prefix-cache-routing.values.yaml \
-    optimized-baseline/router/optimized-baseline.values.yaml; do
+    optimized-baseline/router/optimized-baseline.values.yaml \
+    flow-control/router/flow-control.values.yaml; do
     if [[ ! -s "${cache}/${f}" ]]; then
       mkdir -p "$(dirname "${cache}/${f}")"
       local tmp
@@ -167,10 +176,19 @@ mr_render_router() {
     fi
   fi
 
-  if [[ "${MR_LLMD_FLOW_CONTROL}" == "true" ]]; then
-    "${MR_PYTHON}" "${MR_EXAMPLE_DIR}/scripts/llmd_flow_control.py" "${guide_values}" \
-      "${MR_LLMD_FC_MAX_CONCURRENCY}" "${MR_LLMD_FC_MAX_REQUESTS}" "${MR_LLMD_FC_REQUEST_TTL}" || return 1
+  if [[ "${release}" == "flow-control" && -n "${MR_LLMD_FC_MAX_CONCURRENCY}" ]]; then
+    sed -i "s|maxConcurrency: [0-9]*|maxConcurrency: ${MR_LLMD_FC_MAX_CONCURRENCY}|" "${guide_values}"
+    if ! grep -Fq "maxConcurrency: ${MR_LLMD_FC_MAX_CONCURRENCY}" "${guide_values}"; then
+      mr_die "failed to configure maxConcurrency in ${src_values} (check MR_LLMD_GIT_REF)"
+    fi
   fi
+
+  local overlay_dir="${dst}/${release}.ha"
+  (
+    MR_ROUTER_RELEASE="${release}"
+    export MR_ROUTER_RELEASE
+    mr_render_dir "${MR_EXAMPLE_DIR}/manifests/router/ha" "${overlay_dir}"
+  ) || return 1
 
   helm template "${release}" "${chart}" \
     --namespace "${MR_NAMESPACE}" \
@@ -183,20 +201,13 @@ mr_render_router() {
     --set-string "router.proxy.replicas=${MR_ROUTER_PROXY_REPLICAS}" \
     --set-string "router.proxy.presets.envoy.image=${MR_LLMD_ENVOY_IMAGE}" \
     --set-string "router.proxy.presets.envoy.configMap.name=${release}-envoy" \
-    >"${dst}/${release}.yaml" || return 1
+    >"${overlay_dir}/router-base.yaml" || return 1
   # The chart names the Envoy ConfigMap "envoy" by default, so the router
   # releases in one namespace would overwrite each other's Envoy configuration.
-  if ! grep -Fq "name: ${release}-envoy" "${dst}/${release}.yaml" ||
-    grep -Eq "^  name: envoy$" "${dst}/${release}.yaml"; then
+  if ! grep -Fq "name: ${release}-envoy" "${overlay_dir}/router-base.yaml" ||
+    grep -Eq "^  name: envoy$" "${overlay_dir}/router-base.yaml"; then
     mr_die "failed to give the Envoy ConfigMap of ${release} a per-release name (check the router chart version)"
   fi
-  "${MR_PYTHON}" "${MR_EXAMPLE_DIR}/scripts/patch_router_ha.py" \
-    "${dst}/${release}.yaml" "${release}" "${MR_ROUTER_PRIORITY_CLASS}" "${MR_ROUTER_PRESTOP_SEC}" || return 1
-  # Append per-release PodDisruptionBudgets for the Envoy proxy Deployment and
-  # EPP StatefulSet.
-  printf '\n---\n' >>"${dst}/${release}.yaml"
-  # shellcheck disable=SC2016
-  MR_ROUTER_RELEASE="${release}" envsubst '${MR_ROUTER_RELEASE} ${MR_NAMESPACE}' \
-    <"${MR_EXAMPLE_DIR}/manifests/router/pdb-router.tpl.yaml" >>"${dst}/${release}.yaml" || return 1
+  kustomize build "${overlay_dir}" >"${dst}/${release}.yaml" || return 1
   echo "${dst}/${release}.yaml"
 }

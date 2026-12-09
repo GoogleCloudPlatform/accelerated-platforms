@@ -182,7 +182,7 @@ Each step can also be run individually:
   provisioning to `../../terraform/multi-region/provision.sh --parallel` and
   parallel model staging to `stage_hf_model`)
 - `scripts/deploy-arm.sh <baseline|llmd>`
-- `scripts/set-route.sh --backend <baseline|ppcr|ob> --lb-mode <locality|capacity|zone-spray|preferred>`
+- `scripts/set-route.sh --backend <baseline|ppcr|ob|fc> --lb-mode <locality|capacity|zone-spray|preferred>`
 - `scripts/run-benchmark.sh --arm <label> --workload <shared-prefix|chat>`
 - `scripts/delete-arm.sh <arm> [--hold-gpus]`
 - `bench/record_scaling.py`: records HPA, Deployment, pod, and GPU node state
@@ -249,12 +249,15 @@ scripts/deploy-arm.sh llmd --backend ob
 
 ## Optional: EPP flow control
 
-Set `MR_LLMD_FLOW_CONTROL=true` (default `false`) to enable the llm-d EPP
-`flowControl` feature gate (`concurrency-detector` saturation detector with
-`maxRequests: 1000` and `defaultRequestTTL: 60s`). Note that while requests are
-queued in the EPP, vLLM's `num_requests_waiting` gauge stays at `0`, so the
-default vLLM-based HPA will not scale on EPP-queued load; leave it `false` when
-relying on vLLM queue-depth HPA.
+Set `MR_LLMD_FLOW_CONTROL=true` (default `false`) to deploy the pinned upstream
+llm-d `flow-control` router release directly from
+`guides/flow-control/router/flow-control.values.yaml` at `MR_LLMD_GIT_REF`, and
+route to it with `scripts/set-route.sh --backend fc`. Optionally set
+`MR_LLMD_FC_MAX_CONCURRENCY` to override the upstream `concurrency-detector`
+default (`132`). Note that while requests are queued in the EPP, vLLM's
+`num_requests_waiting` gauge stays at `0`, so the default vLLM-based HPA will
+not scale on EPP-queued load; leave it `false` when relying on vLLM queue-depth
+HPA.
 
 See the
 [three-region scale-out guide](/docs/platforms/gke/base/use-cases/inference-ref-arch/llmd/llmd-multi-region-scale-out.md)

@@ -19,7 +19,7 @@
 # delegates to terraform/multi-region/global_lb.sh.
 #
 # Usage:
-#   set-route.sh --backend <baseline|ppcr|ob> [--lb-mode <locality|capacity|zone-spray|preferred>]
+#   set-route.sh --backend <baseline|ppcr|ob|fc> [--lb-mode <locality|capacity|zone-spray|preferred>]
 #                [--preferred-region <region_key>] [--no-wait] [--dry-run]
 #
 # Capacity is measured with MR_LB_BALANCING_MODE: IN_FLIGHT (in-progress
@@ -71,7 +71,7 @@ while [[ $# -gt 0 ]]; do
   *) mr_die "unknown argument: ${1}" ;;
   esac
 done
-[[ "${backend}" =~ ^(baseline|ppcr|ob)$ ]] || mr_die "--backend must be one of: baseline, ppcr, ob"
+[[ "${backend}" =~ ^(baseline|ppcr|ob|fc)$ ]] || mr_die "--backend must be one of: baseline, ppcr, ob, fc"
 
 algorithm="WATERFALL_BY_REGION"
 preferred_region=""
@@ -129,6 +129,7 @@ endpoints = {
     "baseline": replicas,
     "ppcr": router_proxy_replicas,
     "ob": router_proxy_replicas,
+    "fc": router_proxy_replicas,
 }
 specs = {
     "baseline": {
@@ -151,7 +152,13 @@ specs = {
         "locality_lb_policy": "LEAST_REQUEST",
     },
 }
-excluded = set({"baseline": ["baseline"], "llmd": ["ppcr", "ob"]}.get(exclude, []))
+if e.get("MR_LLMD_FLOW_CONTROL") == "true" or active_backend == "fc":
+    specs["fc"] = {
+        "health_check_path": "/health",
+        "health_check_port": router_port,
+        "locality_lb_policy": "LEAST_REQUEST",
+    }
+excluded = set({"baseline": ["baseline"], "llmd": ["ppcr", "ob", "fc"]}.get(exclude, []))
 backends = {}
 for b, spec in specs.items():
     if b in excluded:

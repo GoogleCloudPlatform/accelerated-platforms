@@ -160,6 +160,30 @@ spec:
               name: ray-dashboard-data
               subPath: data_grafana_dashboard.json
               readOnly: true
+            - mountPath: /etc/grafana/dashboards/ray/data_llm_grafana_dashboard.json
+              name: ray-dashboard-data-llm
+              subPath: data_llm_grafana_dashboard.json
+              readOnly: true
+            - mountPath: /etc/grafana/dashboards/ray/serve_grafana_dashboard.json
+              name: ray-dashboard-serve
+              subPath: serve_grafana_dashboard.json
+              readOnly: true
+            - mountPath: /etc/grafana/dashboards/ray/serve_deployment_grafana_dashboard.json
+              name: ray-dashboard-serve-deployment
+              subPath: serve_deployment_grafana_dashboard.json
+              readOnly: true
+            - mountPath: /etc/grafana/dashboards/ray/serve_llm_grafana_dashboard.json
+              name: ray-dashboard-serve-llm
+              subPath: serve_llm_grafana_dashboard.json
+              readOnly: true
+            - mountPath: /etc/grafana/dashboards/ray/serve_llm_sglang_grafana_dashboard.json
+              name: ray-dashboard-serve-llm-sglang
+              subPath: serve_llm_sglang_grafana_dashboard.json
+              readOnly: true
+            - mountPath: /etc/grafana/dashboards/ray/train_grafana_dashboard.json
+              name: ray-dashboard-train
+              subPath: train_grafana_dashboard.json
+              readOnly: true
             - mountPath: /var/lib/grafana
               name: grafana-storage
             - mountPath: /tmp
@@ -177,6 +201,24 @@ spec:
         - name: ray-dashboard-data
           configMap:
             name: kuberay-grafana-dashboard-data
+        - name: ray-dashboard-data-llm
+          configMap:
+            name: kuberay-grafana-dashboard-data-llm
+        - name: ray-dashboard-serve
+          configMap:
+            name: kuberay-grafana-dashboard-serve
+        - name: ray-dashboard-serve-deployment
+          configMap:
+            name: kuberay-grafana-dashboard-serve-deployment
+        - name: ray-dashboard-serve-llm
+          configMap:
+            name: kuberay-grafana-dashboard-serve-llm
+        - name: ray-dashboard-serve-llm-sglang
+          configMap:
+            name: kuberay-grafana-dashboard-serve-llm-sglang
+        - name: ray-dashboard-train
+          configMap:
+            name: kuberay-grafana-dashboard-train
         - name: grafana-storage
           emptyDir: {}
         - name: grafana-tmp

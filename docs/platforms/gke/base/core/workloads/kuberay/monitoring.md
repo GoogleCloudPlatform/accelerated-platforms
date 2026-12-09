@@ -30,8 +30,10 @@ with pre-provisioned Ray dashboards and Ray Dashboard iframe embedding support.
      for both Grafana and the Ray Dashboard (`RAY_PROMETHEUS_HOST`).
 3. **In-Cluster Grafana (`kuberay-grafana`)**:
    - Pre-configured with the GMP query frontend as its default `Prometheus`
-     datasource and auto-loaded Ray dashboards (`rayDefaultDashboard` and
-     `rayDataDashboard`).
+     datasource and all 8 official Ray dashboards (`rayDefaultDashboard`,
+     `rayDataDashboard`, `rayDataLlmDashboard`, `rayServeDashboard`,
+     `rayServeDeploymentDashboard`, `rayServeLlmDashboard`,
+     `rayServeLlmSglangDashboard`, and `rayTrainDashboard`).
    - Configured with `allow_embedding = true` and anonymous read-only viewer
      access so panels render directly inside the Ray Dashboard UI.
 

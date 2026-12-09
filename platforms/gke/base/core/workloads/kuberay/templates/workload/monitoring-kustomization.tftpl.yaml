@@ -36,3 +36,27 @@ configMapGenerator:
     namespace: ${namespace}
     files:
       - dashboards/data_grafana_dashboard.json
+  - name: kuberay-grafana-dashboard-data-llm
+    namespace: ${namespace}
+    files:
+      - dashboards/data_llm_grafana_dashboard.json
+  - name: kuberay-grafana-dashboard-serve
+    namespace: ${namespace}
+    files:
+      - dashboards/serve_grafana_dashboard.json
+  - name: kuberay-grafana-dashboard-serve-deployment
+    namespace: ${namespace}
+    files:
+      - dashboards/serve_deployment_grafana_dashboard.json
+  - name: kuberay-grafana-dashboard-serve-llm
+    namespace: ${namespace}
+    files:
+      - dashboards/serve_llm_grafana_dashboard.json
+  - name: kuberay-grafana-dashboard-serve-llm-sglang
+    namespace: ${namespace}
+    files:
+      - dashboards/serve_llm_sglang_grafana_dashboard.json
+  - name: kuberay-grafana-dashboard-train
+    namespace: ${namespace}
+    files:
+      - dashboards/train_grafana_dashboard.json

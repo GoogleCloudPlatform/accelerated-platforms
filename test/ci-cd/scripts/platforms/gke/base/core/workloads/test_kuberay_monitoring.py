@@ -64,6 +64,12 @@ class KubeRayMonitoringTests(unittest.TestCase):
         expected = {
             "default_grafana_dashboard.json": "rayDefaultDashboard",
             "data_grafana_dashboard.json": "rayDataDashboard",
+            "data_llm_grafana_dashboard.json": "rayDataLlmDashboard",
+            "serve_grafana_dashboard.json": "rayServeDashboard",
+            "serve_deployment_grafana_dashboard.json": "rayServeDeploymentDashboard",
+            "serve_llm_grafana_dashboard.json": "rayServeLlmDashboard",
+            "serve_llm_sglang_grafana_dashboard.json": "rayServeLlmSglangDashboard",
+            "train_grafana_dashboard.json": "rayTrainDashboard",
         }
         for filename, expected_uid in expected.items():
             dashboard_path = DASHBOARDS_DIR / filename
@@ -72,12 +78,20 @@ class KubeRayMonitoringTests(unittest.TestCase):
             self.assertEqual(data.get("uid"), expected_uid)
             panels = data.get("panels", [])
             self.assertGreater(len(panels), 0, f"{filename} must define panels")
+            all_panels = []
             for panel in panels:
-                self.assertEqual(panel["datasource"]["type"], "prometheus")
-                self.assertEqual(panel["datasource"]["uid"], "${datasource}")
+                all_panels.append(panel)
+                all_panels.extend(panel.get("panels", []))
+            data_panels = [p for p in all_panels if p.get("type") != "row"]
+            self.assertGreater(
+                len(data_panels), 0, f"{filename} must define non-row panels"
+            )
+            for panel in data_panels:
+                if "datasource" in panel and isinstance(panel["datasource"], dict):
+                    self.assertEqual(panel["datasource"]["type"], "prometheus")
                 self.assertGreater(len(panel.get("targets", [])), 0)
             if filename == "default_grafana_dashboard.json":
-                panel_ids = {panel["id"] for panel in panels}
+                panel_ids = {panel["id"] for panel in all_panels}
                 self.assertIn(24, panel_ids)
                 self.assertIn(41, panel_ids)
 

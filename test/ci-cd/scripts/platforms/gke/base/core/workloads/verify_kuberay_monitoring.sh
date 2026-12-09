@@ -87,7 +87,16 @@ echo "${PROM_RESPONSE}" | grep -Eq '"status":[[:space:]]*"success"'
 echo "Verifying Grafana health and provisioned Ray dashboards..."
 wait_for_url "http://127.0.0.1:13000/grafana/api/health"
 curl -fsS "http://127.0.0.1:13000/grafana/api/health" | grep -Eq '"database":[[:space:]]*"ok"'
-curl -fsS "http://127.0.0.1:13000/grafana/api/dashboards/uid/rayDefaultDashboard" | grep -Eq '"uid":[[:space:]]*"rayDefaultDashboard"'
-curl -fsS "http://127.0.0.1:13000/grafana/api/dashboards/uid/rayDataDashboard" | grep -Eq '"uid":[[:space:]]*"rayDataDashboard"'
+for uid in \
+  rayDefaultDashboard \
+  rayDataDashboard \
+  rayDataLlmDashboard \
+  rayServeDashboard \
+  rayServeDeploymentDashboard \
+  rayServeLlmDashboard \
+  rayServeLlmSglangDashboard \
+  rayTrainDashboard; do
+  curl -fsS "http://127.0.0.1:13000/grafana/api/dashboards/uid/${uid}" | grep -Eq "\"uid\":[[:space:]]*\"${uid}\""
+done
 
 echo "KubeRay GMP Prometheus & Grafana runtime verification passed."

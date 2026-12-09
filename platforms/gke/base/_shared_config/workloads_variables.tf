@@ -109,7 +109,7 @@ variable "ate_service_account_project_id" {
 }
 
 variable "ate_version" {
-  default     = "v1.0.0"
+  default     = "v1.0.1"
   description = "Version of Agent Substrate (https://github.com/agent-substrate/substrate) to install."
   type        = string
 }

@@ -29,6 +29,10 @@ head:
   groupName: headgroup
   rayVersion: 2.61.0
   enableInTreeAutoscaling: true
+  autoscalerOptions:
+    env:
+      - name: RAY_AUTH_MODE
+        value: "disabled"
   serviceAccountName: ${ray_head_kubernetes_service_account}
   rayStartParams:
     dashboard-host: "0.0.0.0"

@@ -29,21 +29,6 @@ patches:
       kind: Deployment
       version: v1
 %{ endif ~}
-
-replacements:
-  - source:
-      fieldPath: metadata.namespace
-      kind: Service
-      name: kuberay-gmp-frontend
-    targets:
-      - fieldPaths:
-          - data.[datasources.yaml]
-        options:
-          delimiter: "."
-          index: 1
-        select:
-          kind: ConfigMap
-          name: kuberay-grafana-provisioning
 resources:
 %{ if install_kuberay_operator ~}
   - cluster-pod-monitoring.yaml

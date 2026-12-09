@@ -171,6 +171,7 @@ class KubeRayMonitoringTests(unittest.TestCase):
             WORKLOAD_TEMPLATES_DIR / "grafana.tftpl.yaml",
             {
                 "grafana_version": "13.4.0",
+                "namespace": CUSTOM_NAMESPACE,
             },
         )
         self.assertNotIn("kuberay-operator", rendered)
@@ -199,7 +200,7 @@ class KubeRayMonitoringTests(unittest.TestCase):
         self.assertEqual(ds["uid"], "prometheus")
         self.assertEqual(
             ds["url"],
-            "http://kuberay-gmp-frontend.replaced-by-kustomize.svc.cluster.local:9090",
+            f"http://kuberay-gmp-frontend.{CUSTOM_NAMESPACE}.svc.cluster.local:9090",
         )
         self.assertTrue(ds["isDefault"])
 
@@ -371,20 +372,6 @@ class KubeRayMonitoringTests(unittest.TestCase):
                     )
                     self.assertNotIn("replaced-by-kustomize", result.stdout)
                     docs = [d for d in yaml.safe_load_all(result.stdout) if d]
-                    provisioning_cm = next(
-                        d
-                        for d in docs
-                        if d["kind"] == "ConfigMap"
-                        and d["metadata"]["name"] == "kuberay-grafana-provisioning"
-                    )
-                    rendered_ds = yaml.safe_load(
-                        provisioning_cm["data"]["datasources.yaml"]
-                    )["datasources"][0]
-                    expected_ds_url = (
-                        f"http://kuberay-gmp-frontend.{CUSTOM_NAMESPACE}"
-                        ".svc.cluster.local:9090"
-                    )
-                    self.assertEqual(rendered_ds["url"], expected_ds_url)
                     kinds = {d["kind"] for d in docs}
                     deployments = {
                         d["metadata"]["name"]: d

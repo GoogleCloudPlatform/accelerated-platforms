@@ -101,7 +101,7 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
   && groupadd --gid ${GID} ${GROUP} \
   && useradd --uid ${UID} --gid ${GID} -m ${USER}
 
-COPY --link --chown=${USER}:${GROUP} --from=builder ${COMFY_DIR} ${COMFY_DIR}
+COPY --link --chown=${UID}:${GID} --from=builder ${COMFY_DIR} ${COMFY_DIR}
 COPY --chown=${USER}:${GROUP} --chmod=700 --from=comfyui entrypoint.sh ./
 
 USER ${USER}

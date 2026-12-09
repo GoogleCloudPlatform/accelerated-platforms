@@ -47,7 +47,7 @@ RUN --mount=type=bind,from=builder,source=/tmp/wheels,target=/tmp/wheels \
     --mount=type=bind,source=requirements.txt,target=/tmp/requirements.txt \
     pip install --no-cache-dir --no-index --find-links=/tmp/wheels -r /tmp/requirements.txt
 
-COPY --link --chown=nvflare:nvflare --from=builder /tmp/nvflare-src/ /opt/NVFlare/
+COPY --link --chown=${USER_ID}:${GROUP_ID} --from=builder /tmp/nvflare-src/ /opt/NVFlare/
 
 HEALTHCHECK --interval=30s --timeout=30s --start-period=5s --retries=3 CMD ps aux | grep "[p]ython3" || exit 1
 

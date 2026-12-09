@@ -24,7 +24,7 @@ resource "terraform_data" "submit_docker_build" {
   ]
   provisioner "local-exec" {
     command     = <<-EOT
-gcloud beta builds submit \
+gcloud builds submit \
 --config="cloudbuild.yaml" \
 --gcs-source-staging-dir="${data.google_storage_bucket.cloudbuild_source.url}/source" \
 --project="${data.google_project.cluster.project_id}" \

@@ -55,7 +55,7 @@ Shared workload variables in
 | `kuberay_kubernetes_namespace` | `kuberay-operator` | Namespace where the KubeRay operator, GMP query frontend proxy, and Grafana are deployed. |
 | `kuberay_monitoring_enabled`   | `true`             | Enables GMP scraping, GMP query frontend proxy, and in-cluster Grafana.                   |
 | `kuberay_gmp_frontend_version` | `0.19.4-gke.0`     | Pinned tag for `gke.gcr.io/prometheus-engine/frontend`.                                   |
-| `kuberay_grafana_version`      | `13.3.3`           | Pinned tag for `grafana/grafana`.                                                         |
+| `kuberay_grafana_version`      | `13.4.0`           | Pinned tag for `grafana/grafana`.                                                         |
 
 ## Configuring a RayCluster to Embed Grafana Panels
 

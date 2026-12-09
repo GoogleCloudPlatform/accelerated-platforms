@@ -171,7 +171,7 @@ class KubeRayMonitoringTests(unittest.TestCase):
         rendered = _render_simple_tftpl(
             WORKLOAD_TEMPLATES_DIR / "grafana.tftpl.yaml",
             {
-                "grafana_version": "13.3.3",
+                "grafana_version": "13.4.0",
                 "namespace": CUSTOM_NAMESPACE,
             },
         )
@@ -346,7 +346,7 @@ class KubeRayMonitoringTests(unittest.TestCase):
                         _render_simple_tftpl(
                             WORKLOAD_TEMPLATES_DIR / "grafana.tftpl.yaml",
                             {
-                                "grafana_version": "13.3.3",
+                                "grafana_version": "13.4.0",
                                 "namespace": CUSTOM_NAMESPACE,
                             },
                         ),

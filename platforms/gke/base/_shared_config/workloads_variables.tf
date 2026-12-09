@@ -47,7 +47,7 @@ variable "kuberay_gmp_frontend_version" {
 }
 
 variable "kuberay_grafana_version" {
-  default     = "13.3.3"
+  default     = "13.4.0"
   description = "Version of Grafana (grafana/grafana) deployed for KubeRay monitoring dashboards."
   type        = string
 }

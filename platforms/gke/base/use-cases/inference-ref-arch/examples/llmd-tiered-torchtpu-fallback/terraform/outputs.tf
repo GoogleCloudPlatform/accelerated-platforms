@@ -31,3 +31,8 @@ output "internal_gateway_ip" {
   description = "Internal regional VIP of the GKE Inference Gateway (gke-l7-rilb)."
   value       = local.internal_gateway_ip
 }
+
+output "monitoring_dashboard_url" {
+  description = "Cloud Monitoring dashboard URL for Tiered LLM Serving, DCGM/TPU hardware, and Agent Substrate telemetry."
+  value       = "https://console.cloud.google.com/monitoring/dashboards/builder/${basename(google_monitoring_dashboard.tiered_llm_dashboard.id)}?project=${local.cluster_project_id}"
+}

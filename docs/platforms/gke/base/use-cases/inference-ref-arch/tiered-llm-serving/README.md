@@ -306,18 +306,18 @@ running (`ACTIVE`, typically 10–15 minutes after DNS propagation).
   kubectl exec -n agent-substrate "${ACTOR_POD}" -c antigravity-actor -- python3 -c 'import urllib.request; urllib.request.urlopen("http://169.254.169.254/computeMetadata/v1/", timeout=3)'
   ```
 
-### 4. Verify observability metrics in Cloud Monitoring (GMP)
+### 4. Open the Cloud Monitoring dashboard
 
-Query the following PromQL metrics in Cloud Monitoring Metrics Explorer:
+Terraform provisions the **Tiered LLM Serving & Agent Substrate** Cloud
+Monitoring dashboard with vLLM TTFT/TPOT/token throughput/KV-cache, Adaptive
+Model Router decisions, NVIDIA DCGM GPU utilization, Cloud TPU duty cycle, and
+running gVisor Agent Substrate sandboxes.
 
-- **vLLM TTFT (P95):**
-  `histogram_quantile(0.95, sum(rate(vllm:time_to_first_token_seconds_bucket[5m])) by (le, llm_model, llm_accelerator))`
-- **vLLM Token Throughput:**
-  `sum(rate(vllm:generation_tokens_total[1m])) by (llm_model, llm_accelerator)`
-- **Adaptive Router Decisions:**
-  `sum(rate(adaptive_router_requests_total[5m])) by (tier, model, reason)`
-- **Running Agents:**
-  `count(kube_pod_status_phase{namespace="agent-substrate", phase="Running"})`
+- Get the Cloud Monitoring dashboard URL from Terraform outputs.
+
+  ```shell
+  terraform -chdir="${ACP_REPO_DIR}/platforms/gke/base/use-cases/inference-ref-arch/examples/llmd-tiered-torchtpu-fallback/terraform" output -raw monitoring_dashboard_url
+  ```
 
 ## Clean up (Teardown everything)
 

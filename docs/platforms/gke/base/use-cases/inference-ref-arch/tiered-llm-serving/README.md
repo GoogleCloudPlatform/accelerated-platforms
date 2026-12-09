@@ -200,23 +200,6 @@ your Cloud Storage bucket and mounted via GCS FUSE.
   kubectl delete --ignore-not-found --kustomize "${ACP_REPO_DIR}/platforms/gke/base/use-cases/inference-ref-arch/kubernetes-manifests/model-download/huggingface"
   ```
 
-## Container images
-
-This use case uses verified upstream container images out of the box (no custom
-image build is required):
-
-| Component                         | Image                                                       |
-| --------------------------------- | ----------------------------------------------------------- |
-| **TorchTPU vLLM (TPU v6e)**       | `docker.io/vllm/vllm-torchtpu:v0.34.0`                      |
-| **CUDA vLLM (GPU fallback)**      | `docker.io/vllm/vllm-openai:v0.35.0`                        |
-| **`llm-d` Endpoint Picker (EPP)** | `ghcr.io/llm-d/llm-d-router-endpoint-picker:v1.1.0`         |
-| **Adaptive Model Router & Actor** | `python:3.12-slim` (code mounted via Kustomize `ConfigMap`) |
-| **Headless Chrome Sidecar**       | `chromedp/headless-shell:stable`                            |
-
-> [!TIP] For private or air-gapped clusters, mirror these images into your
-> project's Artifact Registry repository and override the image references via
-> Kustomize `images:` transformers.
-
 ## Deploy the Kubernetes manifests via Kustomize
 
 If you applied the Terraform terraservice above, all Kubernetes manifests are

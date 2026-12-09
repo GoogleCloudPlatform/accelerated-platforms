@@ -335,3 +335,26 @@ and upload warning events throughout the workload execution:
   high-throughput execution phases where multiple workers concurrently process
   dataset chunks and attempt image fetches across records containing
   inaccessible external URLs.
+
+### Prometheus and Grafana Metrics
+
+The Ray cluster is pre-configured to export Prometheus metrics on port `8080`
+for Google Cloud Managed Service for Prometheus (GMP) and to embed Grafana
+panels in the Ray Dashboard (`RAY_PROMETHEUS_HOST`, `RAY_GRAFANA_HOST`, and
+`RAY_GRAFANA_IFRAME_HOST`).
+
+To view live Ray cluster and Ray Data metrics alongside the Ray Dashboard:
+
+1. Forward the in-cluster Grafana service (replace `<KUBERAY_NAMESPACE>` with
+   `kuberay_kubernetes_namespace`, default `kuberay-operator`):
+
+   ```shell
+   kubectl -n <KUBERAY_NAMESPACE> port-forward svc/kuberay-grafana 3000:80
+   ```
+
+2. Open the Ray Dashboard (or forward `svc/ray-cluster-kuberay-head-svc` on port
+   `8265`) and select the **Metrics** tab, or open `http://localhost:3000`
+   directly.
+
+For architecture details and configuration variables, see the
+[KubeRay Prometheus and Grafana Monitoring Guide](/docs/platforms/gke/base/core/workloads/kuberay/monitoring.md).

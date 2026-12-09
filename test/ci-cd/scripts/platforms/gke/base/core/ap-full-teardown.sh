@@ -34,6 +34,7 @@ declare -a CORE_TERRASERVICES_DESTROY_ARRAY=(
   "workloads/priority_class"
   "workloads/lws"
   "workloads/kueue"
+  "workloads/kuberay"
   "workloads/jobset"
   "workloads/inference_gateway"
   "workloads/custom_metrics_adapter"

@@ -48,6 +48,7 @@ declare -a CORE_TERRASERVICES_APPLY_ARRAY=(
   "workloads/custom_metrics_adapter"
   "workloads/inference_gateway"
   "workloads/jobset"
+  "workloads/kuberay"
   "workloads/kueue"
   "workloads/lws"
   "workloads/agent_sandbox"

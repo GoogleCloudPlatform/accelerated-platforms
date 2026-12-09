@@ -12,14 +12,11 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 ---
-apiVersion: monitoring.googleapis.com/v1
-kind: PodMonitoring
+apiVersion: v1
+kind: Namespace
 metadata:
-  name: ray
-spec:
-  selector:
-    matchLabels:
-      ray.io/is-ray-node: "yes"
-  endpoints:
-    - port: metrics
-      interval: 30s
+  labels:
+    app.kubernetes.io/component: kuberay-operator
+    app.kubernetes.io/instance: kuberay-operator
+    app.kubernetes.io/name: kuberay-operator
+  name: ${namespace}

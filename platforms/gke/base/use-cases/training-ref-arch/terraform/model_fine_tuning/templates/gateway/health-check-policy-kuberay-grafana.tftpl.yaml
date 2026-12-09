@@ -1,4 +1,4 @@
-# Copyright 2025 Google LLC
+# Copyright 2026 Google LLC
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -12,11 +12,18 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 ---
-apiVersion: v1
-kind: Namespace
+apiVersion: networking.gke.io/v1
+kind: HealthCheckPolicy
 metadata:
-  labels:
-    app.kubernetes.io/component: kuberay-operator
-    app.kubernetes.io/instance: kuberay-operator
-    app.kubernetes.io/name: kuberay-operator
-  name: kuberay-operator
+  name: ${policy_name}
+spec:
+  default:
+    config:
+      type: HTTP
+      httpHealthCheck:
+        port: 3000
+        requestPath: /grafana/api/health
+  targetRef:
+    group: ""
+    kind: Service
+    name: ${service_name}

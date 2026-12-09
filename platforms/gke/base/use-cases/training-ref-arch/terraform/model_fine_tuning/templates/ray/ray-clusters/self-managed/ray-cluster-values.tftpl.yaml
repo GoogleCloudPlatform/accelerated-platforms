@@ -14,8 +14,14 @@
 ---
 image:
   repository: rayproject/ray
-  tag: 2.60.0-py312-gpu
+  tag: 2.61.0-py312-gpu
   pullPolicy: IfNotPresent
+
+# Ray 2.61+ enables token authentication by default; disable internal Ray token
+# auth because external access is protected by Google IAP and in-cluster access
+# uses GKE Workload Identity and health checks on the Ray Dashboard port.
+authOptions:
+  mode: disabled
 
 nameOverride: kuberay
 fullnameOverride: ""
@@ -24,9 +30,12 @@ imagePullSecrets: []
 
 head:
   groupName: headgroup
-  rayVersion: 2.60.0
+  rayVersion: 2.61.0
   enableInTreeAutoscaling: true
   autoscalerOptions:
+    env:
+      - name: RAY_AUTH_MODE
+        value: "disabled"
     resources:
       limits:
         cpu: 500m
@@ -48,11 +57,25 @@ head:
     num-cpus: "0" # Prevent tasks from begins scheduled on the head
   image:
     repository: rayproject/ray
-    tag: 2.60.0-py312
+    tag: 2.61.0-py312
     pullPolicy: IfNotPresent
   containerEnv:
+    - name: RAY_AUTH_MODE
+      value: "disabled"
     - name: RAY_memory_monitor_refresh_ms
       value: "0"
+%{ if kuberay_monitoring_enabled ~}
+    - name: RAY_PROMETHEUS_HOST
+      value: "${ray_prometheus_host}"
+    - name: RAY_PROMETHEUS_NAME
+      value: "Prometheus"
+    - name: RAY_GRAFANA_HOST
+      value: "${ray_grafana_host}"
+    - name: RAY_GRAFANA_IFRAME_HOST
+      value: "${ray_grafana_iframe_host}"
+    - name: RAY_GRAFANA_ORG_ID
+      value: "1"
+%{ endif ~}
   envFrom: []
   ports: []
   resources:
@@ -131,6 +154,8 @@ worker:
   initContainerImage: busybox:1.28
   initContainerSecurityContext: {}
   containerEnv:
+    - name: RAY_AUTH_MODE
+      value: "disabled"
     - name: RAYCLUSTER_HELM_CHART_WORKAROUND
       value: "true"
   envFrom: []
@@ -208,6 +233,8 @@ additionalWorkerGroups:
     initContainerImage: "busybox:1.28"
     initContainerSecurityContext: {}
     containerEnv:
+      - name: RAY_AUTH_MODE
+        value: "disabled"
       - name: RAYCLUSTER_HELM_CHART_WORKAROUND
         value: "true"
     envFrom: []

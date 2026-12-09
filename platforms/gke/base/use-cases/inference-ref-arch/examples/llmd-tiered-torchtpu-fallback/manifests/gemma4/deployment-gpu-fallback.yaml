@@ -52,7 +52,7 @@ spec:
         cloud.google.com/compute-class: gpu-l4-24gb-x4-strict
       containers:
         - name: inference-server
-          image: docker.io/vllm/vllm-openai:v0.8.5
+          image: docker.io/vllm/vllm-openai:v0.35.0
           imagePullPolicy: IfNotPresent
           command:
             - /bin/bash

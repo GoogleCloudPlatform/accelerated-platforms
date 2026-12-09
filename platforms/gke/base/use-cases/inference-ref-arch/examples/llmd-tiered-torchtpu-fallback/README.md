@@ -6,10 +6,10 @@ Endpoint Picker (EPP) prefix-cache-aware routing.
 
 ## Architecture
 
-| Tier                  | Model                     | Primary Hardware (TorchTPU)                                                | Fallback Hardware (CUDA vLLM)                                                              | InferencePools                             |
-| --------------------- | ------------------------- | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ | ------------------------------------------ |
-| **Tier 1 (Frontier)** | `deepseek-ai/DeepSeek-V3` | Multi-host TPU v6e `2x4` LWS (`size: 2`, TP=8, PP=2, `tpu-v6e-2x4-strict`) | Multi-node 8× NVIDIA H100/A100 LWS (`size: 2`, TP=8, PP=2, `gpu-h100-80gb-high-x8-strict`) | `deepseek-tpu-pool` -> `deepseek-gpu-pool` |
-| **Tier 2 (Fast)**     | `google/gemma-4-31b-it`   | Single-host TPU v6e `2x2` LWS (`size: 1`, TP=4, `tpu-v6e-2x2-strict`)      | Single-node 4× NVIDIA L4/A100 Deployment (TP=4, `gpu-l4-24gb-x4-strict`)                   | `gemma4-tpu-pool` -> `gemma4-gpu-pool`     |
+| Tier                  | Model                         | Primary Hardware (TorchTPU)                                                | Fallback Hardware (CUDA vLLM)                                                              | InferencePools                             |
+| --------------------- | ----------------------------- | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ | ------------------------------------------ |
+| **Tier 1 (Frontier)** | `deepseek-ai/DeepSeek-V4-Pro` | Multi-host TPU v6e `2x4` LWS (`size: 2`, TP=8, PP=2, `tpu-v6e-2x4-strict`) | Multi-node 8× NVIDIA H100/A100 LWS (`size: 2`, TP=8, PP=2, `gpu-h100-80gb-high-x8-strict`) | `deepseek-tpu-pool` -> `deepseek-gpu-pool` |
+| **Tier 2 (Fast)**     | `google/gemma-4-31b-it`       | Single-host TPU v6e `2x2` LWS (`size: 1`, TP=4, `tpu-v6e-2x2-strict`)      | Single-node 4× NVIDIA L4/A100 Deployment (TP=4, `gpu-l4-24gb-x4-strict`)                   | `gemma4-tpu-pool` -> `gemma4-gpu-pool`     |
 
 ### ComputeClass & Failover Separation
 
@@ -56,6 +56,29 @@ Endpoint Picker (EPP) prefix-cache-aware routing.
   (`DCGM_FI_DEV_*`) and TPU duty cycle/HBM metrics alongside vLLM telemetry.
 
 ## Validation & Deployment
+
+### Option A: End-to-End Declarative Terraform (Recommended)
+
+After provisioning the base GKE platform
+(`inference-ref-arch/terraform/deploy-ap.sh` or `deploy-standard.sh`), apply
+`terraform/` to declaratively provision the internal Gateway static IP, Pallas
+cache and Pod Snapshot GCS buckets, WIF GSA and IAM bindings, tiered serving
+stack, Adaptive Model Router, gVisor Antigravity Actor Sandbox Fleet, and
+IAP-protected external HTTPS Gateway
+(`https://llm-router.<cluster>.endpoints.<project>.cloud.goog`):
+
+```bash
+cd terraform
+terraform init
+terraform apply \
+  -var="platform_default_project_id=<PROJECT_ID>" \
+  -var="platform_default_region=<REGION>" \
+  -var="platform_name=<PLATFORM_NAME>" \
+  -var="resource_name_prefix=inf" \
+  -var="iap_domain=<IAP_DOMAIN>"
+```
+
+### Option B: Standalone Kustomize Manifests
 
 1. Configure the target namespace in `manifests/base/configmap-runtime.yaml`
    (`data.INFERENCE_NAMESPACE`, default `llm-inference`) and replace

@@ -54,7 +54,7 @@ spec:
             value: /v1/chat/completions
           headers:
             - name: X-Model-Id
-              value: deepseek-ai/DeepSeek-V3
+              value: deepseek-ai/DeepSeek-V4-Pro
         - path:
             type: PathPrefix
             value: /v1/completions

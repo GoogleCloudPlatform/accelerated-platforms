@@ -155,7 +155,7 @@ class TestTieredLlmServingManifests(unittest.TestCase):
                 epp_services[name] = {p["port"] for p in doc["spec"].get("ports", [])}
             elif kind == "InferencePool":
                 inference_pools[name] = doc["spec"]
-                self.assertEqual(doc["spec"]["targetPortNumber"], 8000)
+                self.assertIn(8000, [p["number"] for p in doc["spec"]["targetPorts"]])
             elif kind == "HTTPRoute":
                 http_routes.append(doc)
             elif kind in ("LeaderWorkerSet", "Deployment") and "epp" not in name:
@@ -216,9 +216,11 @@ class TestTieredLlmServingManifests(unittest.TestCase):
                 matched,
                 f"InferencePool {pool_name} selector matched 0 workloads",
             )
-            ext = spec["extensionRef"]
-            self.assertIn(ext["name"], epp_services)
-            self.assertIn(ext["portNumber"], epp_services[ext["name"]])
+            target_ports = [p["number"] for p in spec["targetPorts"]]
+            self.assertIn(8000, target_ports)
+            epp_ref = spec["endpointPickerRef"]
+            self.assertIn(epp_ref["name"], epp_services)
+            self.assertIn(epp_ref["port"]["number"], epp_services[epp_ref["name"]])
 
         self.assertEqual(len(http_routes), 2)
         for route in http_routes:

@@ -54,7 +54,7 @@ spec:
           cloud.google.com/gke-tpu-topology: 2x2
         containers:
           - name: inference-server
-            image: docker.io/vllm/vllm-torchtpu:v0.29.0
+            image: docker.io/vllm/vllm-torchtpu:v0.34.0
             imagePullPolicy: IfNotPresent
             command:
               - /bin/bash

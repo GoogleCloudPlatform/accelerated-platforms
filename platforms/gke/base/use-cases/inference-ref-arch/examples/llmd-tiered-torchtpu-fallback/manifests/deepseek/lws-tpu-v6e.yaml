@@ -15,12 +15,12 @@
 apiVersion: leaderworkerset.x-k8s.io/v1
 kind: LeaderWorkerSet
 metadata:
-  name: deepseek-v3-tpu-v6e
+  name: deepseek-v4-pro-tpu-v6e
   namespace: replaced-by-kustomize
   labels:
-    app.kubernetes.io/name: deepseek-v3-tpu-v6e
+    app.kubernetes.io/name: deepseek-v4-pro-tpu-v6e
     app.kubernetes.io/part-of: llmd-tiered-torchtpu-fallback
-    llm-d.ai/model: deepseek-v3
+    llm-d.ai/model: deepseek-v4-pro
     llm-d.ai/tier: frontier
     llm-d.ai/accelerator: tpu-v6e
 spec:
@@ -41,8 +41,8 @@ spec:
           gke-gcsfuse/memory-limit: "0"
           gke-gcsfuse/ephemeral-storage-limit: "0"
         labels:
-          app: deepseek-v3-tpu-v6e
-          llm-d.ai/model: deepseek-v3
+          app: deepseek-v4-pro-tpu-v6e
+          llm-d.ai/model: deepseek-v4-pro
           llm-d.ai/tier: frontier
           llm-d.ai/accelerator: tpu-v6e
           llm-d.ai/role: decode
@@ -55,7 +55,7 @@ spec:
           cloud.google.com/gke-tpu-topology: 2x4
         containers:
           - name: inference-server
-            image: docker.io/vllm/vllm-torchtpu:v0.29.0
+            image: docker.io/vllm/vllm-torchtpu:v0.34.0
             imagePullPolicy: IfNotPresent
             command:
               - /bin/bash
@@ -185,8 +185,8 @@ spec:
           gke-gcsfuse/memory-limit: "0"
           gke-gcsfuse/ephemeral-storage-limit: "0"
         labels:
-          app: deepseek-v3-tpu-v6e
-          llm-d.ai/model: deepseek-v3
+          app: deepseek-v4-pro-tpu-v6e
+          llm-d.ai/model: deepseek-v4-pro
           llm-d.ai/tier: frontier
           llm-d.ai/accelerator: tpu-v6e
           llm-d.ai/lws-role: worker
@@ -198,7 +198,7 @@ spec:
           cloud.google.com/gke-tpu-topology: 2x4
         containers:
           - name: inference-worker
-            image: docker.io/vllm/vllm-torchtpu:v0.29.0
+            image: docker.io/vllm/vllm-torchtpu:v0.34.0
             imagePullPolicy: IfNotPresent
             command:
               - /bin/bash

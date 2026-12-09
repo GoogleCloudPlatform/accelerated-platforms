@@ -1,0 +1,139 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#      http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: adaptive-model-router-code
+  namespace: ${namespace}
+  labels:
+    app.kubernetes.io/part-of: llmd-tiered-torchtpu-fallback
+    app.kubernetes.io/component: adaptive-model-router
+data:
+  router.py: |
+    ${indent(4, router_code)}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: adaptive-model-router
+  namespace: ${namespace}
+  labels:
+    app.kubernetes.io/name: adaptive-model-router
+    app.kubernetes.io/part-of: llmd-tiered-torchtpu-fallback
+    app.kubernetes.io/component: adaptive-model-router
+spec:
+  replicas: ${replicas}
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: adaptive-model-router
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: adaptive-model-router
+        app.kubernetes.io/part-of: llmd-tiered-torchtpu-fallback
+        app.kubernetes.io/component: adaptive-model-router
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: router
+          image: python:3.12-slim
+          command: ["python3", "/app/router.py"]
+          env:
+            - name: PORT
+              value: "${service_port}"
+            - name: INFERENCE_GATEWAY_URL
+              value: "${inference_gateway_url}"
+            - name: DEEPSEEK_MODEL_ID
+              value: "${deepseek_model_id}"
+            - name: GEMMA4_MODEL_ID
+              value: "${gemma4_model_id}"
+            - name: GEMINI_DECISIONS_API_URL
+              value: "${gemini_decisions_api_url}"
+          ports:
+            - name: http
+              containerPort: ${service_port}
+              protocol: TCP
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: ${service_port}
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: ${service_port}
+            initialDelaySeconds: 10
+            periodSeconds: 15
+          resources:
+            requests:
+              cpu: "250m"
+              memory: "256Mi"
+            limits:
+              cpu: "500m"
+              memory: "512Mi"
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: router-code
+              mountPath: /app
+              readOnly: true
+      volumes:
+        - name: router-code
+          configMap:
+            name: adaptive-model-router-code
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ${service_name}
+  namespace: ${namespace}
+  labels:
+    app.kubernetes.io/name: adaptive-model-router
+    app.kubernetes.io/part-of: llmd-tiered-torchtpu-fallback
+  annotations:
+    cloud.google.com/neg: '{"ingress": true}'
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: adaptive-model-router
+  ports:
+    - name: http
+      port: ${service_port}
+      targetPort: ${service_port}
+      protocol: TCP
+---
+apiVersion: monitoring.googleapis.com/v1
+kind: PodMonitoring
+metadata:
+  name: adaptive-model-router-pod-monitoring
+  namespace: ${namespace}
+  labels:
+    app.kubernetes.io/part-of: llmd-tiered-torchtpu-fallback
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: adaptive-model-router
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 15s

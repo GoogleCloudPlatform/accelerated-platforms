@@ -19,20 +19,22 @@ metadata:
   namespace: replaced-by-kustomize
   labels:
     app.kubernetes.io/part-of: llmd-tiered-torchtpu-fallback
-    llm-d.ai/model: deepseek-v3
+    llm-d.ai/model: deepseek-v4-pro
     llm-d.ai/accelerator: tpu-v6e
 spec:
-  targetPortNumber: 8000
+  targetPorts:
+    - number: 8000
   selector:
     matchLabels:
-      llm-d.ai/model: deepseek-v3
+      llm-d.ai/model: deepseek-v4-pro
       llm-d.ai/accelerator: tpu-v6e
       llm-d.ai/lws-role: leader
-  extensionRef:
+  endpointPickerRef:
     group: ""
     kind: Service
     name: deepseek-tpu-epp
-    portNumber: 9002
+    port:
+      number: 9002
     failureMode: FailClose
 ---
 apiVersion: inference.networking.k8s.io/v1
@@ -42,20 +44,22 @@ metadata:
   namespace: replaced-by-kustomize
   labels:
     app.kubernetes.io/part-of: llmd-tiered-torchtpu-fallback
-    llm-d.ai/model: deepseek-v3
+    llm-d.ai/model: deepseek-v4-pro
     llm-d.ai/accelerator: gpu
 spec:
-  targetPortNumber: 8000
+  targetPorts:
+    - number: 8000
   selector:
     matchLabels:
-      llm-d.ai/model: deepseek-v3
+      llm-d.ai/model: deepseek-v4-pro
       llm-d.ai/accelerator: gpu
       llm-d.ai/lws-role: leader
-  extensionRef:
+  endpointPickerRef:
     group: ""
     kind: Service
     name: deepseek-gpu-epp
-    portNumber: 9002
+    port:
+      number: 9002
     failureMode: FailClose
 ---
 apiVersion: inference.networking.k8s.io/v1
@@ -68,17 +72,19 @@ metadata:
     llm-d.ai/model: gemma-4-31b-it
     llm-d.ai/accelerator: tpu-v6e
 spec:
-  targetPortNumber: 8000
+  targetPorts:
+    - number: 8000
   selector:
     matchLabels:
       llm-d.ai/model: gemma-4-31b-it
       llm-d.ai/accelerator: tpu-v6e
       llm-d.ai/role: decode
-  extensionRef:
+  endpointPickerRef:
     group: ""
     kind: Service
     name: gemma4-tpu-epp
-    portNumber: 9002
+    port:
+      number: 9002
     failureMode: FailClose
 ---
 apiVersion: inference.networking.k8s.io/v1
@@ -91,17 +97,19 @@ metadata:
     llm-d.ai/model: gemma-4-31b-it
     llm-d.ai/accelerator: gpu
 spec:
-  targetPortNumber: 8000
+  targetPorts:
+    - number: 8000
   selector:
     matchLabels:
       llm-d.ai/model: gemma-4-31b-it
       llm-d.ai/accelerator: gpu
       llm-d.ai/role: decode
-  extensionRef:
+  endpointPickerRef:
     group: ""
     kind: Service
     name: gemma4-gpu-epp
-    portNumber: 9002
+    port:
+      number: 9002
     failureMode: FailClose
 ---
 apiVersion: networking.gke.io/v1

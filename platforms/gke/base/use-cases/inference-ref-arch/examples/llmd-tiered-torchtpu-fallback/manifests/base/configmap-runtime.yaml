@@ -21,7 +21,7 @@ metadata:
     app.kubernetes.io/part-of: llmd-tiered-torchtpu-fallback
 data:
   INFERENCE_NAMESPACE: "llm-inference"
-  DEEPSEEK_MODEL_ID: "deepseek-ai/DeepSeek-V3"
+  DEEPSEEK_MODEL_ID: "deepseek-ai/DeepSeek-V4-Pro"
   GEMMA4_MODEL_ID: "google/gemma-4-31b-it"
   MODEL_BUCKET_NAME: "PROJECT_ID-llm-model-weights"
   PALLAS_CACHE_BUCKET_NAME: "PROJECT_ID-torchtpu-pallas-cache"

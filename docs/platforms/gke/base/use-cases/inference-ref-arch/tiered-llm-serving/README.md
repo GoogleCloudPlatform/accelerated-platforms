@@ -56,10 +56,7 @@ flowchart TD
   Terraform support is merged):
 
   ```shell
-  gcloud beta container clusters update "${cluster_name}" \
-    --enable-pod-snapshots \
-    --location="${cluster_region}" \
-    --project="${cluster_project_id}"
+  gcloud beta container clusters update "${cluster_name}" --enable-pod-snapshots --location="${cluster_region}" --project="${cluster_project_id}"
   ```
 
 - Get access to both models by accepting their license terms on Hugging Face:
@@ -95,24 +92,32 @@ The use-case Terraform terraservice declaratively provisions:
 - All Kustomize manifests (tiered serving stack, Adaptive Model Router, External
   HTTPS Gateway, and gVisor Antigravity Actor Sandbox Fleet).
 
-1. Source the shared environment configuration and apply the use-case Terraform:
+- Source the shared environment configuration.
 
-   ```shell
-   source "${ACP_REPO_DIR}/platforms/gke/base/use-cases/inference-ref-arch/terraform/_shared_config/scripts/set_environment_variables.sh"
+  ```shell
+  source "${ACP_REPO_DIR}/platforms/gke/base/use-cases/inference-ref-arch/terraform/_shared_config/scripts/set_environment_variables.sh"
+  ```
 
-   export TF_PLUGIN_CACHE_DIR="${ACP_REPO_DIR}/.terraform.d/plugin-cache"
-   export TF_VAR_iap_domain="${TF_VAR_iap_domain:-gcp.solutions}"
+- Set the Terraform plugin cache directory.
 
-   cd "${ACP_REPO_DIR}/platforms/gke/base/use-cases/inference-ref-arch/examples/llmd-tiered-torchtpu-fallback/terraform" && \
-   rm -rf .terraform/ && \
-   terraform init && \
-   terraform plan -input=false -out=tfplan && \
-   terraform apply -input=false tfplan && \
-   rm tfplan
-   ```
+  ```shell
+  export TF_PLUGIN_CACHE_DIR="${ACP_REPO_DIR}/.terraform.d/plugin-cache"
+  ```
 
-2. Record the Terraform outputs (`external_router_url`, `external_router_ip`,
-   `internal_gateway_ip`).
+- Set the IAP domain.
+
+  ```shell
+  export TF_VAR_iap_domain="${TF_VAR_iap_domain:-gcp.solutions}"
+  ```
+
+- Apply the use-case Terraform terraservice.
+
+  ```shell
+  cd "${ACP_REPO_DIR}/platforms/gke/base/use-cases/inference-ref-arch/examples/llmd-tiered-torchtpu-fallback/terraform" && rm -rf .terraform/ && terraform init && terraform plan -input=false -out=tfplan && terraform apply -input=false tfplan && rm tfplan
+  ```
+
+- Record the Terraform outputs (`external_router_url`, `external_router_ip`,
+  `internal_gateway_ip`).
 
 ## Download the models to Cloud Storage
 
@@ -121,45 +126,79 @@ your Cloud Storage bucket and mounted via GCS FUSE.
 
 ### Tier 2: Download `google/gemma-4-31b-it`
 
-```shell
-export HF_MODEL_ID="google/gemma-4-31b-it"
-source "${ACP_REPO_DIR}/platforms/gke/base/use-cases/inference-ref-arch/terraform/_shared_config/scripts/set_environment_variables.sh"
+- Set the model ID.
 
-"${ACP_REPO_DIR}/platforms/gke/base/use-cases/inference-ref-arch/kubernetes-manifests/model-download/configure_huggingface.sh"
-kubectl apply --kustomize "${ACP_REPO_DIR}/platforms/gke/base/use-cases/inference-ref-arch/kubernetes-manifests/model-download/huggingface"
+  ```shell
+  export HF_MODEL_ID="google/gemma-4-31b-it"
+  ```
 
-watch --color --interval 5 --no-title \
-"kubectl --namespace=${huggingface_hub_downloader_kubernetes_namespace_name} get job/${HF_MODEL_ID_HASH}-hf-model-to-gcs | GREP_COLORS='mt=01;92' egrep --color=always -e '^' -e 'Complete'
-echo '\nLogs (last 10 lines):'
-kubectl --namespace=${huggingface_hub_downloader_kubernetes_namespace_name} logs job/${HF_MODEL_ID_HASH}-hf-model-to-gcs --all-containers --tail 10"
-```
+- Source the environment configuration.
 
-Once `Complete` (`1/1`), clean up the job:
+  ```shell
+  source "${ACP_REPO_DIR}/platforms/gke/base/use-cases/inference-ref-arch/terraform/_shared_config/scripts/set_environment_variables.sh"
+  ```
 
-```shell
-kubectl delete --ignore-not-found --kustomize "${ACP_REPO_DIR}/platforms/gke/base/use-cases/inference-ref-arch/kubernetes-manifests/model-download/huggingface"
-```
+- Configure the model download job.
+
+  ```shell
+  "${ACP_REPO_DIR}/platforms/gke/base/use-cases/inference-ref-arch/kubernetes-manifests/model-download/configure_huggingface.sh"
+  ```
+
+- Deploy the model download job.
+
+  ```shell
+  kubectl apply --kustomize "${ACP_REPO_DIR}/platforms/gke/base/use-cases/inference-ref-arch/kubernetes-manifests/model-download/huggingface"
+  ```
+
+- Watch the model download job until `Complete` (`1/1`).
+
+  ```shell
+  watch --color --interval 5 --no-title "kubectl --namespace=${huggingface_hub_downloader_kubernetes_namespace_name} get job/${HF_MODEL_ID_HASH}-hf-model-to-gcs | GREP_COLORS='mt=01;92' egrep --color=always -e '^' -e 'Complete'"
+  ```
+
+- Delete the model download job.
+
+  ```shell
+  kubectl delete --ignore-not-found --kustomize "${ACP_REPO_DIR}/platforms/gke/base/use-cases/inference-ref-arch/kubernetes-manifests/model-download/huggingface"
+  ```
 
 ### Tier 1: Download `deepseek-ai/DeepSeek-V4-Pro`
 
-```shell
-export HF_MODEL_ID="deepseek-ai/DeepSeek-V4-Pro"
-source "${ACP_REPO_DIR}/platforms/gke/base/use-cases/inference-ref-arch/terraform/_shared_config/scripts/set_environment_variables.sh"
+- Set the model ID.
 
-"${ACP_REPO_DIR}/platforms/gke/base/use-cases/inference-ref-arch/kubernetes-manifests/model-download/configure_huggingface.sh"
-kubectl apply --kustomize "${ACP_REPO_DIR}/platforms/gke/base/use-cases/inference-ref-arch/kubernetes-manifests/model-download/huggingface"
+  ```shell
+  export HF_MODEL_ID="deepseek-ai/DeepSeek-V4-Pro"
+  ```
 
-watch --color --interval 5 --no-title \
-"kubectl --namespace=${huggingface_hub_downloader_kubernetes_namespace_name} get job/${HF_MODEL_ID_HASH}-hf-model-to-gcs | GREP_COLORS='mt=01;92' egrep --color=always -e '^' -e 'Complete'
-echo '\nLogs (last 10 lines):'
-kubectl --namespace=${huggingface_hub_downloader_kubernetes_namespace_name} logs job/${HF_MODEL_ID_HASH}-hf-model-to-gcs --all-containers --tail 10"
-```
+- Source the environment configuration.
 
-Once `Complete` (`1/1`), clean up the job:
+  ```shell
+  source "${ACP_REPO_DIR}/platforms/gke/base/use-cases/inference-ref-arch/terraform/_shared_config/scripts/set_environment_variables.sh"
+  ```
 
-```shell
-kubectl delete --ignore-not-found --kustomize "${ACP_REPO_DIR}/platforms/gke/base/use-cases/inference-ref-arch/kubernetes-manifests/model-download/huggingface"
-```
+- Configure the model download job.
+
+  ```shell
+  "${ACP_REPO_DIR}/platforms/gke/base/use-cases/inference-ref-arch/kubernetes-manifests/model-download/configure_huggingface.sh"
+  ```
+
+- Deploy the model download job.
+
+  ```shell
+  kubectl apply --kustomize "${ACP_REPO_DIR}/platforms/gke/base/use-cases/inference-ref-arch/kubernetes-manifests/model-download/huggingface"
+  ```
+
+- Watch the model download job until `Complete` (`1/1`).
+
+  ```shell
+  watch --color --interval 5 --no-title "kubectl --namespace=${huggingface_hub_downloader_kubernetes_namespace_name} get job/${HF_MODEL_ID_HASH}-hf-model-to-gcs | GREP_COLORS='mt=01;92' egrep --color=always -e '^' -e 'Complete'"
+  ```
+
+- Delete the model download job.
+
+  ```shell
+  kubectl delete --ignore-not-found --kustomize "${ACP_REPO_DIR}/platforms/gke/base/use-cases/inference-ref-arch/kubernetes-manifests/model-download/huggingface"
+  ```
 
 ## Container images
 
@@ -184,105 +223,112 @@ If you applied the Terraform terraservice above, all Kubernetes manifests are
 already deployed. To configure or re-apply individual Kustomize components
 directly:
 
-```shell
-source "${ACP_REPO_DIR}/platforms/gke/base/use-cases/inference-ref-arch/terraform/_shared_config/scripts/set_environment_variables.sh"
+- Source the environment configuration.
 
-# Generate base/deployment.env from shared config
-"${ACP_REPO_DIR}/platforms/gke/base/use-cases/inference-ref-arch/kubernetes-manifests/tiered-llm-serving/configure_deployment.sh"
+  ```shell
+  source "${ACP_REPO_DIR}/platforms/gke/base/use-cases/inference-ref-arch/terraform/_shared_config/scripts/set_environment_variables.sh"
+  ```
 
-# Apply Adaptive Model Router and External IAP Gateway
-kubectl apply --kustomize "${ACP_REPO_DIR}/platforms/gke/base/use-cases/inference-ref-arch/kubernetes-manifests/tiered-llm-serving/adaptive-model-router"
-kubectl apply --kustomize "${ACP_REPO_DIR}/platforms/gke/base/use-cases/inference-ref-arch/kubernetes-manifests/tiered-llm-serving/external-gateway"
+- Generate `base/deployment.env` from shared configuration.
 
-# Apply Tiered Serving Stack (DeepSeek-V4-Pro + Gemma 4 + Gateway/EPP + Pod Snapshots + GMP)
-kubectl apply --kustomize "${ACP_REPO_DIR}/platforms/gke/base/use-cases/inference-ref-arch/examples/llmd-tiered-torchtpu-fallback"
+  ```shell
+  "${ACP_REPO_DIR}/platforms/gke/base/use-cases/inference-ref-arch/kubernetes-manifests/tiered-llm-serving/configure_deployment.sh"
+  ```
 
-# Apply Agent Substrate gVisor Sandbox Fleet & Zero-Trust NetworkPolicy
-kubectl apply --kustomize "${ACP_REPO_DIR}/platforms/gke/base/use-cases/agentic-ref-arch/kubernetes-manifests/agent-substrate-isolation"
-```
+- Apply the Adaptive Model Router.
 
-Watch the control plane and workloads until ready:
+  ```shell
+  kubectl apply --kustomize "${ACP_REPO_DIR}/platforms/gke/base/use-cases/inference-ref-arch/kubernetes-manifests/tiered-llm-serving/adaptive-model-router"
+  ```
 
-```shell
-kubectl get gateway,inferencepool,httproute,gcpbackendpolicy,podmonitoring,podsnapshotpolicy,lws,deploy,pods -n llm-inference
-kubectl get pods,pvc,networkpolicy,podsnapshotpolicy -n agent-substrate
-```
+- Apply the External IAP HTTPS Gateway.
+
+  ```shell
+  kubectl apply --kustomize "${ACP_REPO_DIR}/platforms/gke/base/use-cases/inference-ref-arch/kubernetes-manifests/tiered-llm-serving/external-gateway"
+  ```
+
+- Apply the Tiered Serving Stack (`DeepSeek-V4-Pro` + `Gemma 4` + Gateway/EPP +
+  Pod Snapshots + GMP).
+
+  ```shell
+  kubectl apply --kustomize "${ACP_REPO_DIR}/platforms/gke/base/use-cases/inference-ref-arch/examples/llmd-tiered-torchtpu-fallback"
+  ```
+
+- Apply the Agent Substrate gVisor Sandbox Fleet and Zero-Trust `NetworkPolicy`.
+
+  ```shell
+  kubectl apply --kustomize "${ACP_REPO_DIR}/platforms/gke/base/use-cases/agentic-ref-arch/kubernetes-manifests/agent-substrate-isolation"
+  ```
+
+- Check the `llm-inference` namespace resources.
+
+  ```shell
+  kubectl get gateway,inferencepool,httproute,gcpbackendpolicy,podmonitoring,podsnapshotpolicy,lws,deploy,pods -n llm-inference
+  ```
+
+- Check the `agent-substrate` namespace resources.
+
+  ```shell
+  kubectl get pods,pvc,networkpolicy,podsnapshotpolicy -n agent-substrate
+  ```
 
 ## Test the deployment
 
 ### 1. Verify IAP-protected public endpoint & TLS certificate
 
-Wait for the Google-managed SSL certificate to reach `ACTIVE`:
+- Check the Google-managed SSL certificate status until `ACTIVE`.
 
-```shell
-gcloud compute ssl-certificates describe "${cluster_name}-router-cert" \
-  --global \
-  --project="${cluster_project_id}" \
-  --format="value(managed.status,managed.domainStatus)"
-```
+  ```shell
+  gcloud compute ssl-certificates describe "${cluster_name}-router-cert" --global --project="${cluster_project_id}" --format="value(managed.status,managed.domainStatus)"
+  ```
 
-Verify unauthenticated requests are intercepted by IAP (returns `302` redirect
-to Google Sign-In or `401`):
+- Set the public router URL.
 
-```shell
-export ROUTER_URL="https://llm-router.${cluster_name}.endpoints.${cluster_project_id}.cloud.goog"
-curl -sI "${ROUTER_URL}/v1/models"
-```
+  ```shell
+  export ROUTER_URL="https://llm-router.${cluster_name}.endpoints.${cluster_project_id}.cloud.goog"
+  ```
+
+- Verify unauthenticated requests are intercepted by IAP (`302` redirect or
+  `401`).
+
+  ```shell
+  curl -sI "${ROUTER_URL}/v1/models"
+  ```
 
 ### 2. Verify Adaptive Model Router tiering & GPU fallback (in-cluster)
 
-From inside the gVisor `antigravity-actor` sandbox pod:
+- Get the `antigravity-actor` pod name.
 
-```shell
-ACTOR_POD="$(kubectl get pod -n agent-substrate -l app.kubernetes.io/name=antigravity-actor -o jsonpath='{.items[0].metadata.name}')"
+  ```shell
+  export ACTOR_POD="$(kubectl get pod -n agent-substrate -l app.kubernetes.io/name=antigravity-actor -o jsonpath='{.items[0].metadata.name}')"
+  ```
 
-# Verify Adaptive Model Router /v1/models endpoint
-kubectl exec -n agent-substrate "${ACTOR_POD}" -c antigravity-actor -- \
-  python3 -c 'import urllib.request; print(urllib.request.urlopen("http://adaptive-model-router.llm-inference.svc.cluster.local:8080/v1/models", timeout=5).read().decode())'
+- Verify the Adaptive Model Router `/v1/models` endpoint.
 
-# Verify Fast / Tool-Call Tier (routes to google/gemma-4-31b-it)
-kubectl exec -n agent-substrate "${ACTOR_POD}" -c antigravity-actor -- \
-  python3 -c '
-import json, urllib.request
-req = urllib.request.Request(
-    "http://adaptive-model-router.llm-inference.svc.cluster.local:8080/v1/chat/completions",
-    data=json.dumps({"model": "auto", "messages": [{"role": "user", "content": "Say hello"}]}).encode(),
-    headers={"Content-Type": "application/json", "X-Model-Tier": "fast"},
-)
-with urllib.request.urlopen(req, timeout=60) as r:
-    print(r.headers.get("X-Routed-Model"), r.read().decode())
-'
+  ```shell
+  kubectl exec -n agent-substrate "${ACTOR_POD}" -c antigravity-actor -- python3 -c 'import urllib.request; print(urllib.request.urlopen("http://adaptive-model-router.llm-inference.svc.cluster.local:8080/v1/models", timeout=5).read().decode())'
+  ```
 
-# Verify Deep Reasoning Tier (routes to deepseek-ai/DeepSeek-V4-Pro)
-kubectl exec -n agent-substrate "${ACTOR_POD}" -c antigravity-actor -- \
-  python3 -c '
-import json, urllib.request
-req = urllib.request.Request(
-    "http://adaptive-model-router.llm-inference.svc.cluster.local:8080/v1/chat/completions",
-    data=json.dumps({"model": "auto", "messages": [{"role": "user", "content": "Design a multi-region failover architecture step by step"}]}).encode(),
-    headers={"Content-Type": "application/json"},
-)
-with urllib.request.urlopen(req, timeout=60) as r:
-    print(r.headers.get("X-Routed-Model"), r.read().decode())
-'
-```
+- Verify Fast / Tool-Call Tier routing (`google/gemma-4-31b-it`).
+
+  ```shell
+  kubectl exec -n agent-substrate "${ACTOR_POD}" -c antigravity-actor -- python3 -c 'import json, urllib.request; req = urllib.request.Request("http://adaptive-model-router.llm-inference.svc.cluster.local:8080/v1/chat/completions", data=json.dumps({"model": "auto", "messages": [{"role": "user", "content": "Say hello"}]}).encode(), headers={"Content-Type": "application/json", "X-Model-Tier": "fast"}); r = urllib.request.urlopen(req, timeout=60); print(r.headers.get("X-Routed-Model"), r.read().decode())'
+  ```
+
+- Verify Deep Reasoning Tier routing (`deepseek-ai/DeepSeek-V4-Pro`).
+
+  ```shell
+  kubectl exec -n agent-substrate "${ACTOR_POD}" -c antigravity-actor -- python3 -c 'import json, urllib.request; req = urllib.request.Request("http://adaptive-model-router.llm-inference.svc.cluster.local:8080/v1/chat/completions", data=json.dumps({"model": "auto", "messages": [{"role": "user", "content": "Design a multi-region failover architecture step by step"}]}).encode(), headers={"Content-Type": "application/json"}); r = urllib.request.urlopen(req, timeout=60); print(r.headers.get("X-Routed-Model"), r.read().decode())'
+  ```
 
 ### 3. Verify zero-trust isolation from the gVisor sandbox
 
-Confirm the GCP Metadata Server (`169.254.169.254`) is blocked by Dataplane V2
-`NetworkPolicy`:
+- Confirm the GCP Metadata Server (`169.254.169.254`) is blocked by Dataplane V2
+  `NetworkPolicy`.
 
-```shell
-kubectl exec -n agent-substrate "${ACTOR_POD}" -c antigravity-actor -- \
-  python3 -c '
-import urllib.request
-try:
-    urllib.request.urlopen("http://169.254.169.254/computeMetadata/v1/", timeout=3)
-    print("FAIL: metadata server reachable")
-except Exception as e:
-    print("PASS: metadata server blocked:", e)
-'
-```
+  ```shell
+  kubectl exec -n agent-substrate "${ACTOR_POD}" -c antigravity-actor -- python3 -c 'import urllib.request; urllib.request.urlopen("http://169.254.169.254/computeMetadata/v1/", timeout=3)'
+  ```
 
 ### 4. Verify observability metrics in Cloud Monitoring (GMP)
 
@@ -299,27 +345,26 @@ Query the following PromQL metrics in Cloud Monitoring Metrics Explorer:
 
 ## Clean up (Teardown everything)
 
-1. Destroy the use-case Terraform resources (External Gateway, IAP binding,
-   Cloud Endpoints DNS, SSL cert, Adaptive Model Router, Antigravity Actor
-   Fleet, tiered serving stack, internal static IP, and GCS buckets):
+- Source the shared environment configuration.
 
-   ```shell
-   source "${ACP_REPO_DIR}/platforms/gke/base/use-cases/inference-ref-arch/terraform/_shared_config/scripts/set_environment_variables.sh"
+  ```shell
+  source "${ACP_REPO_DIR}/platforms/gke/base/use-cases/inference-ref-arch/terraform/_shared_config/scripts/set_environment_variables.sh"
+  ```
 
-   cd "${ACP_REPO_DIR}/platforms/gke/base/use-cases/inference-ref-arch/examples/llmd-tiered-torchtpu-fallback/terraform" && \
-   terraform destroy -input=false -auto-approve
-   ```
+- Destroy the use-case Terraform resources.
 
-2. Teardown the underlying GKE Inference reference architecture:
+  ```shell
+  cd "${ACP_REPO_DIR}/platforms/gke/base/use-cases/inference-ref-arch/examples/llmd-tiered-torchtpu-fallback/terraform" && terraform destroy -input=false -auto-approve
+  ```
 
-   **GKE Autopilot**
+- Teardown the underlying GKE Inference reference architecture (Autopilot).
 
-   ```shell
-   "${ACP_REPO_DIR}/platforms/gke/base/use-cases/inference-ref-arch/terraform/teardown-ap.sh"
-   ```
+  ```shell
+  "${ACP_REPO_DIR}/platforms/gke/base/use-cases/inference-ref-arch/terraform/teardown-ap.sh"
+  ```
 
-   **GKE Standard**
+- Teardown the underlying GKE Inference reference architecture (Standard).
 
-   ```shell
-   "${ACP_REPO_DIR}/platforms/gke/base/use-cases/inference-ref-arch/terraform/teardown-standard.sh"
-   ```
+  ```shell
+  "${ACP_REPO_DIR}/platforms/gke/base/use-cases/inference-ref-arch/terraform/teardown-standard.sh"
+  ```

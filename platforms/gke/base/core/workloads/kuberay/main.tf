@@ -28,7 +28,7 @@ locals {
   monitoring_kustomization_yaml = templatefile("${path.module}/templates/workload/monitoring-kustomization.tftpl.yaml", { cluster_autopilot_enabled = var.cluster_autopilot_enabled, install_kuberay_operator = local.install_kuberay_operator, namespace = local.namespace })
   monitoring_cpm_yaml           = local.install_kuberay_operator ? file("${path.module}/templates/workload/cluster-pod-monitoring.tftpl.yaml") : ""
   monitoring_gmp_frontend_yaml  = templatefile("${path.module}/templates/workload/gmp-frontend.tftpl.yaml", { cluster_project_id = local.cluster_project_id, gmp_frontend_version = var.kuberay_gmp_frontend_version, ksa_name = local.kuberay_gmp_frontend_ksa_name })
-  monitoring_grafana_yaml       = templatefile("${path.module}/templates/workload/grafana.tftpl.yaml", { grafana_version = var.kuberay_grafana_version })
+  monitoring_grafana_yaml       = templatefile("${path.module}/templates/workload/grafana.tftpl.yaml", { grafana_version = var.kuberay_grafana_version, namespace = local.namespace })
   monitoring_manifests_content_hash = sha256(join("\n", [
     local.dashboards_content_hash,
     local.monitoring_kustomization_yaml,

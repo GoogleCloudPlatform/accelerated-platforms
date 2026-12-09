@@ -171,6 +171,7 @@ class KubeRayMonitoringTests(unittest.TestCase):
             WORKLOAD_TEMPLATES_DIR / "grafana.tftpl.yaml",
             {
                 "grafana_version": "13.4.0",
+                "namespace": CUSTOM_NAMESPACE,
             },
         )
         self.assertNotIn("kuberay-operator", rendered)
@@ -197,7 +198,10 @@ class KubeRayMonitoringTests(unittest.TestCase):
         ds = datasources["datasources"][0]
         self.assertEqual(ds["name"], "Prometheus")
         self.assertEqual(ds["uid"], "prometheus")
-        self.assertEqual(ds["url"], "http://kuberay-gmp-frontend:9090")
+        self.assertEqual(
+            ds["url"],
+            f"http://kuberay-gmp-frontend.{CUSTOM_NAMESPACE}.svc.cluster.local:9090",
+        )
         self.assertTrue(ds["isDefault"])
 
         dashboards_cfg = yaml.safe_load(

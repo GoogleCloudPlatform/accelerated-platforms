@@ -103,6 +103,20 @@ containerEnv:
    Default Dashboard** and **Ray Data Dashboard**) or `http://localhost:8265` to
    view the Ray Dashboard with embedded Grafana panels in the **Metrics** tab.
 
+## Dashboard Screenshots
+
+### Ray Dashboard Overview (Embedded Grafana Panels)
+
+![Ray Dashboard Overview with embedded Grafana Cluster Utilization and Active & Pending Nodes panels](images/ray-dashboard-overview.png)
+
+### Ray Dashboard Metrics — Core
+
+![Ray Dashboard Metrics Core tab showing embedded Grafana Ray Default Dashboard panels](images/ray-dashboard-metrics-core.png)
+
+### Ray Dashboard Metrics — Ray Data
+
+![Ray Dashboard Metrics Ray Data tab showing embedded Grafana Ray Data Dashboard panels](images/ray-dashboard-metrics-data.jpg)
+
 ## Verifying Metrics in Cloud Monitoring
 
 Because metrics are scraped by GMP, they are also available directly in Google

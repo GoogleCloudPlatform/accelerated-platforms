@@ -55,10 +55,10 @@ To deploy the GKE Standard cluster, `core/workloads/kuberay` (GMP frontend proxy
 and Grafana), and the `model_fine_tuning` RayCluster with IAP Gateway routing
 for `/grafana`:
 
-1. Set the required environment variables:
+1. From the repository root, set the required environment variables:
 
    ```shell
-   export ACP_REPO_DIR="$(git rev-parse --show-toplevel)"
+   export ACP_REPO_DIR="$(pwd)"
    export TF_PLUGIN_CACHE_DIR="${ACP_REPO_DIR}/.terraform.d/plugin-cache"
    mkdir -p "${TF_PLUGIN_CACHE_DIR}"
    export TF_VAR_platform_default_project_id="<YOUR_PROJECT_ID>"

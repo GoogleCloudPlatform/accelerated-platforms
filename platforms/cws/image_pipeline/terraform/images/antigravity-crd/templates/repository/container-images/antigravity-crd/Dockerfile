@@ -39,7 +39,7 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
   python3-psutil \
   xserver-xorg-video-dummy \
   google-chrome-stable \
-  chrome-remote-desktop
+  chrome-remote-desktop=157.0.8103.19
 
 RUN --mount=type=cache,target=/root/.npm \
   npm install --global @google/gemini-cli@latest

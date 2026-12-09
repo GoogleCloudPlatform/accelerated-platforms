@@ -16,33 +16,29 @@ This example is built on top of the
 | **Tier 1 (Deep Reasoning / Plan)** | `deepseek-ai/DeepSeek-V4-Pro` | Multi-host Cloud TPU v6e `2x4` LWS (`size: 2`, TP=8, PP=2, `tpu-v6e-2x4-strict`) | Multi-node 8× NVIDIA H100/A100 LWS (`size: 2`, TP=8, PP=2, `gpu-h100-80gb-high-x8-strict`) | `deepseek-tpu-pool` → `deepseek-gpu-pool` |
 | **Tier 2 (Fast / Tool-Call)**      | `google/gemma-4-31b-it`       | Single-host Cloud TPU v6e `2x2` LWS (`size: 1`, TP=4, `tpu-v6e-2x2-strict`)      | Single-node 4× NVIDIA L4/A100 Deployment (`gpu-l4-24gb-x4-strict`)                         | `gemma4-tpu-pool` → `gemma4-gpu-pool`     |
 
-```text
-[Antigravity Surface: IDE / agy CLI / App]
-                  │
-                  ▼ (HTTPS + IAP: llm-router.<cluster>.endpoints.<project>.cloud.goog)
-      ┌───────────────────────┐
-      │ Adaptive Model Router │ ◄── [Rules / Optional Gemini Decisions API]
-      └───────────┬───────────┘
-                  │
-         ┌────────┴──────────────────────────┐
-         ▼                                   ▼
- [Fast / Tool-Call Tier]           [Deep Reasoning / Plan Tier]
-   google/gemma-4-31b-it             deepseek-ai/DeepSeek-V4-Pro
-   (TPU v6e-4 -> L4/A100 GPU)        (TPU v6e-16 LWS -> H100/A100 LWS)
-         ▲                                   ▲
-         └─────────────────┬─────────────────┘
-                           │ Prefix-Cache Aware Hits (llm-d EPP v1.1.0)
-                  ┌────────┴────────┐
-                  │ GKE Inf Gateway │ (gke-l7-rilb internal VIP)
-                  └────────┬────────┘
-                           │
-      ┌────────────────────┴─────────────────────┐
-      │   Agent Substrate Sandbox Fleet (gVisor) │
-      │  • Antigravity Actor (Pod Snapshots)     │
-      │  • Local Git Worktree (Shared PVC)       │
-      │  • Headless Chrome (127.0.0.1:9222)      │
-      │  • GKE & Dev Docs MCP Clients            │
-      └──────────────────────────────────────────┘
+```mermaid
+flowchart TD
+    Surface["Antigravity Surface (IDE / agy CLI / App)"]
+    ExtGW["External HTTPS Gateway + IAP (gke-l7-global-external-managed)"]
+    Router["Adaptive Model Router (Rules / Optional Gemini Decisions API)"]
+    InfGW["GKE Inference Gateway (gke-l7-rilb Internal VIP)"]
+    EPP["llm-d Endpoint Pickers (v1.1.0 Prefix-Cache & KV-Cache Aware)"]
+    Tier2TPU["Tier 2 Fast Primary: Gemma 4 31B on TPU v6e-4 (TorchTPU)"]
+    Tier2GPU["Tier 2 Fast Fallback: Gemma 4 31B on 4x L4/A100 GPU (Pod Snapshots)"]
+    Tier1TPU["Tier 1 Deep Primary: DeepSeek-V4-Pro on TPU v6e-16 LWS (TorchTPU)"]
+    Tier1GPU["Tier 1 Deep Fallback: DeepSeek-V4-Pro on 2x8 H100/A100 LWS (Pod Snapshots)"]
+    Agents["Agent Substrate Sandbox Fleet (gVisor + Pod Snapshots + PVC + Headless Chrome + MCP)"]
+
+    Surface -->|"HTTPS + IAP"| ExtGW
+    ExtGW --> Router
+    Agents -->|"Zero-Trust NetworkPolicy"| Router
+    Agents -->|"Zero-Trust NetworkPolicy"| InfGW
+    Router -->|"Fast / Tool-Call & Deep Reasoning"| InfGW
+    InfGW <-->|"ext-proc :9002"| EPP
+    InfGW -->|"95% Primary"| Tier2TPU
+    InfGW -.->|"5% / Spillover"| Tier2GPU
+    InfGW -->|"95% Primary"| Tier1TPU
+    InfGW -.->|"5% / Spillover"| Tier1GPU
 ```
 
 ## Before you begin

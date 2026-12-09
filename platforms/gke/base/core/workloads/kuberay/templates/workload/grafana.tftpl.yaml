@@ -63,7 +63,7 @@ data:
         uid: prometheus
         type: prometheus
         access: proxy
-        url: http://kuberay-gmp-frontend.${namespace}.svc.cluster.local:9090
+        url: http://kuberay-gmp-frontend.replaced-by-kustomize.svc.cluster.local:9090
         isDefault: true
         editable: false
   dashboards.yaml: |

@@ -24,14 +24,44 @@ MY_PATH="$(
 
 source "${MY_PATH}/../../terraform/_shared_config/scripts/set_environment_variables.sh"
 
+TF_DIR="${MY_PATH}/../../examples/llmd-tiered-torchtpu-fallback/terraform"
+tf_out() {
+  if command -v terraform >/dev/null 2>&1 && [ -f "${TF_DIR}/terraform.tfstate" ]; then
+    terraform -chdir="${TF_DIR}" output -raw "$1" 2>/dev/null || true
+  fi
+}
+
+TF_INTERNAL_GW_IP="$(tf_out internal_gateway_ip)"
+TF_EXT_ADDR_NAME="$(tf_out external_gateway_address_name)"
+TF_EXT_CERT_NAME="$(tf_out external_gateway_ssl_cert_name)"
+TF_EXT_HOSTNAME="$(tf_out external_gateway_hostname)"
+TF_PALLAS_BUCKET="$(tf_out pallas_cache_bucket_name)"
+TF_VLLM_SNAPS_BUCKET="$(tf_out vllm_snapshots_bucket_name)"
+TF_AGENT_SNAPS_BUCKET="$(tf_out agent_snapshots_bucket_name)"
+
 export ira_tiered_kubernetes_namespace_name="${ira_tiered_kubernetes_namespace_name:-llm-inference}"
 export ira_tiered_kubernetes_service_account_name="${ira_tiered_kubernetes_service_account_name:-llm-inference-sa}"
 export ira_tiered_deepseek_model_id="${ira_tiered_deepseek_model_id:-deepseek-ai/DeepSeek-V4-Pro}"
 export ira_tiered_gemma4_model_id="${ira_tiered_gemma4_model_id:-google/gemma-4-31b-it}"
-export ira_tiered_inference_gateway_url="${ira_tiered_inference_gateway_url:-http://10.128.0.16}"
+export ira_tiered_inference_gateway_url="${ira_tiered_inference_gateway_url:-http://${TF_INTERNAL_GW_IP:-10.128.0.16}}"
 export ira_tiered_gemini_decisions_api_url="${ira_tiered_gemini_decisions_api_url:-}"
-export ira_tiered_external_gateway_address_name="${ira_tiered_external_gateway_address_name:-${cluster_name}-router-ip}"
-export ira_tiered_external_gateway_ssl_cert_name="${ira_tiered_external_gateway_ssl_cert_name:-${cluster_name}-router-cert}"
-export ira_tiered_external_gateway_hostname="${ira_tiered_external_gateway_hostname:-llm-router.${cluster_name}.endpoints.${cluster_project_id}.cloud.goog}"
+export ira_tiered_external_gateway_address_name="${ira_tiered_external_gateway_address_name:-${TF_EXT_ADDR_NAME:-${cluster_name}-router-ip}}"
+export ira_tiered_external_gateway_ssl_cert_name="${ira_tiered_external_gateway_ssl_cert_name:-${TF_EXT_CERT_NAME:-${cluster_name}-router-cert}}"
+export ira_tiered_external_gateway_hostname="${ira_tiered_external_gateway_hostname:-${TF_EXT_HOSTNAME:-llm-router.${cluster_name}.endpoints.${cluster_project_id}.cloud.goog}}"
 
 envsubst <"${MY_PATH}/base/templates/deployment.tpl.env" | sponge "${MY_PATH}/base/deployment.env"
+
+if [ -n "${TF_VLLM_SNAPS_BUCKET}" ]; then
+  cat >"${MY_PATH}/../../examples/llmd-tiered-torchtpu-fallback/runtime.env" <<EOF
+MODEL_BUCKET_NAME=${huggingface_hub_models_bucket_name}
+PALLAS_CACHE_BUCKET_NAME=${TF_PALLAS_BUCKET}
+VLLM_SNAPSHOTS_BUCKET_NAME=${TF_VLLM_SNAPS_BUCKET}
+EOF
+fi
+
+if [ -n "${TF_AGENT_SNAPS_BUCKET}" ]; then
+  cat >"${MY_PATH}/../../../agentic-ref-arch/kubernetes-manifests/agent-substrate-isolation/namespace.env" <<EOF
+AGENT_SUBSTRATE_NAMESPACE=${ira_agent_substrate_namespace_name:-agent-substrate}
+AGENT_SNAPSHOTS_BUCKET=${TF_AGENT_SNAPS_BUCKET}
+EOF
+fi

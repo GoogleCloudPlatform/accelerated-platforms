@@ -17,7 +17,25 @@ kind: Kustomization
 
 # Configure the target namespace in one place via manifests/base/configmap-runtime.yaml
 # (data.INFERENCE_NAMESPACE) or override it in a Kustomize overlay.
+configMapGenerator:
+  - name: llm-runtime-config
+    namespace: replaced-by-kustomize
+    behavior: merge
+    envs:
+      - runtime.env
+    options:
+      disableNameSuffixHash: true
+
 replacements:
+  - source:
+      kind: ConfigMap
+      name: llm-runtime-config
+      fieldPath: data.VLLM_SNAPSHOTS_BUCKET_NAME
+    targets:
+      - select:
+          kind: PodSnapshotStorageConfig
+        fieldPaths:
+          - spec.snapshotStorageConfig.gcs.bucket
   - source:
       kind: ConfigMap
       name: llm-runtime-config

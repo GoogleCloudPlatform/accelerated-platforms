@@ -30,16 +30,21 @@ replacements:
   - source:
       kind: ConfigMap
       name: agent-substrate-namespace-config
+      fieldPath: data.AGENT_SNAPSHOTS_BUCKET
+    targets:
+      - select:
+          kind: PodSnapshotStorageConfig
+        fieldPaths:
+          - spec.snapshotStorageConfig.gcs.bucket
+  - source:
+      kind: ConfigMap
+      name: agent-substrate-namespace-config
       fieldPath: data.AGENT_SUBSTRATE_NAMESPACE
     targets:
       - select:
           kind: Namespace
         fieldPaths:
           - metadata.name
-      - select:
-          kind: CiliumNetworkPolicy
-        fieldPaths:
-          - metadata.namespace
       - select:
           kind: PodSnapshotPolicy
         fieldPaths:
@@ -64,7 +69,6 @@ replacements:
 
 resources:
   - namespace.yaml
-  - cilium-networkpolicy.yaml
   - podsnapshot-storage-config.yaml
   - podsnapshot-policy.yaml
   - antigravity-actor.yaml

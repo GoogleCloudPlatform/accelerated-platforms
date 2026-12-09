@@ -20,21 +20,9 @@ terraform {
       source  = "hashicorp/google"
       version = "8.8.0"
     }
-    kubernetes = {
-      source  = "hashicorp/kubernetes"
-      version = "2.38.0"
-    }
-    local = {
-      source  = "hashicorp/local"
-      version = "2.5.3"
-    }
   }
 
   provider_meta "google" {
     module_name = "cloud-solutions/acp_llmd_tiered_torchtpu_fallback-v1"
   }
-}
-
-provider "kubernetes" {
-  config_path = local.kubeconfig_file
 }

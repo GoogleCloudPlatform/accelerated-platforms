@@ -52,8 +52,12 @@ flowchart TD
   `gpu-l4-24gb-x4-strict`), GMP auto-monitoring, LWS, and Inference Gateway
   CRDs.
 
-- Ensure **GKE Pod Snapshots** is enabled on the cluster (via core cluster
-  Terraform configuration).
+- Enable **GKE Pod Snapshots** before running `deploy-ap.sh` or
+  `deploy-standard.sh`.
+
+  ```shell
+  export TF_VAR_cluster_addons_pod_snapshot_enabled="true"
+  ```
 
 - Get access to both models by accepting their license terms on Hugging Face:
 
@@ -82,11 +86,10 @@ The use-case Terraform terraservice declaratively provisions:
   agent IAM for the Pod Snapshot controller.
 - Global external static IP, Cloud Endpoints DNS
   (`llm-router.<cluster>.endpoints.<project>.cloud.goog`), Google-managed SSL
-  certificate, External HTTPS Gateway (`gke-l7-global-external-managed`), IAP
-  `GCPBackendPolicy`, and `roles/iap.httpsResourceAccessor` for
-  `domain:<iap_domain>`.
-- All Kustomize manifests (tiered serving stack, Adaptive Model Router, External
-  HTTPS Gateway, and gVisor Antigravity Actor Sandbox Fleet).
+  certificate, and `roles/iap.httpsResourceAccessor` for `domain:<iap_domain>`.
+- Cloud Monitoring dashboard for vLLM latency/throughput, Adaptive Model Router
+  decisions, NVIDIA DCGM, Cloud TPU duty cycle, and gVisor Agent Substrate
+  sandboxes.
 
 - Source the shared environment configuration.
 
@@ -198,9 +201,8 @@ your Cloud Storage bucket and mounted via GCS FUSE.
 
 ## Deploy the Kubernetes manifests via Kustomize
 
-If you applied the Terraform terraservice above, all Kubernetes manifests are
-already deployed. To configure or re-apply individual Kustomize components
-directly:
+Configure `base/deployment.env` from Terraform outputs and deploy all
+pre-rendered Kubernetes manifests with Kustomize:
 
 - Source the environment configuration.
 
@@ -214,6 +216,13 @@ directly:
   "${ACP_REPO_DIR}/platforms/gke/base/use-cases/inference-ref-arch/kubernetes-manifests/tiered-llm-serving/configure_deployment.sh"
   ```
 
+- Apply the Tiered Serving Stack (`DeepSeek-V4-Pro` + `Gemma 4` + Gateway/EPP +
+  Pod Snapshots + GMP).
+
+  ```shell
+  kubectl apply --kustomize "${ACP_REPO_DIR}/platforms/gke/base/use-cases/inference-ref-arch/examples/llmd-tiered-torchtpu-fallback"
+  ```
+
 - Apply the Adaptive Model Router.
 
   ```shell
@@ -224,13 +233,6 @@ directly:
 
   ```shell
   kubectl apply --kustomize "${ACP_REPO_DIR}/platforms/gke/base/use-cases/inference-ref-arch/kubernetes-manifests/tiered-llm-serving/external-gateway"
-  ```
-
-- Apply the Tiered Serving Stack (`DeepSeek-V4-Pro` + `Gemma 4` + Gateway/EPP +
-  Pod Snapshots + GMP).
-
-  ```shell
-  kubectl apply --kustomize "${ACP_REPO_DIR}/platforms/gke/base/use-cases/inference-ref-arch/examples/llmd-tiered-torchtpu-fallback"
   ```
 
 - Apply the Agent Substrate gVisor Sandbox Fleet and Zero-Trust `NetworkPolicy`.

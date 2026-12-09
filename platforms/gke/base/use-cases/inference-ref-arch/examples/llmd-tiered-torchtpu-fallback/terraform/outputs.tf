@@ -12,6 +12,26 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+output "agent_snapshots_bucket_name" {
+  description = "GCS bucket storing gVisor Agent Substrate Pod Snapshots."
+  value       = google_storage_bucket.agent_snapshots.name
+}
+
+output "external_gateway_address_name" {
+  description = "Named global static IP resource for the external HTTPS Gateway."
+  value       = google_compute_global_address.external_router_https.name
+}
+
+output "external_gateway_hostname" {
+  description = "Public Cloud Endpoints hostname for the Adaptive Model Router."
+  value       = local.external_endpoint
+}
+
+output "external_gateway_ssl_cert_name" {
+  description = "Google-managed SSL certificate resource name for the external HTTPS Gateway."
+  value       = google_compute_managed_ssl_certificate.external_router.name
+}
+
 output "external_router_ip" {
   description = "Global static IP address for the IAP-protected external HTTPS Gateway."
   value       = google_compute_global_address.external_router_https.address
@@ -35,4 +55,14 @@ output "internal_gateway_ip" {
 output "monitoring_dashboard_url" {
   description = "Cloud Monitoring dashboard URL for Tiered LLM Serving, DCGM/TPU hardware, and Agent Substrate telemetry."
   value       = "https://console.cloud.google.com/monitoring/dashboards/builder/${basename(google_monitoring_dashboard.tiered_llm_dashboard.id)}?project=${local.cluster_project_id}"
+}
+
+output "pallas_cache_bucket_name" {
+  description = "GCS bucket storing TorchTPU Pallas compilation caches."
+  value       = google_storage_bucket.pallas_cache.name
+}
+
+output "vllm_snapshots_bucket_name" {
+  description = "GCS bucket storing vLLM GPU fallback Pod Snapshots."
+  value       = google_storage_bucket.vllm_snapshots.name
 }

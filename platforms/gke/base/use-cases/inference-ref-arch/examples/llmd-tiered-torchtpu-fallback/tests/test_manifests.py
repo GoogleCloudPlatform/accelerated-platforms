@@ -355,7 +355,7 @@ class TestTieredLlmServingManifests(unittest.TestCase):
                 self.assertEqual(doc["metadata"]["namespace"], "llm-inference")
 
         agentic_docs = _kustomize_render(AGENTIC_DIR)
-        self.assertEqual(len(agentic_docs), 8)
+        self.assertEqual(len(agentic_docs), 7)
         for doc in agentic_docs:
             if doc["kind"] == "Namespace":
                 self.assertEqual(doc["metadata"]["name"], "agent-substrate")

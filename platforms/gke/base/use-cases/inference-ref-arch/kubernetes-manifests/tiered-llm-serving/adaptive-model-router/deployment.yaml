@@ -4,7 +4,7 @@
 # you may not use this file except in compliance with the License.
 # You may obtain a copy of the License at
 #
-#      http://www.apache.org/licenses/LICENSE-2.0
+#     http://www.apache.org/licenses/LICENSE-2.0
 #
 # Unless required by applicable law or agreed to in writing, software
 # distributed under the License is distributed on an "AS IS" BASIS,
@@ -12,29 +12,17 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 ---
-apiVersion: v1
-kind: ConfigMap
-metadata:
-  name: adaptive-model-router-code
-  namespace: ${namespace}
-  labels:
-    app.kubernetes.io/part-of: llmd-tiered-torchtpu-fallback
-    app.kubernetes.io/component: adaptive-model-router
-data:
-  router.py: |
-    ${indent(4, router_code)}
----
 apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: adaptive-model-router
-  namespace: ${namespace}
+  namespace: replaced-by-kustomize
   labels:
     app.kubernetes.io/name: adaptive-model-router
     app.kubernetes.io/part-of: llmd-tiered-torchtpu-fallback
     app.kubernetes.io/component: adaptive-model-router
 spec:
-  replicas: ${replicas}
+  replicas: 2
   selector:
     matchLabels:
       app.kubernetes.io/name: adaptive-model-router
@@ -56,29 +44,41 @@ spec:
           command: ["python3", "/app/router.py"]
           env:
             - name: PORT
-              value: "${service_port}"
+              value: "8080"
             - name: INFERENCE_GATEWAY_URL
-              value: "${inference_gateway_url}"
+              valueFrom:
+                configMapKeyRef:
+                  name: tiered-deployment
+                  key: INFERENCE_GATEWAY_URL
             - name: DEEPSEEK_MODEL_ID
-              value: "${deepseek_model_id}"
+              valueFrom:
+                configMapKeyRef:
+                  name: tiered-deployment
+                  key: DEEPSEEK_MODEL_ID
             - name: GEMMA4_MODEL_ID
-              value: "${gemma4_model_id}"
+              valueFrom:
+                configMapKeyRef:
+                  name: tiered-deployment
+                  key: GEMMA4_MODEL_ID
             - name: GEMINI_DECISIONS_API_URL
-              value: "${gemini_decisions_api_url}"
+              valueFrom:
+                configMapKeyRef:
+                  name: tiered-deployment
+                  key: GEMINI_DECISIONS_API_URL
           ports:
             - name: http
-              containerPort: ${service_port}
+              containerPort: 8080
               protocol: TCP
           readinessProbe:
             httpGet:
               path: /healthz
-              port: ${service_port}
+              port: 8080
             initialDelaySeconds: 5
             periodSeconds: 10
           livenessProbe:
             httpGet:
               path: /healthz
-              port: ${service_port}
+              port: 8080
             initialDelaySeconds: 10
             periodSeconds: 15
           resources:
@@ -101,39 +101,3 @@ spec:
         - name: router-code
           configMap:
             name: adaptive-model-router-code
----
-apiVersion: v1
-kind: Service
-metadata:
-  name: ${service_name}
-  namespace: ${namespace}
-  labels:
-    app.kubernetes.io/name: adaptive-model-router
-    app.kubernetes.io/part-of: llmd-tiered-torchtpu-fallback
-  annotations:
-    cloud.google.com/neg: '{"ingress": true}'
-spec:
-  type: ClusterIP
-  selector:
-    app.kubernetes.io/name: adaptive-model-router
-  ports:
-    - name: http
-      port: ${service_port}
-      targetPort: ${service_port}
-      protocol: TCP
----
-apiVersion: monitoring.googleapis.com/v1
-kind: PodMonitoring
-metadata:
-  name: adaptive-model-router-pod-monitoring
-  namespace: ${namespace}
-  labels:
-    app.kubernetes.io/part-of: llmd-tiered-torchtpu-fallback
-spec:
-  selector:
-    matchLabels:
-      app.kubernetes.io/name: adaptive-model-router
-  endpoints:
-    - port: http
-      path: /metrics
-      interval: 15s

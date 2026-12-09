@@ -4,7 +4,7 @@
 # you may not use this file except in compliance with the License.
 # You may obtain a copy of the License at
 #
-#      http://www.apache.org/licenses/LICENSE-2.0
+#     http://www.apache.org/licenses/LICENSE-2.0
 #
 # Unless required by applicable law or agreed to in writing, software
 # distributed under the License is distributed on an "AS IS" BASIS,
@@ -16,7 +16,7 @@ apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
   name: antigravity-git-worktree
-  namespace: ${agent_namespace}
+  namespace: replaced-by-kustomize
   labels:
     app.kubernetes.io/part-of: agent-substrate-isolation
 spec:
@@ -24,20 +24,20 @@ spec:
     - ReadWriteOnce
   resources:
     requests:
-      storage: ${worktree_storage_size}
+      storage: 20Gi
 ---
 apiVersion: v1
 kind: ConfigMap
 metadata:
   name: antigravity-mcp-config
-  namespace: ${agent_namespace}
+  namespace: replaced-by-kustomize
   labels:
     app.kubernetes.io/part-of: agent-substrate-isolation
 data:
   mcp-config.json: |
     {
-      "openai_base_url": "http://${router_service_name}.${inference_namespace}.svc.cluster.local:${router_service_port}/v1",
-      "inference_gateway_url": "http://${inference_gateway_ip}/v1",
+      "openai_base_url": "http://adaptive-model-router.llm-inference.svc.cluster.local:8080/v1",
+      "inference_gateway_url": "http://10.128.0.16/v1",
       "headless_chrome_cdp_url": "http://127.0.0.1:9222",
       "mcpServers": {
         "gke": {
@@ -55,13 +55,13 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: antigravity-actor
-  namespace: ${agent_namespace}
+  namespace: replaced-by-kustomize
   labels:
     app.kubernetes.io/name: antigravity-actor
     app.kubernetes.io/part-of: agent-substrate-isolation
     app.kubernetes.io/component: agent-sandbox
 spec:
-  replicas: ${replicas}
+  replicas: 1
   selector:
     matchLabels:
       app.kubernetes.io/name: antigravity-actor
@@ -89,9 +89,9 @@ spec:
           command: ["sh", "-c", "sleep infinity"]
           env:
             - name: OPENAI_BASE_URL
-              value: "http://${router_service_name}.${inference_namespace}.svc.cluster.local:${router_service_port}/v1"
+              value: "http://adaptive-model-router.llm-inference.svc.cluster.local:8080/v1"
             - name: INFERENCE_GATEWAY_URL
-              value: "http://${inference_gateway_ip}/v1"
+              value: "http://10.128.0.16/v1"
             - name: CHROME_CDP_URL
               value: "http://127.0.0.1:9222"
             - name: MCP_CONFIG_PATH
@@ -146,7 +146,7 @@ apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
   name: agent-substrate-sandbox-zero-trust
-  namespace: ${agent_namespace}
+  namespace: replaced-by-kustomize
   labels:
     app.kubernetes.io/part-of: agent-substrate-isolation
 spec:
@@ -171,16 +171,16 @@ spec:
     - to:
         - namespaceSelector:
             matchLabels:
-              kubernetes.io/metadata.name: ${inference_namespace}
+              kubernetes.io/metadata.name: llm-inference
           podSelector:
             matchLabels:
               app.kubernetes.io/name: adaptive-model-router
       ports:
         - protocol: TCP
-          port: ${router_service_port}
+          port: 8080
     - to:
         - ipBlock:
-            cidr: ${inference_gateway_ip}/32
+            cidr: 10.128.0.16/32
       ports:
         - protocol: TCP
           port: 80

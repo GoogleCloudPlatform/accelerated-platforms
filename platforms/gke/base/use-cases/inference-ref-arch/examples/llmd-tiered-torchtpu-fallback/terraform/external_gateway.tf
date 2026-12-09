@@ -49,57 +49,55 @@ resource "google_endpoints_service" "external_router" {
   service_name = local.external_endpoint
 }
 
-resource "local_file" "gateway_external_https_yaml" {
+resource "terraform_data" "render_external_gateway" {
   depends_on = [
     google_compute_global_address.external_router_https,
     google_compute_managed_ssl_certificate.external_router,
+    google_endpoints_service.external_router,
   ]
 
-  content = templatefile(
-    "${path.module}/templates/gateway/gateway-external-https.tftpl.yaml",
-    {
-      address_name         = google_compute_global_address.external_router_https.name
-      gateway_name         = local.external_gateway_name
-      namespace            = var.inference_namespace
-      ssl_certificate_name = google_compute_managed_ssl_certificate.external_router.name
-    }
-  )
-  filename = "${local.external_gateway_manifests_directory}/gateway-external-https.yaml"
-}
+  triggers_replace = {
+    address_name         = google_compute_global_address.external_router_https.name
+    hostname             = local.external_endpoint
+    namespace            = var.inference_namespace
+    ssl_certificate_name = google_compute_managed_ssl_certificate.external_router.name
+  }
 
-resource "local_file" "httproute_external_yaml" {
-  content = templatefile(
-    "${path.module}/templates/gateway/httproute-external.tftpl.yaml",
-    {
-      gateway_name         = local.external_gateway_name
-      hostname             = local.external_endpoint
-      httproute_name       = local.external_httproute_name
-      kubernetes_namespace = var.inference_namespace
-      service_name         = local.router_service_name
-      service_port         = local.router_service_port
-    }
-  )
-  filename = "${local.external_gateway_manifests_directory}/httproute-external.yaml"
-}
-
-resource "local_file" "policy_iap_router_yaml" {
-  content = templatefile(
-    "${path.module}/templates/gateway/gcp-backend-policy-iap.tftpl.yaml",
-    {
-      namespace    = var.inference_namespace
-      policy_name  = "adaptive-model-router-iap-policy"
-      service_name = local.router_service_name
-    }
-  )
-  filename = "${local.external_gateway_manifests_directory}/policy-iap-router.yaml"
+  provisioner "local-exec" {
+    command     = <<-EOT
+      mkdir -p "${local.external_gateway_manifests_directory}"
+      OVERLAY_DIR="$(mktemp -d)"
+      trap 'rm -rf "$OVERLAY_DIR"' EXIT
+      cat > "$OVERLAY_DIR/deployment.env" <<EOF
+INFERENCE_KUBERNETES_NAMESPACE=${var.inference_namespace}
+EXTERNAL_GATEWAY_ADDRESS_NAME=${google_compute_global_address.external_router_https.name}
+EXTERNAL_GATEWAY_SSL_CERT_NAME=${google_compute_managed_ssl_certificate.external_router.name}
+EXTERNAL_GATEWAY_HOSTNAME=${local.external_endpoint}
+EOF
+      cat > "$OVERLAY_DIR/kustomization.yaml" <<'EOF'
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - EXT_GW_DIR
+configMapGenerator:
+  - name: tiered-deployment
+    behavior: merge
+    envs:
+      - deployment.env
+    options:
+      disableNameSuffixHash: true
+EOF
+      sed -i "s|EXT_GW_DIR|$(realpath "${local.external_gateway_source_dir}")|g" "$OVERLAY_DIR/kustomization.yaml"
+      kubectl kustomize --load-restrictor=LoadRestrictionsNone "$OVERLAY_DIR" \
+        > "${local.external_gateway_manifests_directory}/external-gateway.yaml"
+    EOT
+    interpreter = ["bash", "-c"]
+  }
 }
 
 module "kubectl_apply_external_gateway" {
   depends_on = [
-    google_endpoints_service.external_router,
-    local_file.gateway_external_https_yaml,
-    local_file.httproute_external_yaml,
-    local_file.policy_iap_router_yaml,
+    terraform_data.render_external_gateway,
     module.kubectl_apply_adaptive_router,
   ]
 

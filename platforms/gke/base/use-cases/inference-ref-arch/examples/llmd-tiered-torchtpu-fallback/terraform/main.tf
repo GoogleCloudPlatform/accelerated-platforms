@@ -21,6 +21,7 @@ locals {
   external_gateway_address_name        = "${local.cluster_name}-router-ip"
   external_gateway_manifests_directory = "${path.module}/manifests/external_gateway"
   external_gateway_name                = "llm-tiered-external-gateway"
+  external_gateway_source_dir          = "${path.module}/../../../kubernetes-manifests/tiered-llm-serving/external-gateway"
   external_httproute_name              = "adaptive-model-router-external-route"
   external_ssl_certificate_name        = "${local.cluster_name}-router-cert"
   internal_gateway_ip                  = google_compute_address.internal_gateway.address
@@ -31,6 +32,7 @@ locals {
   router_manifests_directory           = "${path.module}/manifests/adaptive_router"
   router_service_name                  = "adaptive-model-router"
   router_service_port                  = 8080
+  router_source_dir                    = "${path.module}/../../../kubernetes-manifests/tiered-llm-serving/adaptive-model-router"
   serving_manifests_directory          = "${path.module}/manifests/serving_stack"
   vllm_snapshots_bucket_name           = "${local.cluster_project_id}-${local.cluster_name}-vllm-snapshots"
 

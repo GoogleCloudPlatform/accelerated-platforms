@@ -355,7 +355,7 @@ class TestTieredLlmServingManifests(unittest.TestCase):
                 self.assertEqual(doc["metadata"]["namespace"], "llm-inference")
 
         agentic_docs = _kustomize_render(AGENTIC_DIR)
-        self.assertEqual(len(agentic_docs), 4)
+        self.assertEqual(len(agentic_docs), 8)
         for doc in agentic_docs:
             if doc["kind"] == "Namespace":
                 self.assertEqual(doc["metadata"]["name"], "agent-substrate")
@@ -363,6 +363,17 @@ class TestTieredLlmServingManifests(unittest.TestCase):
                 self.assertNotIn("namespace", doc["metadata"])
             else:
                 self.assertEqual(doc["metadata"]["namespace"], "agent-substrate")
+
+        tiered_km_dir = (
+            REPO_ROOT
+            / "platforms/gke/base/use-cases/inference-ref-arch"
+            / "kubernetes-manifests/tiered-llm-serving"
+        )
+        for subdir in ("adaptive-model-router", "external-gateway"):
+            rendered = _kustomize_render(tiered_km_dir / subdir)
+            self.assertGreaterEqual(len(rendered), 4)
+            for doc in rendered:
+                self.assertEqual(doc["metadata"]["namespace"], "llm-inference")
 
         # Verify custom namespace override via a temporary copy of serving stack.
         with tempfile.TemporaryDirectory() as tmpdir:

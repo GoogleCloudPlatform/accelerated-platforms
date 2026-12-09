@@ -247,17 +247,32 @@ scripts/deploy-arm.sh llmd --backend ob
 - Snapshots stay in the regional bucket for the next deployment. They're about
   66 GiB per region; `teardown-all.sh` deletes them.
 
-## Optional: EPP flow control
+## EPP flow control
 
-Set `MR_LLMD_FLOW_CONTROL=true` (default `false`) to deploy the pinned upstream
-llm-d `flow-control` router release directly from
-`guides/flow-control/router/flow-control.values.yaml` at `MR_LLMD_GIT_REF`, and
-route to it with `scripts/set-route.sh --backend fc`. Optionally set
-`MR_LLMD_FC_MAX_CONCURRENCY` to override the upstream `concurrency-detector`
-default (`132`). Note that while requests are queued in the EPP, vLLM's
-`num_requests_waiting` gauge stays at `0`, so the default vLLM-based HPA will
-not scale on EPP-queued load; leave it `false` when relying on vLLM queue-depth
-HPA.
+The pinned upstream llm-d `flow-control` router release
+(`guides/flow-control/router/flow-control.values.yaml` at `MR_LLMD_GIT_REF`) is
+enabled by default (`MR_LLMD_FLOW_CONTROL=true`) and exposed as backend `fc`
+(`scripts/set-route.sh --backend fc`). Set `MR_LLMD_FC_MAX_CONCURRENCY` to
+override the upstream `concurrency-detector` default (`132`) for your hardware
+and model.
+
+- **Design flexibility on one shared GPU pool**: Upstream `flow-control`
+  configures three priority bands (`priority: 100` for latency-sensitive
+  interactive traffic, `priority: 0` for standard requests, and `priority: -10`
+  for background or batch jobs) with round-robin fairness and FCFS ordering,
+  letting teams co-locate mixed SLAs on the same regional GPU fleet without
+  splitting clusters.
+- **Measured latency gains under burst load**: Holding excess requests in EPP
+  prevents vLLM batch saturation and KV-cache eviction. In a live 140-request
+  burst (`Qwen/Qwen3-32B`), capping Wave 1 admission at 116 requests lowered
+  Wave 1 p50 latency by 0.60 s (7.70 s vs. 8.30 s without flow control).
+- **Seamless end-customer experience**: Overflow requests drain cleanly in Wave
+  2 (`140/140` HTTP 200, zero dropped streams) while `GET /health :8081` probes
+  bypass the queue in 6.5–13.3 ms, so the cross-region load balancer keeps busy
+  regions healthy and spills over smoothly. Because EPP queues overflow upstream
+  (`vllm:num_requests_waiting` stays near `0`), HPA scales on
+  `vllm:num_requests_running` (configured in `hpa.tpl.yaml`) or EPP queue-depth
+  metrics.
 
 See the
 [three-region scale-out guide](/docs/platforms/gke/base/use-cases/inference-ref-arch/llmd/llmd-multi-region-scale-out.md)

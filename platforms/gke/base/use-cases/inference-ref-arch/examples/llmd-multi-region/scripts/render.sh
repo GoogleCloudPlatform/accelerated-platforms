@@ -76,9 +76,9 @@ mr_router_short_name() {
 }
 
 # Router releases deployed in every region. All select the llm-d arm pods.
-# Include the upstream flow-control release when MR_LLMD_FLOW_CONTROL=true.
+# The upstream flow-control release is enabled by default (MR_LLMD_FLOW_CONTROL=true).
 if [[ -z "${MR_LLMD_ROUTER_RELEASES:-}" ]]; then
-  if [[ "${MR_LLMD_FLOW_CONTROL:-false}" == "true" ]]; then
+  if [[ "${MR_LLMD_FLOW_CONTROL:-true}" == "true" ]]; then
     export MR_LLMD_ROUTER_RELEASES="precise-prefix-cache-routing optimized-baseline flow-control"
   else
     export MR_LLMD_ROUTER_RELEASES="precise-prefix-cache-routing optimized-baseline"

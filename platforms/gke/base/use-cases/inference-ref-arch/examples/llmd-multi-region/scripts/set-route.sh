@@ -152,7 +152,7 @@ specs = {
         "locality_lb_policy": "LEAST_REQUEST",
     },
 }
-if e.get("MR_LLMD_FLOW_CONTROL") == "true" or active_backend == "fc":
+if e.get("MR_LLMD_FLOW_CONTROL", "true") == "true" or active_backend == "fc":
     specs["fc"] = {
         "health_check_path": "/health",
         "health_check_port": router_port,

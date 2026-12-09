@@ -109,15 +109,27 @@ containerEnv:
 
 ### Ray Dashboard Overview (Embedded Grafana Panels)
 
-![Ray Dashboard Overview with embedded Grafana Cluster Utilization and Active & Pending Nodes panels](images/ray-dashboard-overview.png)
+![Ray Dashboard Overview with embedded Grafana Cluster Utilization and Node Count panels](images/ray-dashboard-overview.png)
 
 ### Ray Dashboard Metrics — Core
 
-![Ray Dashboard Metrics Core tab showing embedded Grafana Ray Default Dashboard panels](images/ray-dashboard-metrics-core.png)
+![Ray Dashboard Metrics Core tab showing embedded Grafana Default Dashboard panels](images/ray-dashboard-metrics-core.png)
 
 ### Ray Dashboard Metrics — Ray Data
 
-![Ray Dashboard Metrics Ray Data tab showing embedded Grafana Ray Data Dashboard panels](images/ray-dashboard-metrics-data.jpg)
+![Ray Dashboard Metrics Ray Data tab showing embedded Grafana Data Dashboard panels](images/ray-dashboard-metrics-data.png)
+
+### Grafana — Default Dashboard (Overview and Health)
+
+![Grafana Default Dashboard Overview and Health showing Node Count and Cluster Utilization](images/grafana-default-overview.png)
+
+### Grafana — Default Dashboard (Hardware Utilization by Node)
+
+![Grafana Default Dashboard Hardware Utilization by Node showing CPU and Memory usage](images/grafana-default-hardware.jpg)
+
+### Grafana — Serve Deployment Dashboard
+
+![Grafana Serve Deployment Dashboard showing Replicas, QPS, and P50/P90/P99 latency per replica](images/grafana-serve-deployment.png)
 
 ## Verifying Metrics in Cloud Monitoring
 

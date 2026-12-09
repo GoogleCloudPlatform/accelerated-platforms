@@ -109,6 +109,22 @@ resource "google_compute_backend_service" "backend" {
     enable      = true
     sample_rate = 1.0
   }
+
+  # Eject a regional endpoint after consecutive 5xx responses as defense-in-depth
+  # alongside the active HTTP health check.
+  outlier_detection {
+    consecutive_errors           = 5
+    enforcing_consecutive_errors = 100
+    max_ejection_percent         = 50
+
+    base_ejection_time {
+      seconds = 30
+    }
+
+    interval {
+      seconds = 10
+    }
+  }
 }
 
 resource "google_compute_url_map" "lb" {

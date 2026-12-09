@@ -104,6 +104,7 @@ subblock
 subnetwork
 subnetworks
 superblocks
+svcneg
 timepicker
 uefi
 ultragpu

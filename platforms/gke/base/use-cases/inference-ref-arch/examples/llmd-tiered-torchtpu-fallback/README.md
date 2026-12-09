@@ -62,10 +62,10 @@ Endpoint Picker (EPP) prefix-cache-aware routing.
 After provisioning the base GKE platform
 (`inference-ref-arch/terraform/deploy-ap.sh` or `deploy-standard.sh`), apply
 `terraform/` to declaratively provision the internal Gateway static IP, Pallas
-cache and Pod Snapshot GCS buckets, WIF GSA and IAM bindings, tiered serving
-stack, Adaptive Model Router, gVisor Antigravity Actor Sandbox Fleet, and
-IAP-protected external HTTPS Gateway
-(`https://llm-router.<cluster>.endpoints.<project>.cloud.goog`):
+cache and Pod Snapshot GCS buckets, direct Workload Identity Federation
+(`principal://`, no GSA) IAM bindings, tiered serving stack, Adaptive Model
+Router, gVisor Antigravity Actor Sandbox Fleet, and IAP-protected external HTTPS
+Gateway (`https://llm-router.<cluster>.endpoints.<project>.cloud.goog`):
 
 ```bash
 cd terraform

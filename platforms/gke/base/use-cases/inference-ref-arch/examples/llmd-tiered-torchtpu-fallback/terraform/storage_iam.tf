@@ -12,6 +12,11 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+locals {
+  cluster_wi_principal_prefix = "principal://iam.googleapis.com/projects/${data.google_project.cluster.number}/locations/global/workloadIdentityPools/${data.google_project.cluster.project_id}.svc.id.goog/subject"
+  llm_serving_wi_member       = "${local.cluster_wi_principal_prefix}/ns/${var.inference_namespace}/sa/llm-inference-sa"
+}
+
 resource "google_compute_address" "internal_gateway" {
   address_type = "INTERNAL"
   name         = var.internal_gateway_address_name
@@ -53,38 +58,26 @@ resource "google_storage_bucket" "agent_snapshots" {
   }
 }
 
-resource "google_service_account" "llm_serving" {
-  account_id   = "${local.cluster_name}-llm-serving"
-  display_name = "${local.cluster_name} Tiered LLM Serving WIF SA"
-  project      = data.google_project.cluster.project_id
-}
-
-resource "google_service_account_iam_member" "llm_serving_wif" {
-  member             = "serviceAccount:${data.google_project.cluster.project_id}.svc.id.goog[${var.inference_namespace}/llm-inference-sa]"
-  role               = "roles/iam.workloadIdentityUser"
-  service_account_id = google_service_account.llm_serving.name
-}
-
 resource "google_storage_bucket_iam_member" "llm_serving_hf_models" {
   bucket = local.huggingface_hub_models_bucket_name
-  member = "serviceAccount:${google_service_account.llm_serving.email}"
+  member = local.llm_serving_wi_member
   role   = "roles/storage.objectUser"
 }
 
 resource "google_storage_bucket_iam_member" "llm_serving_pallas_cache" {
   bucket = google_storage_bucket.pallas_cache.name
-  member = "serviceAccount:${google_service_account.llm_serving.email}"
+  member = local.llm_serving_wi_member
   role   = "roles/storage.objectUser"
 }
 
 resource "google_storage_bucket_iam_member" "llm_serving_vllm_snapshots" {
   bucket = google_storage_bucket.vllm_snapshots.name
-  member = "serviceAccount:${google_service_account.llm_serving.email}"
+  member = local.llm_serving_wi_member
   role   = "roles/storage.objectUser"
 }
 
 resource "google_secret_manager_secret_iam_member" "llm_serving_hf_token" {
-  member    = "serviceAccount:${google_service_account.llm_serving.email}"
+  member    = local.llm_serving_wi_member
   project   = local.huggingface_secret_manager_project_id
   role      = "roles/secretmanager.secretAccessor"
   secret_id = local.huggingface_hub_access_token_read_secret_manager_secret_name

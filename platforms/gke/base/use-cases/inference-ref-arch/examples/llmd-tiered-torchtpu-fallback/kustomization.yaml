@@ -80,6 +80,10 @@ replacements:
           kind: PodSnapshotPolicy
         fieldPaths:
           - metadata.namespace
+      - select:
+          kind: PodMonitoring
+        fieldPaths:
+          - metadata.namespace
 
 resources:
   - manifests/base
@@ -87,3 +91,4 @@ resources:
   - manifests/gemma4
   - manifests/gateway
   - manifests/podsnapshot
+  - manifests/monitoring

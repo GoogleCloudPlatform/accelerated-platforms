@@ -43,6 +43,18 @@ Endpoint Picker (EPP) prefix-cache-aware routing.
   `platforms/gke/base/use-cases/agentic-ref-arch/kubernetes-manifests/agent-substrate-isolation/`
   to restrict gVisor (`runsc`) sandboxes strictly to the internal Gateway VIP.
 
+### Observability & Hardware Telemetry
+
+- **vLLM & EPP Metrics (GMP)**: `manifests/monitoring/pod-monitoring.yaml`
+  scrapes `/metrics` on port `8000` (vLLM TTFT, TPOT, prompt/generation tokens,
+  prefix-cache hit ratio, KV-cache utilization, queue depth) and port `9090`
+  (EPP scheduler metrics) into Google Cloud Managed Service for Prometheus,
+  preserving `llm_model`, `llm_tier`, and `llm_accelerator` labels.
+- **NVIDIA DCGM & Cloud TPU System Metrics**: Collected natively by GKE managed
+  monitoring (`--monitoring=SYSTEM,DCGM,TPU`) into Cloud Monitoring without an
+  extra DaemonSet, providing GPU utilization/VRAM/tensor-pipe metrics
+  (`DCGM_FI_DEV_*`) and TPU duty cycle/HBM metrics alongside vLLM telemetry.
+
 ## Validation & Deployment
 
 1. Configure the target namespace in `manifests/base/configmap-runtime.yaml`

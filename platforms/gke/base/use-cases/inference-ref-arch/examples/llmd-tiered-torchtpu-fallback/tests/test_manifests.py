@@ -314,6 +314,32 @@ class TestTieredLlmServingManifests(unittest.TestCase):
         )
         self.assertEqual(agent_policy["spec"]["snapshotScope"], "whole-pod")
 
+    def test_gmp_pod_monitoring_for_vllm_and_epp(self) -> None:
+        pm_docs = _load_yaml_docs(
+            [SERVING_DIR / "manifests/monitoring/pod-monitoring.yaml"]
+        )
+        self.assertEqual(len(pm_docs), 2)
+        by_name = {doc["metadata"]["name"]: doc for doc in pm_docs}
+        self.assertIn("vllm-serving-pod-monitoring", by_name)
+        self.assertIn("epp-scheduler-pod-monitoring", by_name)
+
+        vllm_pm = by_name["vllm-serving-pod-monitoring"]
+        self.assertEqual(vllm_pm["apiVersion"], "monitoring.googleapis.com/v1")
+        self.assertEqual(vllm_pm["kind"], "PodMonitoring")
+        self.assertEqual(
+            vllm_pm["spec"]["selector"]["matchLabels"], {"llm-d.ai/role": "decode"}
+        )
+        self.assertEqual(vllm_pm["spec"]["endpoints"][0]["port"], "http")
+        self.assertEqual(vllm_pm["spec"]["endpoints"][0]["path"], "/metrics")
+
+        epp_pm = by_name["epp-scheduler-pod-monitoring"]
+        self.assertEqual(
+            epp_pm["spec"]["selector"]["matchLabels"],
+            {"app.kubernetes.io/component": "endpoint-picker"},
+        )
+        self.assertEqual(epp_pm["spec"]["endpoints"][0]["port"], "metrics")
+        self.assertEqual(epp_pm["spec"]["endpoints"][0]["path"], "/metrics")
+
     @unittest.skipUnless(shutil.which("kubectl"), "kubectl not available")
     def test_kustomize_renders_default_and_custom_namespaces(self) -> None:
         serving_docs = _kustomize_render(SERVING_DIR)

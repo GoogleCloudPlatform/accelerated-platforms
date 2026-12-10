@@ -14,11 +14,13 @@
 """OpenAI-compatible Adaptive Model Router fronting GKE Inference Gateway."""
 
 import http.client
+import io
 import json
 import os
 import threading
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from collections import Counter
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -51,6 +53,9 @@ FAST_MODEL = os.environ.get("FAST_MODEL", "google/gemma-4-31b-it")
 GEMINI_DECISIONS_API_URL = os.environ.get("GEMINI_DECISIONS_API_URL", "").strip()
 LISTEN_PORT = int(os.environ.get("PORT", "8080"))
 UPSTREAM_TIMEOUT_SECONDS = int(os.environ.get("UPSTREAM_TIMEOUT_SECONDS", "3600"))
+UPSTREAM_CONNECT_TIMEOUT_SECONDS = float(
+    os.environ.get("UPSTREAM_CONNECT_TIMEOUT_SECONDS", "5")
+)
 CB_FAILURE_THRESHOLD = int(os.environ.get("CB_FAILURE_THRESHOLD", "3"))
 CB_COOLDOWN_SECONDS = float(os.environ.get("CB_COOLDOWN_SECONDS", "30"))
 STREAM_CHUNK_SIZE = 8192
@@ -172,13 +177,38 @@ DIRECT_OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 def _open_upstream(
     gateway_url: str, path: str, body: bytes, headers: dict[str, str], timeout: int
 ) -> http.client.HTTPResponse:
-    req = urllib.request.Request(
-        f"{gateway_url}{path}",
-        data=body,
-        headers=headers,
-        method="POST",
+    parsed = urllib.parse.urlsplit(gateway_url)
+    host = parsed.hostname or "127.0.0.1"
+    port = parsed.port or (443 if parsed.scheme == "https" else 80)
+    conn_cls = (
+        http.client.HTTPSConnection
+        if parsed.scheme == "https"
+        else http.client.HTTPConnection
     )
-    return DIRECT_OPENER.open(req, timeout=timeout)
+    conn = conn_cls(host, port, timeout=UPSTREAM_CONNECT_TIMEOUT_SECONDS)
+    try:
+        conn.connect()
+        if conn.sock is not None:
+            conn.sock.settimeout(timeout)
+        conn.request("POST", path, body=body, headers=headers)
+        resp = conn.getresponse()
+        if resp.status >= 400:
+            err_body = resp.read()
+            err_hdrs = resp.headers
+            status = resp.status
+            reason = resp.reason
+            conn.close()
+            raise urllib.error.HTTPError(
+                f"{gateway_url}{path}",
+                status,
+                reason,
+                err_hdrs,
+                io.BytesIO(err_body),
+            )
+        return resp
+    except Exception:
+        conn.close()
+        raise
 
 
 class RouterHandler(BaseHTTPRequestHandler):

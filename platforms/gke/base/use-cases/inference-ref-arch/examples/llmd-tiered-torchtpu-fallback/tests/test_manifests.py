@@ -38,10 +38,10 @@ STRICT_TPU_CCC_FILES = [
     CCC_DIR / "tpu/v6e/custom-compute-tpu-v6e-2x4-strict.yaml",
     CCC_DIR / "tpu/v6e/custom-compute-tpu-v6e-2x2-strict.yaml",
 ]
-# GPU fallback pools: the shared RTX PRO 6000 classes already in core.
+# GPU fallback pools: NVIDIA A100 80GB ComputeClasses.
 GPU_FALLBACK_CCC_FILES = [
-    CCC_DIR / "gpu/rtx-pro-6000-96gb/custom-compute-gpu-rtx-pro-6000-96gb-x1.yaml",
-    CCC_DIR / "gpu/rtx-pro-6000-96gb/custom-compute-gpu-rtx-pro-6000-96gb-x8.yaml",
+    CCC_DIR / "gpu/a100-80gb/custom-compute-gpu-a100-80gb-x1.yaml",
+    CCC_DIR / "gpu/a100-80gb/custom-compute-gpu-a100-80gb-x8.yaml",
 ]
 CCC_FILES = STRICT_TPU_CCC_FILES + GPU_FALLBACK_CCC_FILES
 
@@ -129,8 +129,8 @@ class TestTieredLlmServingManifests(unittest.TestCase):
             {
                 "tpu-v6e-2x4-strict",
                 "tpu-v6e-2x2-strict",
-                "gpu-rtx-pro-6000-96gb-x1",
-                "gpu-rtx-pro-6000-96gb-x8",
+                "gpu-a100-80gb-x1",
+                "gpu-a100-80gb-x8",
             },
         )
 
@@ -440,7 +440,7 @@ class TestTieredLlmServingManifests(unittest.TestCase):
                     self.assertEqual(doc["subjects"][0]["namespace"], "custom-llm-ns")
 
             # Verify model-server ingress NetworkPolicy selects all leaders & workers,
-            # allows unrestricted pod-to-pod traffic, and parameterizes proxy CIDR
+            # allows unrestricted pod-to-pod traffic, and takes the proxy CIDR from config
             model_nps = [
                 d
                 for d in serving_docs

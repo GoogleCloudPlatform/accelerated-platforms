@@ -44,7 +44,7 @@ spec:
       runtimeClassName: gvisor
       serviceAccountName: llm-inference-sa
       nodeSelector:
-        cloud.google.com/compute-class: gpu-rtx-pro-6000-96gb-x1
+        cloud.google.com/compute-class: gpu-a100-80gb-x1
       containers:
         - name: inference-server
           image: docker.io/vllm/vllm-openai:v0.35.0
@@ -62,8 +62,7 @@ spec:
                 --host=0.0.0.0 \
                 --port=8000 \
                 --tensor-parallel-size=1 \
-                --quantization=fp8 \
-                --kv-cache-dtype=fp8 \
+                --dtype=bfloat16 \
                 --enable-prefix-caching \
                 --max-model-len=16384 \
                 --gpu-memory-utilization=0.92 \
@@ -94,12 +93,12 @@ spec:
               protocol: TCP
           resources:
             requests:
-              cpu: "24"
+              cpu: "8"
               ephemeral-storage: "30Gi"
-              memory: 128Gi
+              memory: 120Gi
               nvidia.com/gpu: "1"
             limits:
-              memory: 128Gi
+              memory: 120Gi
               nvidia.com/gpu: "1"
           startupProbe:
             httpGet:

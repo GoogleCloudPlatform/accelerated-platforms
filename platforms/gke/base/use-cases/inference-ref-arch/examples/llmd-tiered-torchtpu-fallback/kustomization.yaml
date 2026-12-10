@@ -23,10 +23,65 @@ configMapGenerator:
     behavior: merge
     envs:
       - runtime.env
+    files:
+      - hf-token-secrets.yaml
     options:
       disableNameSuffixHash: true
 
 replacements:
+  - source:
+      kind: ConfigMap
+      name: llm-runtime-config
+      fieldPath: data.[hf-token-secrets.yaml]
+    targets:
+      - select:
+          kind: SecretProviderClass
+          name: hf-token-spc
+        fieldPaths:
+          - spec.parameters.secrets
+  - source:
+      kind: ConfigMap
+      name: llm-runtime-config
+      fieldPath: data.MODEL_BUCKET_NAME
+    targets:
+      - select:
+          kind: Deployment
+          name: gemma4-31b-gpu-fallback
+        fieldPaths:
+          - spec.template.spec.volumes.[name=model-weights].csi.volumeAttributes.bucketName
+      - select:
+          kind: LeaderWorkerSet
+          name: deepseek-v4-pro-gpu-fallback
+        fieldPaths:
+          - spec.leaderWorkerTemplate.leaderTemplate.spec.volumes.[name=model-weights].csi.volumeAttributes.bucketName
+          - spec.leaderWorkerTemplate.workerTemplate.spec.volumes.[name=model-weights].csi.volumeAttributes.bucketName
+      - select:
+          kind: LeaderWorkerSet
+          name: deepseek-v4-pro-tpu-v6e
+        fieldPaths:
+          - spec.leaderWorkerTemplate.leaderTemplate.spec.volumes.[name=model-weights].csi.volumeAttributes.bucketName
+          - spec.leaderWorkerTemplate.workerTemplate.spec.volumes.[name=model-weights].csi.volumeAttributes.bucketName
+      - select:
+          kind: LeaderWorkerSet
+          name: gemma4-31b-tpu-v6e
+        fieldPaths:
+          - spec.leaderWorkerTemplate.workerTemplate.spec.volumes.[name=model-weights].csi.volumeAttributes.bucketName
+  - source:
+      kind: ConfigMap
+      name: llm-runtime-config
+      fieldPath: data.PALLAS_CACHE_BUCKET_NAME
+    targets:
+      - select:
+          kind: LeaderWorkerSet
+          name: deepseek-v4-pro-tpu-v6e
+        fieldPaths:
+          - spec.leaderWorkerTemplate.leaderTemplate.spec.volumes.[name=pallas-cache].csi.volumeAttributes.bucketName
+          - spec.leaderWorkerTemplate.workerTemplate.spec.volumes.[name=pallas-cache].csi.volumeAttributes.bucketName
+      - select:
+          kind: LeaderWorkerSet
+          name: gemma4-31b-tpu-v6e
+        fieldPaths:
+          - spec.leaderWorkerTemplate.workerTemplate.spec.volumes.[name=pallas-cache].csi.volumeAttributes.bucketName
   - source:
       kind: ConfigMap
       name: llm-runtime-config

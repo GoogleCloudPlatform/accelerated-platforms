@@ -59,6 +59,15 @@ VLLM_SNAPSHOTS_BUCKET_NAME=${TF_VLLM_SNAPS_BUCKET}
 EOF
 fi
 
+if [ -n "${huggingface_secret_manager_project_id:-}" ] && [ -n "${huggingface_hub_access_token_read_secret_manager_secret_name:-}" ]; then
+  cat >"${MY_PATH}/../../examples/llmd-tiered-torchtpu-fallback/hf-token-secrets.yaml" <<EOF
+- resourceName: "projects/${huggingface_secret_manager_project_id}/secrets/${huggingface_hub_access_token_read_secret_manager_secret_name}/versions/latest"
+  path: "token"
+- resourceName: "projects/${huggingface_secret_manager_project_id}/secrets/${huggingface_hub_access_token_read_secret_manager_secret_name}/versions/latest"
+  path: "HF_TOKEN"
+EOF
+fi
+
 if [ -n "${TF_AGENT_SNAPS_BUCKET}" ]; then
   cat >"${MY_PATH}/../../../agentic-ref-arch/kubernetes-manifests/agent-substrate-isolation/namespace.env" <<EOF
 AGENT_SUBSTRATE_NAMESPACE=${ira_agent_substrate_namespace_name:-agent-substrate}

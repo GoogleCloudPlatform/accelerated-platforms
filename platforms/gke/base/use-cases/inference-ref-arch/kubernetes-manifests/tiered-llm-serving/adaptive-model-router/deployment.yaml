@@ -1,0 +1,103 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: adaptive-model-router
+  namespace: replaced-by-kustomize
+  labels:
+    app.kubernetes.io/name: adaptive-model-router
+    app.kubernetes.io/part-of: llmd-tiered-torchtpu-fallback
+    app.kubernetes.io/component: adaptive-model-router
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: adaptive-model-router
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: adaptive-model-router
+        app.kubernetes.io/part-of: llmd-tiered-torchtpu-fallback
+        app.kubernetes.io/component: adaptive-model-router
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: router
+          image: python:3.12.10-slim
+          command: ["python3", "/app/router.py"]
+          env:
+            - name: PORT
+              value: "8080"
+            - name: INFERENCE_GATEWAY_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: tiered-deployment
+                  key: INFERENCE_GATEWAY_URL
+            - name: REASONING_MODEL
+              valueFrom:
+                configMapKeyRef:
+                  name: tiered-deployment
+                  key: REASONING_MODEL
+            - name: FAST_MODEL
+              valueFrom:
+                configMapKeyRef:
+                  name: tiered-deployment
+                  key: FAST_MODEL
+            - name: GEMINI_DECISIONS_API_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: tiered-deployment
+                  key: GEMINI_DECISIONS_API_URL
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            initialDelaySeconds: 10
+            periodSeconds: 15
+          resources:
+            requests:
+              cpu: "250m"
+              memory: "256Mi"
+            limits:
+              cpu: "500m"
+              memory: "512Mi"
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: router-code
+              mountPath: /app
+              readOnly: true
+      volumes:
+        - name: router-code
+          configMap:
+            name: adaptive-model-router-code

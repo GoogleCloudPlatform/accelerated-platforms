@@ -1,0 +1,222 @@
+{
+  "displayName": "Tiered LLM Serving & Agent Substrate (${cluster_name})",
+  "mosaicLayout": {
+    "columns": 12,
+    "tiles": [
+      {
+        "xPos": 0,
+        "yPos": 0,
+        "width": 6,
+        "height": 4,
+        "widget": {
+          "title": "vLLM P95 Time to First Token (TTFT)",
+          "xyChart": {
+            "dataSets": [
+              {
+                "plotType": "LINE",
+                "timeSeriesQuery": {
+                  "prometheusQuery": "histogram_quantile(0.95, sum(rate(vllm:time_to_first_token_seconds_bucket{cluster=\"${cluster_name}\", namespace=\"${inference_namespace}\"}[5m])) by (le, llm_model, llm_accelerator))"
+                }
+              }
+            ]
+          }
+        }
+      },
+      {
+        "xPos": 6,
+        "yPos": 0,
+        "width": 6,
+        "height": 4,
+        "widget": {
+          "title": "vLLM P95 Time Per Output Token (TPOT)",
+          "xyChart": {
+            "dataSets": [
+              {
+                "plotType": "LINE",
+                "timeSeriesQuery": {
+                  "prometheusQuery": "histogram_quantile(0.95, sum(rate(vllm:time_per_output_token_seconds_bucket{cluster=\"${cluster_name}\", namespace=\"${inference_namespace}\"}[5m])) by (le, llm_model, llm_accelerator))"
+                }
+              }
+            ]
+          }
+        }
+      },
+      {
+        "xPos": 0,
+        "yPos": 4,
+        "width": 6,
+        "height": 4,
+        "widget": {
+          "title": "vLLM Token Throughput (tok/s)",
+          "xyChart": {
+            "dataSets": [
+              {
+                "plotType": "LINE",
+                "timeSeriesQuery": {
+                  "prometheusQuery": "sum(rate(vllm:generation_tokens_total{cluster=\"${cluster_name}\", namespace=\"${inference_namespace}\"}[1m])) by (llm_model, llm_accelerator)"
+                }
+              },
+              {
+                "plotType": "LINE",
+                "timeSeriesQuery": {
+                  "prometheusQuery": "sum(rate(vllm:prompt_tokens_total{cluster=\"${cluster_name}\", namespace=\"${inference_namespace}\"}[1m])) by (llm_model, llm_accelerator)"
+                }
+              }
+            ]
+          }
+        }
+      },
+      {
+        "xPos": 6,
+        "yPos": 4,
+        "width": 6,
+        "height": 4,
+        "widget": {
+          "title": "vLLM KV-Cache Utilization & Waiting Queue",
+          "xyChart": {
+            "dataSets": [
+              {
+                "plotType": "LINE",
+                "timeSeriesQuery": {
+                  "prometheusQuery": "avg(vllm:kv_cache_usage_perc{cluster=\"${cluster_name}\", namespace=\"${inference_namespace}\"}) by (llm_model, llm_accelerator)"
+                }
+              },
+              {
+                "plotType": "LINE",
+                "timeSeriesQuery": {
+                  "prometheusQuery": "sum(vllm:num_requests_waiting{cluster=\"${cluster_name}\", namespace=\"${inference_namespace}\"}) by (llm_model, llm_accelerator)"
+                }
+              }
+            ]
+          }
+        }
+      },
+      {
+        "xPos": 0,
+        "yPos": 8,
+        "width": 6,
+        "height": 4,
+        "widget": {
+          "title": "Adaptive Model Router Decisions (req/s)",
+          "xyChart": {
+            "dataSets": [
+              {
+                "plotType": "LINE",
+                "timeSeriesQuery": {
+                  "prometheusQuery": "sum(rate(adaptive_router_requests_total{cluster=\"${cluster_name}\", namespace=\"${inference_namespace}\"}[5m])) by (tier, model, reason)"
+                }
+              }
+            ]
+          }
+        }
+      },
+      {
+        "xPos": 6,
+        "yPos": 8,
+        "width": 6,
+        "height": 4,
+        "widget": {
+          "title": "Running Agent Substrate Placeholder Pods (gVisor)",
+          "xyChart": {
+            "dataSets": [
+              {
+                "plotType": "LINE",
+                "timeSeriesQuery": {
+                  "prometheusQuery": "count(kube_pod_status_phase{cluster=\"${cluster_name}\", namespace=\"${agent_namespace}\", phase=\"Running\"})"
+                }
+              }
+            ]
+          }
+        }
+      },
+      {
+        "xPos": 0,
+        "yPos": 12,
+        "width": 6,
+        "height": 4,
+        "widget": {
+          "title": "NVIDIA GPU Utilization (DCGM)",
+          "xyChart": {
+            "dataSets": [
+              {
+                "plotType": "LINE",
+                "timeSeriesQuery": {
+                  "prometheusQuery": "avg(DCGM_FI_DEV_GPU_UTIL{cluster=\"${cluster_name}\", namespace=\"${inference_namespace}\"}) by (pod)"
+                }
+              }
+            ]
+          }
+        }
+      },
+      {
+        "xPos": 6,
+        "yPos": 12,
+        "width": 6,
+        "height": 4,
+        "widget": {
+          "title": "Cloud TPU Duty Cycle",
+          "xyChart": {
+            "dataSets": [
+              {
+                "plotType": "LINE",
+                "timeSeriesQuery": {
+                  "prometheusQuery": "avg(kubernetes_io:container_accelerator_duty_cycle{cluster_name=\"${cluster_name}\", location=\"${location}\", namespace_name=\"${inference_namespace}\"}) by (pod_name)"
+                }
+              }
+            ]
+          }
+        }
+      },
+      {
+        "xPos": 0,
+        "yPos": 16,
+        "width": 6,
+        "height": 4,
+        "widget": {
+          "title": "TPU vs GPU Traffic Split & Fallbacks (req/s)",
+          "xyChart": {
+            "dataSets": [
+              {
+                "plotType": "LINE",
+                "timeSeriesQuery": {
+                  "prometheusQuery": "sum(rate(adaptive_router_requests_total{cluster=\"${cluster_name}\", namespace=\"${inference_namespace}\"}[5m])) by (tier, accelerator)"
+                }
+              },
+              {
+                "plotType": "LINE",
+                "timeSeriesQuery": {
+                  "prometheusQuery": "sum(rate(adaptive_router_fallbacks_total{cluster=\"${cluster_name}\", namespace=\"${inference_namespace}\"}[5m])) by (tier, reason)"
+                }
+              }
+            ]
+          }
+        }
+      },
+      {
+        "xPos": 6,
+        "yPos": 16,
+        "width": 6,
+        "height": 4,
+        "widget": {
+          "title": "EPP Ready Pods & Scheduling Latency (P95)",
+          "xyChart": {
+            "dataSets": [
+              {
+                "plotType": "LINE",
+                "timeSeriesQuery": {
+                  "prometheusQuery": "sum(inference_pool_ready_pods{cluster=\"${cluster_name}\", namespace=\"${inference_namespace}\"}) by (name)"
+                }
+              },
+              {
+                "plotType": "LINE",
+                "timeSeriesQuery": {
+                  "prometheusQuery": "histogram_quantile(0.95, sum(rate(inference_extension_scheduler_e2e_duration_seconds_bucket{cluster=\"${cluster_name}\", namespace=\"${inference_namespace}\"}[5m])) by (le, name))"
+                }
+              }
+            ]
+          }
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,194 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+---
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# Configure the target namespace in one place via manifests/base/configmap-runtime.yaml
+# (data.INFERENCE_NAMESPACE) or override it in a Kustomize overlay.
+configMapGenerator:
+  - name: llm-runtime-config
+    namespace: replaced-by-kustomize
+    behavior: merge
+    envs:
+      - runtime.env
+    files:
+      - hf-token-secrets.yaml
+    options:
+      disableNameSuffixHash: true
+
+replacements:
+  - source:
+      kind: ConfigMap
+      name: llm-runtime-config
+      fieldPath: data.[hf-token-secrets.yaml]
+    targets:
+      - select:
+          kind: SecretProviderClass
+          name: hf-token-spc
+        fieldPaths:
+          - spec.parameters.secrets
+  - source:
+      kind: ConfigMap
+      name: llm-runtime-config
+      fieldPath: data.REASONING_MODEL
+    targets:
+      - select:
+          kind: HTTPRoute
+          name: reasoning-tier-route
+        fieldPaths:
+          - spec.rules.1.matches.1.headers.0.value
+  - source:
+      kind: ConfigMap
+      name: llm-runtime-config
+      fieldPath: data.FAST_MODEL
+    targets:
+      - select:
+          kind: HTTPRoute
+          name: fast-tier-route
+        fieldPaths:
+          - spec.rules.1.matches.1.headers.0.value
+  - source:
+      kind: ConfigMap
+      name: llm-runtime-config
+      fieldPath: data.MODEL_BUCKET_NAME
+    targets:
+      - select:
+          kind: LeaderWorkerSet
+          name: reasoning-tpu-v6e
+        fieldPaths:
+          - spec.leaderWorkerTemplate.leaderTemplate.spec.volumes.[name=model-weights].csi.volumeAttributes.bucketName
+          - spec.leaderWorkerTemplate.workerTemplate.spec.volumes.[name=model-weights].csi.volumeAttributes.bucketName
+      - select:
+          kind: LeaderWorkerSet
+          name: fast-tpu-v6e
+        fieldPaths:
+          - spec.leaderWorkerTemplate.workerTemplate.spec.volumes.[name=model-weights].csi.volumeAttributes.bucketName
+  - source:
+      kind: ConfigMap
+      name: llm-runtime-config
+      fieldPath: data.PALLAS_CACHE_BUCKET_NAME
+    targets:
+      - select:
+          kind: LeaderWorkerSet
+          name: reasoning-tpu-v6e
+        fieldPaths:
+          - spec.leaderWorkerTemplate.leaderTemplate.spec.volumes.[name=pallas-cache].csi.volumeAttributes.bucketName
+          - spec.leaderWorkerTemplate.workerTemplate.spec.volumes.[name=pallas-cache].csi.volumeAttributes.bucketName
+      - select:
+          kind: LeaderWorkerSet
+          name: fast-tpu-v6e
+        fieldPaths:
+          - spec.leaderWorkerTemplate.workerTemplate.spec.volumes.[name=pallas-cache].csi.volumeAttributes.bucketName
+  - source:
+      kind: ConfigMap
+      name: llm-runtime-config
+      fieldPath: data.VLLM_SNAPSHOTS_BUCKET_NAME
+    targets:
+      - select:
+          kind: PodSnapshotStorageConfig
+        fieldPaths:
+          - spec.snapshotStorageConfig.gcs.bucket
+  - source:
+      kind: ConfigMap
+      name: llm-runtime-config
+      fieldPath: data.INFERENCE_NAMESPACE
+    targets:
+      - select:
+          kind: Namespace
+        fieldPaths:
+          - metadata.name
+      - select:
+          kind: ServiceAccount
+        fieldPaths:
+          - metadata.namespace
+      - select:
+          kind: SecretProviderClass
+        fieldPaths:
+          - metadata.namespace
+      - select:
+          kind: ConfigMap
+        fieldPaths:
+          - metadata.namespace
+      - select:
+          kind: Role
+        fieldPaths:
+          - metadata.namespace
+      - select:
+          kind: RoleBinding
+        fieldPaths:
+          - metadata.namespace
+          - subjects.0.namespace
+      - select:
+          kind: Deployment
+        fieldPaths:
+          - metadata.namespace
+      - select:
+          kind: Service
+        fieldPaths:
+          - metadata.namespace
+      - select:
+          kind: LeaderWorkerSet
+        fieldPaths:
+          - metadata.namespace
+      - select:
+          kind: Gateway
+        fieldPaths:
+          - metadata.namespace
+      - select:
+          kind: HTTPRoute
+        fieldPaths:
+          - metadata.namespace
+      - select:
+          kind: InferencePool
+        fieldPaths:
+          - metadata.namespace
+      - select:
+          kind: GCPBackendPolicy
+        fieldPaths:
+          - metadata.namespace
+      - select:
+          kind: PodSnapshotPolicy
+        fieldPaths:
+          - metadata.namespace
+      - select:
+          kind: PodMonitoring
+        fieldPaths:
+          - metadata.namespace
+      - select:
+          kind: PodDisruptionBudget
+        fieldPaths:
+          - metadata.namespace
+      - select:
+          kind: NetworkPolicy
+        fieldPaths:
+          - metadata.namespace
+  - source:
+      kind: ConfigMap
+      name: llm-runtime-config
+      fieldPath: data.PROXY_SUBNET_CIDR
+    targets:
+      - select:
+          kind: NetworkPolicy
+          name: llm-model-servers-ingress
+        fieldPaths:
+          - spec.ingress.1.from.0.ipBlock.cidr
+
+resources:
+  - manifests/base
+  - manifests/reasoning
+  - manifests/fast
+  - manifests/gateway
+  - manifests/podsnapshot
+  - manifests/monitoring

@@ -19,6 +19,7 @@ resources:
   - gateway.yaml
   - epp-deployments.yaml
   - inferencepools.yaml
+  - healthcheck-policies.yaml
   - httproutes.yaml
   - pdb.yaml
   - networkpolicy.yaml

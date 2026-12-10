@@ -159,6 +159,10 @@ replacements:
         fieldPaths:
           - metadata.namespace
       - select:
+          kind: HealthCheckPolicy
+        fieldPaths:
+          - metadata.namespace
+      - select:
           kind: PodSnapshotPolicy
         fieldPaths:
           - metadata.namespace

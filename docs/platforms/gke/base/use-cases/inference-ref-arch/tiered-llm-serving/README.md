@@ -201,7 +201,8 @@ your Cloud Storage bucket and mounted via GCS FUSE.
 
 ## Deploy the Kubernetes manifests via Kustomize
 
-Configure `base/deployment.env` from Terraform outputs and deploy all
+Export the deployment variables from Terraform outputs, generate the Kustomize
+`.env` and secret config files with `configure_deployment.sh`, and deploy all
 pre-rendered Kubernetes manifests with Kustomize:
 
 - Source the environment configuration.
@@ -210,7 +211,72 @@ pre-rendered Kubernetes manifests with Kustomize:
   source "${ACP_REPO_DIR}/platforms/gke/base/use-cases/inference-ref-arch/terraform/_shared_config/scripts/set_environment_variables.sh"
   ```
 
-- Generate `base/deployment.env` from shared configuration.
+- Set the Terraform directory.
+
+  ```shell
+  export TF_DIR="${ACP_REPO_DIR}/platforms/gke/base/use-cases/inference-ref-arch/examples/llmd-tiered-torchtpu-fallback/terraform"
+  ```
+
+- Export the target namespaces and service account.
+
+  ```shell
+  export ira_tiered_kubernetes_namespace_name="llm-inference"
+  ```
+
+  ```shell
+  export ira_tiered_kubernetes_service_account_name="llm-inference-sa"
+  ```
+
+  ```shell
+  export ira_agent_substrate_namespace_name="agent-substrate"
+  ```
+
+- Export the model IDs and optional Gemini Decisions API URL.
+
+  ```shell
+  export ira_tiered_deepseek_model_id="deepseek-ai/DeepSeek-V4-Pro"
+  ```
+
+  ```shell
+  export ira_tiered_gemma4_model_id="google/gemma-4-31b-it"
+  ```
+
+  ```shell
+  export ira_tiered_gemini_decisions_api_url=""
+  ```
+
+- Export the Terraform outputs for the internal gateway, external gateway, and
+  buckets.
+
+  ```shell
+  export ira_tiered_inference_gateway_url="http://$(terraform -chdir="${TF_DIR}" output -raw internal_gateway_ip)"
+  ```
+
+  ```shell
+  export ira_tiered_external_gateway_address_name="$(terraform -chdir="${TF_DIR}" output -raw external_gateway_address_name)"
+  ```
+
+  ```shell
+  export ira_tiered_external_gateway_ssl_cert_name="$(terraform -chdir="${TF_DIR}" output -raw external_gateway_ssl_cert_name)"
+  ```
+
+  ```shell
+  export ira_tiered_external_gateway_hostname="$(terraform -chdir="${TF_DIR}" output -raw external_gateway_hostname)"
+  ```
+
+  ```shell
+  export ira_tiered_pallas_bucket_name="$(terraform -chdir="${TF_DIR}" output -raw pallas_cache_bucket_name)"
+  ```
+
+  ```shell
+  export ira_tiered_vllm_snapshots_bucket_name="$(terraform -chdir="${TF_DIR}" output -raw vllm_snapshots_bucket_name)"
+  ```
+
+  ```shell
+  export ira_tiered_agent_snapshots_bucket_name="$(terraform -chdir="${TF_DIR}" output -raw agent_snapshots_bucket_name)"
+  ```
+
+- Generate the Kustomize configuration files from templates.
 
   ```shell
   "${ACP_REPO_DIR}/platforms/gke/base/use-cases/inference-ref-arch/kubernetes-manifests/tiered-llm-serving/configure_deployment.sh"

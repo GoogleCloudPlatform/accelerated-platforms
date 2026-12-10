@@ -108,10 +108,10 @@ spec:
             resources:
               requests:
                 cpu: "32"
-                memory: 256Gi
+                memory: 512Gi
                 google.com/tpu: "4"
               limits:
-                memory: 256Gi
+                memory: 512Gi
                 google.com/tpu: "4"
             startupProbe:
               httpGet:
@@ -155,7 +155,7 @@ spec:
               driver: gcsfuse.csi.storage.gke.io
               volumeAttributes:
                 bucketName: PROJECT_ID-llm-model-weights
-                mountOptions: metadata-cache:ttl-secs:-1,metadata-cache:stat-cache-max-size-mb:-1,metadata-cache:type-cache-max-size-mb:-1,metadata-cache:negative-ttl-secs:0,file-cache:max-size-mb:-1,file-cache:cache-file-for-range-read:true,file-cache:enable-parallel-downloads:true,implicit-dirs,file-system:kernel-list-cache-ttl-secs:-1
+                mountOptions: metadata-cache:ttl-secs:-1,metadata-cache:stat-cache-max-size-mb:-1,metadata-cache:type-cache-max-size-mb:-1,metadata-cache:negative-ttl-secs:0,file-cache:max-size-mb:16384,file-cache:cache-file-for-range-read:true,file-cache:enable-parallel-downloads:true,implicit-dirs,file-system:kernel-list-cache-ttl-secs:-1
                 skipCSIBucketAccessCheck: "true"
           - name: pallas-cache
             csi:
@@ -248,10 +248,10 @@ spec:
             resources:
               requests:
                 cpu: "32"
-                memory: 256Gi
+                memory: 512Gi
                 google.com/tpu: "4"
               limits:
-                memory: 256Gi
+                memory: 512Gi
                 google.com/tpu: "4"
             volumeMounts:
               - name: model-weights
@@ -270,7 +270,7 @@ spec:
               driver: gcsfuse.csi.storage.gke.io
               volumeAttributes:
                 bucketName: PROJECT_ID-llm-model-weights
-                mountOptions: metadata-cache:ttl-secs:-1,metadata-cache:stat-cache-max-size-mb:-1,metadata-cache:type-cache-max-size-mb:-1,metadata-cache:negative-ttl-secs:0,file-cache:max-size-mb:-1,file-cache:cache-file-for-range-read:true,file-cache:enable-parallel-downloads:true,implicit-dirs,file-system:kernel-list-cache-ttl-secs:-1
+                mountOptions: metadata-cache:ttl-secs:-1,metadata-cache:stat-cache-max-size-mb:-1,metadata-cache:type-cache-max-size-mb:-1,metadata-cache:negative-ttl-secs:0,file-cache:max-size-mb:16384,file-cache:cache-file-for-range-read:true,file-cache:enable-parallel-downloads:true,implicit-dirs,file-system:kernel-list-cache-ttl-secs:-1
                 skipCSIBucketAccessCheck: "true"
           - name: pallas-cache
             csi:

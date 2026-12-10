@@ -20,3 +20,5 @@ resources:
   - epp-deployments.yaml
   - inferencepools.yaml
   - httproutes.yaml
+  - pdb.yaml
+  - networkpolicy.yaml

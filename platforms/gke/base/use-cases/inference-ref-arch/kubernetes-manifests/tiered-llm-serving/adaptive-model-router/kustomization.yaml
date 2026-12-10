@@ -45,9 +45,29 @@ replacements:
           - metadata.namespace
         select:
           kind: PodMonitoring
+      - fieldPaths:
+          - metadata.namespace
+        select:
+          kind: PodDisruptionBudget
+      - fieldPaths:
+          - metadata.namespace
+        select:
+          kind: NetworkPolicy
+  - source:
+      fieldPath: data.AGENT_SUBSTRATE_NAMESPACE
+      kind: ConfigMap
+      name: tiered-deployment
+    targets:
+      - fieldPaths:
+          - spec.ingress.0.from.0.namespaceSelector.matchLabels.[kubernetes.io/metadata.name]
+        select:
+          kind: NetworkPolicy
+          name: adaptive-model-router-ingress
 
 resources:
   - ../base
   - deployment.yaml
   - service.yaml
   - pod-monitoring.yaml
+  - pdb.yaml
+  - networkpolicy.yaml

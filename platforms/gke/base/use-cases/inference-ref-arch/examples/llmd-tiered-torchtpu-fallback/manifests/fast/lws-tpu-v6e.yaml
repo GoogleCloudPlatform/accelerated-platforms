@@ -70,7 +70,7 @@ spec:
                   --block-size=256 \
                   --attention-backend=CUSTOM \
                   --enable-prefix-caching \
-                  --max-model-len=32768 \
+                  --max-model-len=16384 \
                   --max-num-batched-tokens=4096 \
                   --gpu-memory-utilization=0.95 \
                   --disable-log-requests

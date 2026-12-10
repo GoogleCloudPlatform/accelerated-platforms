@@ -42,10 +42,8 @@ spec:
           llm-d.ai/accelerator: gpu
           llm-d.ai/role: decode
           llm-d.ai/lws-role: leader
-          llm-d.ai/pod-snapshot: enabled
       spec:
         enableServiceLinks: false
-        runtimeClassName: gvisor
         serviceAccountName: llm-inference-sa
         nodeSelector:
           cloud.google.com/compute-class: gpu-h100-80gb-high-x8-strict
@@ -61,7 +59,7 @@ spec:
                 export HF_TOKEN="$(cat /var/secrets/hf-token/HF_TOKEN 2>/dev/null || true)"
                 python3 -c "import runai_model_streamer" 2>/dev/null || pip install --no-cache-dir "runai-model-streamer[gcs]==0.17.1"
                 ray start --head --port=6379 --disable-usage-stats
-                vllm serve "gs://${MODEL_BUCKET_NAME}/${REASONING_MODEL,,}" \
+                exec vllm serve "gs://${MODEL_BUCKET_NAME}/${REASONING_MODEL,,}" \
                   --served-model-name="${REASONING_MODEL}" \
                   --load-format=runai_streamer \
                   --model-loader-extra-config='{"distributed":true}' \
@@ -74,17 +72,7 @@ spec:
                   --trust-remote-code \
                   --max-model-len=32768 \
                   --gpu-memory-utilization=0.92 \
-                  --disable-log-requests &
-                VLLM_PID=$!
-                trap 'kill -TERM "${VLLM_PID}" 2>/dev/null; wait "${VLLM_PID}"; exit $?' TERM INT
-                if [ -e /proc/gvisor/checkpoint ]; then
-                  until python3 -c 'import urllib.request; urllib.request.urlopen("http://127.0.0.1:8000/health", timeout=5)' 2>/dev/null; do
-                    kill -0 "${VLLM_PID}" 2>/dev/null || { wait "${VLLM_PID}"; exit $?; }
-                    sleep 2
-                  done
-                  echo 1 > /proc/gvisor/checkpoint || true
-                fi
-                wait "${VLLM_PID}"
+                  --disable-log-requests
             envFrom:
               - configMapRef:
                   name: llm-runtime-config

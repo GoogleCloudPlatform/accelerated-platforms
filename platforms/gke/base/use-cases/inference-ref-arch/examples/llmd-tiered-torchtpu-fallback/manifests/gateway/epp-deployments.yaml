@@ -106,7 +106,7 @@ metadata:
     app.kubernetes.io/part-of: llmd-tiered-torchtpu-fallback
     app.kubernetes.io/component: endpoint-picker
 spec:
-  replicas: 1
+  replicas: 2
   selector:
     matchLabels:
       app: reasoning-tpu-epp
@@ -205,7 +205,7 @@ metadata:
     app.kubernetes.io/part-of: llmd-tiered-torchtpu-fallback
     app.kubernetes.io/component: endpoint-picker
 spec:
-  replicas: 1
+  replicas: 2
   selector:
     matchLabels:
       app: reasoning-gpu-epp
@@ -304,7 +304,7 @@ metadata:
     app.kubernetes.io/part-of: llmd-tiered-torchtpu-fallback
     app.kubernetes.io/component: endpoint-picker
 spec:
-  replicas: 1
+  replicas: 2
   selector:
     matchLabels:
       app: fast-tpu-epp
@@ -403,7 +403,7 @@ metadata:
     app.kubernetes.io/part-of: llmd-tiered-torchtpu-fallback
     app.kubernetes.io/component: endpoint-picker
 spec:
-  replicas: 1
+  replicas: 2
   selector:
     matchLabels:
       app: fast-gpu-epp

@@ -166,6 +166,14 @@ replacements:
           kind: PodMonitoring
         fieldPaths:
           - metadata.namespace
+      - select:
+          kind: PodDisruptionBudget
+        fieldPaths:
+          - metadata.namespace
+      - select:
+          kind: NetworkPolicy
+        fieldPaths:
+          - metadata.namespace
 
 resources:
   - manifests/base

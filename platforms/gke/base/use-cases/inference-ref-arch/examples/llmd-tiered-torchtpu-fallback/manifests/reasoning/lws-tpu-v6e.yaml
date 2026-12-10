@@ -17,6 +17,8 @@ kind: LeaderWorkerSet
 metadata:
   name: reasoning-tpu-v6e
   namespace: replaced-by-kustomize
+  annotations:
+    leaderworkerset.sigs.k8s.io/exclusive-topology: cloud.google.com/gke-nodepool
   labels:
     app.kubernetes.io/name: reasoning-tpu-v6e
     app.kubernetes.io/part-of: llmd-tiered-torchtpu-fallback
@@ -31,7 +33,7 @@ spec:
       maxUnavailable: 1
       maxSurge: 0
   leaderWorkerTemplate:
-    size: 2
+    size: 8
     restartPolicy: RecreateGroupOnPodRestart
     leaderTemplate:
       metadata:
@@ -50,9 +52,9 @@ spec:
       spec:
         serviceAccountName: llm-inference-sa
         nodeSelector:
-          cloud.google.com/compute-class: tpu-v6e-2x4-strict
+          cloud.google.com/compute-class: tpu-v6e-4x8-strict
           cloud.google.com/gke-tpu-accelerator: tpu-v6e-slice
-          cloud.google.com/gke-tpu-topology: 2x4
+          cloud.google.com/gke-tpu-topology: 4x8
         containers:
           - name: inference-server
             image: docker.io/vllm/vllm-torchtpu:v0.34.0
@@ -63,14 +65,18 @@ spec:
               - |
                 set -euo pipefail
                 export HF_TOKEN="$(cat /var/secrets/hf-token/HF_TOKEN 2>/dev/null || true)"
-                ray start --head --port=6379 --disable-usage-stats
                 exec vllm serve "/gcs/${REASONING_MODEL,,}" \
                   --served-model-name="${REASONING_MODEL}" \
                   --host=0.0.0.0 \
                   --port=8000 \
-                  --tensor-parallel-size=8 \
-                  --pipeline-parallel-size=2 \
-                  --distributed-executor-backend=ray \
+                  --tensor-parallel-size=4 \
+                  --data-parallel-size=8 \
+                  --data-parallel-size-local=1 \
+                  --data-parallel-start-rank=0 \
+                  --data-parallel-address="${LWS_LEADER_ADDRESS}" \
+                  --data-parallel-rpc-port=13345 \
+                  --enable-expert-parallel \
+                  --distributed-executor-backend=mp \
                   --block-size=256 \
                   --attention-backend=CUSTOM \
                   --enable-prefix-caching \
@@ -96,17 +102,17 @@ spec:
               - name: http
                 containerPort: 8000
                 protocol: TCP
-              - name: ray-gcs
-                containerPort: 6379
+              - name: dp-rpc
+                containerPort: 13345
                 protocol: TCP
             resources:
               requests:
-                cpu: "64"
+                cpu: "32"
                 memory: 256Gi
-                google.com/tpu: "8"
+                google.com/tpu: "4"
               limits:
                 memory: 256Gi
-                google.com/tpu: "8"
+                google.com/tpu: "4"
             startupProbe:
               httpGet:
                 path: /health
@@ -115,7 +121,7 @@ spec:
               initialDelaySeconds: 60
               periodSeconds: 15
               timeoutSeconds: 5
-              failureThreshold: 120
+              failureThreshold: 360
             readinessProbe:
               httpGet:
                 path: /health
@@ -193,9 +199,9 @@ spec:
       spec:
         serviceAccountName: llm-inference-sa
         nodeSelector:
-          cloud.google.com/compute-class: tpu-v6e-2x4-strict
+          cloud.google.com/compute-class: tpu-v6e-4x8-strict
           cloud.google.com/gke-tpu-accelerator: tpu-v6e-slice
-          cloud.google.com/gke-tpu-topology: 2x4
+          cloud.google.com/gke-tpu-topology: 4x8
         containers:
           - name: inference-worker
             image: docker.io/vllm/vllm-torchtpu:v0.34.0
@@ -206,7 +212,25 @@ spec:
               - |
                 set -euo pipefail
                 export HF_TOKEN="$(cat /var/secrets/hf-token/HF_TOKEN 2>/dev/null || true)"
-                exec ray start --address="${LWS_LEADER_ADDRESS}:6379" --disable-usage-stats --block
+                exec vllm serve "/gcs/${REASONING_MODEL,,}" \
+                  --served-model-name="${REASONING_MODEL}" \
+                  --host=0.0.0.0 \
+                  --port=8000 \
+                  --tensor-parallel-size=4 \
+                  --data-parallel-size=8 \
+                  --data-parallel-size-local=1 \
+                  --data-parallel-start-rank="${LWS_WORKER_INDEX}" \
+                  --data-parallel-address="${LWS_LEADER_ADDRESS}" \
+                  --data-parallel-rpc-port=13345 \
+                  --enable-expert-parallel \
+                  --distributed-executor-backend=mp \
+                  --block-size=256 \
+                  --attention-backend=CUSTOM \
+                  --enable-prefix-caching \
+                  --trust-remote-code \
+                  --max-model-len=32768 \
+                  --gpu-memory-utilization=0.92 \
+                  --disable-log-requests
             envFrom:
               - configMapRef:
                   name: llm-runtime-config
@@ -217,14 +241,18 @@ spec:
                 value: /mnt/pallas-cache
               - name: HF_HOME
                 value: /tmp/huggingface
+              - name: VLLM_HOST_IP
+                valueFrom:
+                  fieldRef:
+                    fieldPath: status.podIP
             resources:
               requests:
-                cpu: "64"
+                cpu: "32"
                 memory: 256Gi
-                google.com/tpu: "8"
+                google.com/tpu: "4"
               limits:
                 memory: 256Gi
-                google.com/tpu: "8"
+                google.com/tpu: "4"
             volumeMounts:
               - name: model-weights
                 mountPath: /gcs

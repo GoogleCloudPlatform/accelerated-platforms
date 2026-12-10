@@ -34,7 +34,7 @@
               {
                 "plotType": "LINE",
                 "timeSeriesQuery": {
-                  "prometheusQuery": "histogram_quantile(0.95, sum(rate(vllm:time_per_output_token_seconds_bucket{cluster=\"${cluster_name}\", namespace=\"${inference_namespace}\"}[5m])) by (le, llm_model, llm_accelerator))"
+                  "prometheusQuery": "histogram_quantile(0.95, sum(rate(vllm:request_time_per_output_token_seconds_bucket{cluster=\"${cluster_name}\", namespace=\"${inference_namespace}\"}[5m])) by (le, llm_model, llm_accelerator))"
                 }
               }
             ]

@@ -30,20 +30,40 @@ export ACP_PLATFORM_USE_CASE_DIR="${ACP_PLATFORM_BASE_DIR}/use-cases/inference-r
 export TF_PLUGIN_CACHE_DIR="${ACP_REPO_DIR}/.terraform.d/plugin-cache"
 export ACP_TEARDOWN_CORE_PLATFORM="${ACP_TEARDOWN_CORE_PLATFORM:-true}"
 
-# 1. Delete Kubernetes resources first so Gateways release reserved IPs and TLS certs
-kubectl delete -k "${ACP_PLATFORM_BASE_DIR}/use-cases/agentic-ref-arch/kubernetes-manifests/agent-substrate-isolation" --ignore-not-found=true || true
-kubectl delete -k "${ACP_PLATFORM_USE_CASE_DIR}/kubernetes-manifests/tiered-llm-serving/external-gateway" --ignore-not-found=true || true
-kubectl delete -k "${ACP_PLATFORM_USE_CASE_DIR}/kubernetes-manifests/tiered-llm-serving/adaptive-model-router" --ignore-not-found=true || true
-kubectl delete -k "${MY_PATH}" --ignore-not-found=true || true
-
-# 2. Destroy Tiered LLM Serving GCP infrastructure
+# 1. Regenerate Kustomize env/config files from Terraform outputs so delete -k renders cleanly
 cd "${MY_PATH}/terraform"
 rm -rf .terraform/
 terraform init
+
+export INFERENCE_KUBERNETES_NAMESPACE="$(terraform output -raw inference_namespace)"
+export INFERENCE_KUBERNETES_SERVICE_ACCOUNT="$(terraform output -raw inference_service_account)"
+export AGENT_SUBSTRATE_NAMESPACE="$(terraform output -raw agent_substrate_namespace)"
+export REASONING_MODEL="$(terraform output -raw reasoning_model)"
+export FAST_MODEL="$(terraform output -raw fast_model)"
+export INTERNAL_GATEWAY_IP="$(terraform output -raw internal_gateway_ip)"
+export INFERENCE_GATEWAY_URL="http://${INTERNAL_GATEWAY_IP}"
+export PROXY_SUBNET_CIDR="$(terraform output -raw proxy_subnet_cidr)"
+export GEMINI_DECISIONS_API_URL="$(terraform output -raw gemini_decisions_api_url)"
+export EXTERNAL_GATEWAY_ADDRESS_NAME="$(terraform output -raw external_gateway_address_name)"
+export EXTERNAL_GATEWAY_SSL_CERT_NAME="$(terraform output -raw external_gateway_ssl_cert_name)"
+export EXTERNAL_GATEWAY_HOSTNAME="$(terraform output -raw external_gateway_hostname)"
+export PALLAS_CACHE_BUCKET_NAME="$(terraform output -raw pallas_cache_bucket_name)"
+export VLLM_SNAPSHOTS_BUCKET_NAME="$(terraform output -raw vllm_snapshots_bucket_name)"
+export AGENT_SNAPSHOTS_BUCKET="$(terraform output -raw agent_snapshots_bucket_name)"
+
+"${ACP_PLATFORM_USE_CASE_DIR}/kubernetes-manifests/tiered-llm-serving/configure_deployment.sh"
+
+# 2. Delete Kubernetes resources first so Gateways release reserved IPs and TLS certs
+kubectl delete -k "${ACP_PLATFORM_BASE_DIR}/use-cases/agentic-ref-arch/kubernetes-manifests/agent-substrate-isolation" --ignore-not-found=true
+kubectl delete -k "${ACP_PLATFORM_USE_CASE_DIR}/kubernetes-manifests/tiered-llm-serving/external-gateway" --ignore-not-found=true
+kubectl delete -k "${ACP_PLATFORM_USE_CASE_DIR}/kubernetes-manifests/tiered-llm-serving/adaptive-model-router" --ignore-not-found=true
+kubectl delete -k "${MY_PATH}" --ignore-not-found=true
+
+# 3. Destroy Tiered LLM Serving GCP infrastructure
 terraform destroy -auto-approve
 rm -rf .terraform/ terraform.tfstate*
 
-# 3. Tear down Inference Reference Architecture if requested
+# 4. Tear down Inference Reference Architecture if requested
 if [ "${ACP_TEARDOWN_CORE_PLATFORM}" = "true" ]; then
   "${ACP_PLATFORM_USE_CASE_DIR}/terraform/teardown-ap.sh"
 else

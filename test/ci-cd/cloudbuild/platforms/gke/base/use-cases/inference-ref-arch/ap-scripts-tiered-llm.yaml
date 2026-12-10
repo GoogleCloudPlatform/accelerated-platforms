@@ -11,6 +11,12 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
+#
+# NOTE: This Cloud Build configuration is intentionally NOT wired to a trigger
+# in test/ci-cd/terraform/cloudbuild/cloudbuild_trigger.tf. Running the full
+# tiered LLM stack in CI holds 24 Cloud TPU v6e chips and 17 NVIDIA RTX PRO
+# 6000 GPUs by default; enabling automated CI execution requires an explicit
+# capacity and budget decision by the repository owners.
 
 options:
   automapSubstitutions: true

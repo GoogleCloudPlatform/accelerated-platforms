@@ -81,10 +81,13 @@ identically on TPU and the RTX PRO 6000 GPU fallback.
 See the full end-to-end guide in
 [docs/platforms/gke/base/use-cases/inference-ref-arch/tiered-llm-serving/README.md](/docs/platforms/gke/base/use-cases/inference-ref-arch/tiered-llm-serving/README.md).
 
-### Option A: Automated Script (`deploy-tiered-llm.sh`)
+### Option A: Automated Infrastructure Script (`deploy-tiered-llm.sh`)
 
 After setting `TF_VAR_iap_domain` (and optional `TF_VAR_reasoning_model` /
-`TF_VAR_fast_model`), run:
+`TF_VAR_fast_model`), run `./deploy-tiered-llm.sh` to provision the GKE
+Autopilot platform and Terraform GCP resources, then follow the guide to export
+Terraform outputs, download the models, run `configure_deployment.sh`, and apply
+the Kustomize overlays:
 
 ```bash
 ./deploy-tiered-llm.sh

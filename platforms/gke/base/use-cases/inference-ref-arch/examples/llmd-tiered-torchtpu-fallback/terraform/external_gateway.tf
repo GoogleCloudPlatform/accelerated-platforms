@@ -57,4 +57,10 @@ resource "google_iap_web_type_compute_iam_member" "iap_domain_accessor" {
   member  = "domain:${var.iap_domain}"
   project = data.google_project.cluster.project_id
   role    = "roles/iap.httpsResourceAccessor"
+
+  condition {
+    description = "Restrict IAP access to the tiered LLM router hostname."
+    expression  = "request.host == \"${local.external_endpoint}\""
+    title       = "tiered_llm_router_host"
+  }
 }

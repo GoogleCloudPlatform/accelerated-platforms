@@ -61,7 +61,7 @@ resource "google_storage_bucket" "agent_snapshots" {
 resource "google_storage_bucket_iam_member" "llm_serving_hf_models" {
   bucket = local.huggingface_hub_models_bucket_name
   member = local.llm_serving_wi_member
-  role   = "roles/storage.objectUser"
+  role   = "roles/storage.objectViewer"
 }
 
 resource "google_storage_bucket_iam_member" "llm_serving_pallas_cache" {

@@ -14,19 +14,7 @@
 
 variable "agent_substrate_namespace" {
   default     = "agent-substrate"
-  description = "Kubernetes namespace for the gVisor Agent Substrate Sandbox Fleet."
-  type        = string
-}
-
-variable "antigravity_actor_replicas" {
-  default     = 1
-  description = "Number of Antigravity Actor sandbox replicas to run in the Agent Substrate fleet."
-  type        = number
-}
-
-variable "antigravity_worktree_storage_size" {
-  default     = "20Gi"
-  description = "PVC storage size for the Antigravity Actor local Git worktree."
+  description = "Kubernetes namespace for the gVisor Agent Substrate placeholder actor."
   type        = string
 }
 
@@ -71,8 +59,8 @@ variable "internal_gateway_address_name" {
   type        = string
 }
 
-variable "router_replicas" {
-  default     = 2
-  description = "Number of Adaptive Model Router replicas."
-  type        = number
+variable "monitoring_notification_channels" {
+  default     = []
+  description = "Optional Cloud Monitoring notification channel resource names for tiered LLM alert policies."
+  type        = list(string)
 }

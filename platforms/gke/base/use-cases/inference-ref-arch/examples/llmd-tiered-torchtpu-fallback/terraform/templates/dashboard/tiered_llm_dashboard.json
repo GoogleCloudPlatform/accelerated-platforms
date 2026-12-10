@@ -141,7 +141,7 @@
               {
                 "plotType": "LINE",
                 "timeSeriesQuery": {
-                  "prometheusQuery": "avg(DCGM_FI_DEV_GPU_UTIL{cluster=\"${cluster_name}\", namespace=\"${inference_namespace}\"}) by (pod)"
+                  "prometheusQuery": "avg(DCGM_FI_DEV_GPU_UTIL{cluster=\"${cluster_name}\", exported_namespace=\"${inference_namespace}\"}) by (exported_pod)"
                 }
               }
             ]

@@ -40,7 +40,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: router
-          image: python:3.12-slim
+          image: python:3.12.10-slim
           command: ["python3", "/app/router.py"]
           env:
             - name: PORT

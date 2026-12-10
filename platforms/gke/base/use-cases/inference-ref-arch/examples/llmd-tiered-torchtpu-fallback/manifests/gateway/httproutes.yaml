@@ -26,11 +26,19 @@ spec:
       kind: Gateway
       name: llm-tiered-inference-gateway
   rules:
-    # Deterministic GPU fallback override (for failover testing or TPU drain)
+    # Deterministic GPU fallback override (used by router retry/circuit breaker or testing)
     - matches:
         - path:
             type: PathPrefix
             value: /v1/chat/completions
+          headers:
+            - name: X-Model-Tier
+              value: reasoning
+            - name: X-Accelerator-Override
+              value: gpu
+        - path:
+            type: PathPrefix
+            value: /v1/completions
           headers:
             - name: X-Model-Tier
               value: reasoning
@@ -41,7 +49,7 @@ spec:
           kind: InferencePool
           name: reasoning-gpu-pool
           weight: 100
-    # Primary Frontier Tier: warm TPU v6e pool with automatic GPU spillover/failover
+    # Primary Reasoning Tier: 100% Cloud TPU v6e pool (failover handled by adaptive-model-router)
     - matches:
         - path:
             type: PathPrefix
@@ -71,11 +79,7 @@ spec:
         - group: inference.networking.k8s.io
           kind: InferencePool
           name: reasoning-tpu-pool
-          weight: 95
-        - group: inference.networking.k8s.io
-          kind: InferencePool
-          name: reasoning-gpu-pool
-          weight: 5
+          weight: 100
 ---
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
@@ -91,11 +95,19 @@ spec:
       kind: Gateway
       name: llm-tiered-inference-gateway
   rules:
-    # Deterministic GPU fallback override (for failover testing or TPU drain)
+    # Deterministic GPU fallback override (used by router retry/circuit breaker or testing)
     - matches:
         - path:
             type: PathPrefix
             value: /v1/chat/completions
+          headers:
+            - name: X-Model-Tier
+              value: fast
+            - name: X-Accelerator-Override
+              value: gpu
+        - path:
+            type: PathPrefix
+            value: /v1/completions
           headers:
             - name: X-Model-Tier
               value: fast
@@ -106,7 +118,7 @@ spec:
           kind: InferencePool
           name: fast-gpu-pool
           weight: 100
-    # Primary Fast Triage Tier: warm TPU v6e-4 pool with automatic GPU spillover/failover
+    # Primary Fast Tier: 100% Cloud TPU v6e-4 pool (failover handled by adaptive-model-router)
     - matches:
         - path:
             type: PathPrefix
@@ -136,8 +148,4 @@ spec:
         - group: inference.networking.k8s.io
           kind: InferencePool
           name: fast-tpu-pool
-          weight: 95
-        - group: inference.networking.k8s.io
-          kind: InferencePool
-          name: fast-gpu-pool
-          weight: 5
+          weight: 100

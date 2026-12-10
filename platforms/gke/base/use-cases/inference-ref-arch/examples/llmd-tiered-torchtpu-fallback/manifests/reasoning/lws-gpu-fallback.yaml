@@ -58,8 +58,6 @@ spec:
                 set -euo pipefail
                 export HF_TOKEN="$(cat /var/secrets/hf-token/HF_TOKEN 2>/dev/null || true)"
                 python3 -c "import runai_model_streamer" 2>/dev/null || pip install --no-cache-dir "runai-model-streamer[gcs]==0.17.1"
-                command -v ray >/dev/null 2>&1 || pip install --no-cache-dir "ray[default]"
-                ray start --head --port=6379 --disable-usage-stats
                 exec vllm serve "gs://${MODEL_BUCKET_NAME}/${REASONING_MODEL,,}" \
                   --served-model-name="${REASONING_MODEL}" \
                   --load-format=runai_streamer \
@@ -68,7 +66,11 @@ spec:
                   --port=8000 \
                   --tensor-parallel-size=8 \
                   --pipeline-parallel-size=2 \
-                  --distributed-executor-backend=ray \
+                  --distributed-executor-backend=mp \
+                  --nnodes=2 \
+                  --node-rank=0 \
+                  --master-addr="${LWS_LEADER_ADDRESS}" \
+                  --master-port=29500 \
                   --enable-prefix-caching \
                   --trust-remote-code \
                   --max-model-len=32768 \
@@ -90,8 +92,8 @@ spec:
               - name: http
                 containerPort: 8000
                 protocol: TCP
-              - name: ray-gcs
-                containerPort: 6379
+              - name: torch-dist
+                containerPort: 29500
                 protocol: TCP
             resources:
               requests:
@@ -167,8 +169,23 @@ spec:
                 set -euo pipefail
                 export HF_TOKEN="$(cat /var/secrets/hf-token/HF_TOKEN 2>/dev/null || true)"
                 python3 -c "import runai_model_streamer" 2>/dev/null || pip install --no-cache-dir "runai-model-streamer[gcs]==0.17.1"
-                command -v ray >/dev/null 2>&1 || pip install --no-cache-dir "ray[default]"
-                exec ray start --address="${LWS_LEADER_ADDRESS}:6379" --disable-usage-stats --block
+                exec vllm serve "gs://${MODEL_BUCKET_NAME}/${REASONING_MODEL,,}" \
+                  --served-model-name="${REASONING_MODEL}" \
+                  --load-format=runai_streamer \
+                  --model-loader-extra-config='{"distributed":true}' \
+                  --tensor-parallel-size=8 \
+                  --pipeline-parallel-size=2 \
+                  --distributed-executor-backend=mp \
+                  --nnodes=2 \
+                  --node-rank="${LWS_WORKER_INDEX}" \
+                  --master-addr="${LWS_LEADER_ADDRESS}" \
+                  --master-port=29500 \
+                  --headless \
+                  --enable-prefix-caching \
+                  --trust-remote-code \
+                  --max-model-len=32768 \
+                  --gpu-memory-utilization=0.92 \
+                  --disable-log-requests
             envFrom:
               - configMapRef:
                   name: llm-runtime-config

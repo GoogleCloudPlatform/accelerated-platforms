@@ -6,10 +6,10 @@ Endpoint Picker (EPP) prefix-cache-aware routing.
 
 ## Architecture
 
-| Tier                  | Model                         | Primary Hardware (TorchTPU)                                                | Fallback Hardware (CUDA vLLM)                                                              | InferencePools                             |
-| --------------------- | ----------------------------- | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ | ------------------------------------------ |
-| **Tier 1 (Frontier)** | `deepseek-ai/DeepSeek-V4-Pro` | Multi-host TPU v6e `2x4` LWS (`size: 2`, TP=8, PP=2, `tpu-v6e-2x4-strict`) | Multi-node 8× NVIDIA H100/A100 LWS (`size: 2`, TP=8, PP=2, `gpu-h100-80gb-high-x8-strict`) | `deepseek-tpu-pool` -> `deepseek-gpu-pool` |
-| **Tier 2 (Fast)**     | `google/gemma-4-31b-it`       | Single-host TPU v6e `2x2` LWS (`size: 1`, TP=4, `tpu-v6e-2x2-strict`)      | Single-node 4× NVIDIA L4/A100 Deployment (TP=4, `gpu-l4-24gb-x4-strict`)                   | `gemma4-tpu-pool` -> `gemma4-gpu-pool`     |
+| Tier                | Model                                             | Primary Hardware (TorchTPU)                                                | Fallback Hardware (CUDA vLLM)                                                              | InferencePools                               |
+| ------------------- | ------------------------------------------------- | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ | -------------------------------------------- |
+| **Reasoning model** | `REASONING_MODEL` (`deepseek-ai/DeepSeek-V4-Pro`) | Multi-host TPU v6e `2x4` LWS (`size: 2`, TP=8, PP=2, `tpu-v6e-2x4-strict`) | Multi-node 8× NVIDIA H100/A100 LWS (`size: 2`, TP=8, PP=2, `gpu-h100-80gb-high-x8-strict`) | `reasoning-tpu-pool` -> `reasoning-gpu-pool` |
+| **Fast model**      | `FAST_MODEL` (`google/gemma-4-31b-it`)            | Single-host TPU v6e `2x2` LWS (`size: 1`, TP=4, `tpu-v6e-2x2-strict`)      | Single-node 4× NVIDIA L4/A100 Deployment (TP=4, `gpu-l4-24gb-x4-strict`)                   | `fast-tpu-pool` -> `fast-gpu-pool`           |
 
 ### ComputeClass & Failover Separation
 

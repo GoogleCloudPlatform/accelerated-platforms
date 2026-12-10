@@ -120,12 +120,12 @@ class RouterHandler(BaseHTTPRequestHandler):
                         {
                             "id": REASONING_MODEL,
                             "object": "model",
-                            "owned_by": "tier-1-reasoning",
+                            "owned_by": "reasoning-model",
                         },
                         {
                             "id": FAST_MODEL,
                             "object": "model",
-                            "owned_by": "tier-2-fast",
+                            "owned_by": "fast-model",
                         },
                         {
                             "id": "auto",

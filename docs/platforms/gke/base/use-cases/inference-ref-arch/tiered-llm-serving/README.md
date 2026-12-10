@@ -11,19 +11,19 @@ This example is built on top of the
 
 ## Architecture overview
 
-| Tier                               | Variable          | Default Model                 | Primary Hardware                                                                 | Fallback Hardware                                                                          | Routing Pool                                |
-| ---------------------------------- | ----------------- | ----------------------------- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ | ------------------------------------------- |
-| **Tier 1 (Deep Reasoning / Plan)** | `REASONING_MODEL` | `deepseek-ai/DeepSeek-V4-Pro` | Multi-host Cloud TPU v6e `2x4` LWS (`size: 2`, TP=8, PP=2, `tpu-v6e-2x4-strict`) | Multi-node 8× NVIDIA H100/A100 LWS (`size: 2`, TP=8, PP=2, `gpu-h100-80gb-high-x8-strict`) | `reasoning-tpu-pool` → `reasoning-gpu-pool` |
-| **Tier 2 (Fast / Tool-Call)**      | `FAST_MODEL`      | `google/gemma-4-31b-it`       | Single-host Cloud TPU v6e `2x2` LWS (`size: 1`, TP=4, `tpu-v6e-2x2-strict`)      | Single-node 4× NVIDIA L4/A100 Deployment (`gpu-l4-24gb-x4-strict`)                         | `fast-tpu-pool` → `fast-gpu-pool`           |
+| Model Role          | Variable          | Default Model                 | Primary Hardware                                                                 | Fallback Hardware                                                                          | Routing Pool                                |
+| ------------------- | ----------------- | ----------------------------- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ | ------------------------------------------- |
+| **Reasoning model** | `REASONING_MODEL` | `deepseek-ai/DeepSeek-V4-Pro` | Multi-host Cloud TPU v6e `2x4` LWS (`size: 2`, TP=8, PP=2, `tpu-v6e-2x4-strict`) | Multi-node 8× NVIDIA H100/A100 LWS (`size: 2`, TP=8, PP=2, `gpu-h100-80gb-high-x8-strict`) | `reasoning-tpu-pool` → `reasoning-gpu-pool` |
+| **Fast model**      | `FAST_MODEL`      | `google/gemma-4-31b-it`       | Single-host Cloud TPU v6e `2x2` LWS (`size: 1`, TP=4, `tpu-v6e-2x2-strict`)      | Single-node 4× NVIDIA L4/A100 Deployment (`gpu-l4-24gb-x4-strict`)                         | `fast-tpu-pool` → `fast-gpu-pool`           |
 
 ### Supported configurable models
 
-Select any model per tier via `TF_VAR_reasoning_model` and `TF_VAR_fast_model`:
+Select any model per role via `TF_VAR_reasoning_model` and `TF_VAR_fast_model`:
 
-- **`REASONING_MODEL` (Tier 1):** `deepseek-ai/DeepSeek-V4-Pro` (default),
-  `moonshotai/Kimi-K3.1-Pro`, `Qwen/Qwen4-Max`, `zai-org/GLM-5.4`,
+- **`REASONING_MODEL` (Reasoning model):** `deepseek-ai/DeepSeek-V4-Pro`
+  (default), `moonshotai/Kimi-K3.1-Pro`, `Qwen/Qwen4-Max`, `zai-org/GLM-5.4`,
   `mistralai/Mistral-Large-4`.
-- **`FAST_MODEL` (Tier 2):** `google/gemma-4-31b-it` (default),
+- **`FAST_MODEL` (Fast model):** `google/gemma-4-31b-it` (default),
   `Qwen/Qwen4-35B`, `mistralai/Mistral-Small-4`.
 
 ```mermaid
@@ -33,10 +33,10 @@ flowchart TD
     Router["Adaptive Model Router (Rules / Optional Gemini Decisions API)"]
     InfGW["GKE Inference Gateway (gke-l7-rilb Internal VIP)"]
     EPP["llm-d Endpoint Pickers (v1.1.0 Prefix-Cache & KV-Cache Aware)"]
-    Tier2TPU["Tier 2 Fast Primary: FAST_MODEL on TPU v6e-4 (TorchTPU)"]
-    Tier2GPU["Tier 2 Fast Fallback: FAST_MODEL on 4x L4/A100 GPU (Pod Snapshots)"]
-    Tier1TPU["Tier 1 Reasoning Primary: REASONING_MODEL on TPU v6e-16 LWS (TorchTPU)"]
-    Tier1GPU["Tier 1 Reasoning Fallback: REASONING_MODEL on 2x8 H100/A100 LWS (Pod Snapshots)"]
+    FastTPU["Fast Model Primary: FAST_MODEL on TPU v6e-4 (TorchTPU)"]
+    FastGPU["Fast Model Fallback: FAST_MODEL on 4x L4/A100 GPU (Pod Snapshots)"]
+    ReasoningTPU["Reasoning Model Primary: REASONING_MODEL on TPU v6e-16 LWS (TorchTPU)"]
+    ReasoningGPU["Reasoning Model Fallback: REASONING_MODEL on 2x8 H100/A100 LWS (Pod Snapshots)"]
     Agents["Agent Substrate Sandbox Fleet (gVisor + Pod Snapshots + PVC + Headless Chrome + MCP)"]
 
     Surface -->|"HTTPS + IAP"| ExtGW
@@ -45,10 +45,10 @@ flowchart TD
     Agents -->|"Zero-Trust NetworkPolicy"| InfGW
     Router -->|"Fast / Tool-Call & Deep Reasoning"| InfGW
     InfGW <-->|"ext-proc :9002"| EPP
-    InfGW -->|"95% Primary"| Tier2TPU
-    InfGW -.->|"5% / Spillover"| Tier2GPU
-    InfGW -->|"95% Primary"| Tier1TPU
-    InfGW -.->|"5% / Spillover"| Tier1GPU
+    InfGW -->|"95% Primary"| FastTPU
+    InfGW -.->|"5% / Spillover"| FastGPU
+    InfGW -->|"95% Primary"| ReasoningTPU
+    InfGW -.->|"5% / Spillover"| ReasoningGPU
 ```
 
 ## Before you begin
@@ -141,7 +141,7 @@ The use-case Terraform terraservice declaratively provisions:
 Run the Hugging Face model download job for each tier so weights are cached in
 your Cloud Storage bucket and mounted via GCS FUSE.
 
-### Tier 2: Download `FAST_MODEL`
+### Download `FAST_MODEL`
 
 - Set the model ID from Terraform output.
 
@@ -179,7 +179,7 @@ your Cloud Storage bucket and mounted via GCS FUSE.
   kubectl delete --ignore-not-found --kustomize "${ACP_REPO_DIR}/platforms/gke/base/use-cases/inference-ref-arch/kubernetes-manifests/model-download/huggingface"
   ```
 
-### Tier 1: Download `REASONING_MODEL`
+### Download `REASONING_MODEL`
 
 - Set the model ID from Terraform output.
 

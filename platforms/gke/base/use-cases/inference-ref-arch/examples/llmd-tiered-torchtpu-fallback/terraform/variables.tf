@@ -32,7 +32,7 @@ variable "antigravity_worktree_storage_size" {
 
 variable "reasoning_model" {
   default     = "deepseek-ai/DeepSeek-V4-Pro"
-  description = "Tier 1 deep reasoning model ID."
+  description = "Reasoning model ID."
   type        = string
 }
 
@@ -44,7 +44,7 @@ variable "external_endpoint_subdomain" {
 
 variable "fast_model" {
   default     = "google/gemma-4-31b-it"
-  description = "Tier 2 fast / tool-call model ID."
+  description = "Fast model ID."
   type        = string
 }
 

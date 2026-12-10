@@ -23,7 +23,7 @@ output "agent_substrate_namespace" {
 }
 
 output "reasoning_model" {
-  description = "Tier 1 Deep Reasoning model ID."
+  description = "Reasoning model ID."
   value       = var.reasoning_model
 }
 
@@ -53,7 +53,7 @@ output "external_router_url" {
 }
 
 output "fast_model" {
-  description = "Tier 2 Fast / Tool-Call model ID."
+  description = "Fast model ID."
   value       = var.fast_model
 }
 

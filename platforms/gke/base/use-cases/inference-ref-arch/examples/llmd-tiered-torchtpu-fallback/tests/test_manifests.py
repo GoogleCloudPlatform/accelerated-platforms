@@ -224,30 +224,72 @@ class TestTieredLlmServingManifests(unittest.TestCase):
 
         self.assertEqual(len(http_routes), 2)
         for route in http_routes:
-            for rule in route["spec"]["rules"]:
+            rules = route["spec"]["rules"]
+            self.assertEqual(len(rules), 2)
+            override_rule, primary_rule = rules[0], rules[1]
+            override_paths = {m["path"]["value"] for m in override_rule["matches"]}
+            self.assertIn("/v1/chat/completions", override_paths)
+            self.assertIn("/v1/completions", override_paths)
+            self.assertEqual(len(override_rule["backendRefs"]), 1)
+            self.assertEqual(override_rule["backendRefs"][0]["weight"], 100)
+            self.assertEqual(len(primary_rule["backendRefs"]), 1)
+            self.assertEqual(primary_rule["backendRefs"][0]["weight"], 100)
+            self.assertIn("tpu", primary_rule["backendRefs"][0]["name"])
+            for rule in rules:
                 for ref in rule["backendRefs"]:
                     if ref["kind"] == "InferencePool":
                         self.assertIn(ref["name"], inference_pools)
 
-    def test_cilium_network_policy_denies_metadata_and_apiserver(self) -> None:
-        cnp_path = AGENTIC_DIR / "cilium-networkpolicy.yaml"
-        doc = yaml.safe_load(cnp_path.read_text(encoding="utf-8"))
-        self.assertEqual(doc["apiVersion"], "cilium.io/v2")
-        self.assertEqual(doc["kind"], "CiliumNetworkPolicy")
-        spec = doc["spec"]
+        # Verify both fast-tier pools enforce the same --max-model-len=16384.
+        fast_tpu = yaml.safe_load(
+            (SERVING_DIR / "manifests/fast/lws-tpu-v6e.yaml").read_text(
+                encoding="utf-8"
+            )
+        )
+        fast_gpu = yaml.safe_load(
+            (SERVING_DIR / "manifests/fast/deployment-gpu-fallback.yaml").read_text(
+                encoding="utf-8"
+            )
+        )
+        fast_tpu_cmd = " ".join(
+            fast_tpu["spec"]["leaderWorkerTemplate"]["workerTemplate"]["spec"][
+                "containers"
+            ][0]["command"]
+        )
+        fast_gpu_cmd = " ".join(
+            fast_gpu["spec"]["template"]["spec"]["containers"][0]["command"]
+        )
+        self.assertIn("--max-model-len=16384", fast_tpu_cmd)
+        self.assertIn("--max-model-len=16384", fast_gpu_cmd)
 
-        denied_cidrs = [
-            cidr
-            for rule in spec.get("egressDeny", [])
-            for cidr in rule.get("toCIDR", [])
-        ]
-        denied_entities = [
-            entity
-            for rule in spec.get("egressDeny", [])
-            for entity in rule.get("toEntities", [])
-        ]
-        self.assertIn("169.254.169.254/32", denied_cidrs)
-        self.assertIn("kube-apiserver", denied_entities)
+    def test_epp_high_availability_and_pdbs(self) -> None:
+        epp_docs = _load_yaml_docs(
+            [
+                SERVING_DIR / "manifests/gateway/epp-deployments.yaml",
+                SERVING_DIR / "manifests/gateway/pdb.yaml",
+            ]
+        )
+        epp_deployments = {
+            d["metadata"]["name"]: d for d in epp_docs if d["kind"] == "Deployment"
+        }
+        epp_pdbs = {
+            d["spec"]["selector"]["matchLabels"]["app"]: d
+            for d in epp_docs
+            if d["kind"] == "PodDisruptionBudget"
+        }
+        self.assertEqual(
+            set(epp_deployments.keys()),
+            {
+                "reasoning-tpu-epp",
+                "reasoning-gpu-epp",
+                "fast-tpu-epp",
+                "fast-gpu-epp",
+            },
+        )
+        for name, dep in epp_deployments.items():
+            self.assertGreaterEqual(dep["spec"]["replicas"], 2)
+            self.assertIn(name, epp_pdbs)
+            self.assertEqual(epp_pdbs[name]["spec"]["minAvailable"], 1)
 
     def test_pod_snapshots_for_vllm_serving_and_agents(self) -> None:
         # 1. Verify vLLM serving PodSnapshotStorageConfig & PodSnapshotPolicy
@@ -274,24 +316,36 @@ class TestTieredLlmServingManifests(unittest.TestCase):
             vllm_policy["spec"]["triggerConfig"]["postCheckpoint"], "resume"
         )
 
-        # Verify GPU fallback vLLM workloads are gVisor PodSnapshot-ready
+        # Verify single-node fast GPU fallback is gVisor PodSnapshot-ready
         vllm_selector = vllm_policy["spec"]["selector"]["matchLabels"]
-        for rel in (
-            "manifests/reasoning/lws-gpu-fallback.yaml",
-            "manifests/fast/deployment-gpu-fallback.yaml",
-        ):
-            doc = yaml.safe_load((SERVING_DIR / rel).read_text(encoding="utf-8"))
-            if doc["kind"] == "LeaderWorkerSet":
-                tmpl = doc["spec"]["leaderWorkerTemplate"]["leaderTemplate"]
-            else:
-                tmpl = doc["spec"]["template"]
-            self.assertEqual(tmpl["spec"].get("runtimeClassName"), "gvisor")
-            self.assertIs(tmpl["spec"].get("enableServiceLinks"), False)
-            labels = tmpl["metadata"]["labels"]
-            for k, v in vllm_selector.items():
-                self.assertEqual(labels.get(k), v)
-            cmd_str = " ".join(tmpl["spec"]["containers"][0]["command"])
-            self.assertIn("/proc/gvisor/checkpoint", cmd_str)
+        fast_gpu = yaml.safe_load(
+            (SERVING_DIR / "manifests/fast/deployment-gpu-fallback.yaml").read_text(
+                encoding="utf-8"
+            )
+        )
+        tmpl = fast_gpu["spec"]["template"]
+        self.assertEqual(tmpl["spec"].get("runtimeClassName"), "gvisor")
+        self.assertIs(tmpl["spec"].get("enableServiceLinks"), False)
+        labels = tmpl["metadata"]["labels"]
+        for k, v in vllm_selector.items():
+            self.assertEqual(labels.get(k), v)
+        cmd_str = " ".join(tmpl["spec"]["containers"][0]["command"])
+        self.assertIn("/proc/gvisor/checkpoint", cmd_str)
+
+        # Verify multi-node reasoning GPU fallback does NOT enable gVisor snapshots
+        reasoning_gpu = yaml.safe_load(
+            (SERVING_DIR / "manifests/reasoning/lws-gpu-fallback.yaml").read_text(
+                encoding="utf-8"
+            )
+        )
+        leader_tmpl = reasoning_gpu["spec"]["leaderWorkerTemplate"]["leaderTemplate"]
+        self.assertIsNone(leader_tmpl["spec"].get("runtimeClassName"))
+        self.assertNotIn("llm-d.ai/pod-snapshot", leader_tmpl["metadata"]["labels"])
+        leader_cmd = " ".join(leader_tmpl["spec"]["containers"][0]["command"])
+        self.assertNotIn("/proc/gvisor/checkpoint", leader_cmd)
+
+        # Verify orphaned cilium-networkpolicy.yaml is removed
+        self.assertFalse((AGENTIC_DIR / "cilium-networkpolicy.yaml").exists())
 
         # 2. Verify Agent Substrate PodSnapshotStorageConfig & PodSnapshotPolicy
         agent_storage = yaml.safe_load(
@@ -354,6 +408,7 @@ class TestTieredLlmServingManifests(unittest.TestCase):
             tmp_serving = tmp / "serving"
             shutil.copytree(SERVING_DIR, tmp_serving)
             (tmp_serving / "runtime.env").write_text(
+                "INFERENCE_NAMESPACE=custom-llm-ns\n"
                 "REASONING_MODEL=deepseek-ai/DeepSeek-V4-Pro\n"
                 "FAST_MODEL=google/gemma-4-31b-it\n"
                 "MODEL_BUCKET_NAME=test-models\n"
@@ -369,64 +424,8 @@ class TestTieredLlmServingManifests(unittest.TestCase):
                 encoding="utf-8",
             )
             serving_docs = _kustomize_render(tmp_serving)
-            self.assertGreaterEqual(len(serving_docs), 32)
+            self.assertGreaterEqual(len(serving_docs), 36)
             for doc in serving_docs:
-                if doc["kind"] == "Namespace":
-                    self.assertEqual(doc["metadata"]["name"], "llm-inference")
-                elif doc["kind"] == "PodSnapshotStorageConfig":
-                    self.assertNotIn("namespace", doc["metadata"])
-                else:
-                    self.assertEqual(doc["metadata"]["namespace"], "llm-inference")
-
-            tmp_agentic = tmp / "agentic"
-            shutil.copytree(AGENTIC_DIR, tmp_agentic)
-            (tmp_agentic / "namespace.env").write_text(
-                "AGENT_SUBSTRATE_NAMESPACE=agent-substrate\n"
-                "AGENT_SNAPSHOTS_BUCKET=test-agent-snaps\n",
-                encoding="utf-8",
-            )
-            agentic_docs = _kustomize_render(tmp_agentic)
-            self.assertEqual(len(agentic_docs), 7)
-            for doc in agentic_docs:
-                if doc["kind"] == "Namespace":
-                    self.assertEqual(doc["metadata"]["name"], "agent-substrate")
-                elif doc["kind"] == "PodSnapshotStorageConfig":
-                    self.assertNotIn("namespace", doc["metadata"])
-                else:
-                    self.assertEqual(doc["metadata"]["namespace"], "agent-substrate")
-
-            tmp_tiered = tmp / "tiered-llm-serving"
-            shutil.copytree(tiered_km_dir, tmp_tiered)
-            (tmp_tiered / "base/deployment.env").write_text(
-                "INFERENCE_KUBERNETES_NAMESPACE=llm-inference\n"
-                "INFERENCE_KUBERNETES_SERVICE_ACCOUNT=llm-inference-sa\n"
-                "MODEL_BUCKET_NAME=test-models\n"
-                "REASONING_MODEL=deepseek-ai/DeepSeek-V4-Pro\n"
-                "FAST_MODEL=google/gemma-4-31b-it\n"
-                "INFERENCE_GATEWAY_URL=http://10.128.0.16\n"
-                "GEMINI_DECISIONS_API_URL=\n"
-                "EXTERNAL_GATEWAY_ADDRESS_NAME=test-router-ip\n"
-                "EXTERNAL_GATEWAY_SSL_CERT_NAME=test-router-cert\n"
-                "EXTERNAL_GATEWAY_HOSTNAME=llm-router.test.endpoints.test-proj.cloud.goog\n",
-                encoding="utf-8",
-            )
-            for subdir in ("adaptive-model-router", "external-gateway"):
-                rendered = _kustomize_render(tmp_tiered / subdir)
-                self.assertGreaterEqual(len(rendered), 4)
-                for doc in rendered:
-                    self.assertEqual(doc["metadata"]["namespace"], "llm-inference")
-
-            # Verify custom namespace override on the temporary serving copy.
-            cm_path = tmp_serving / "manifests/base/configmap-runtime.yaml"
-            cm_path.write_text(
-                cm_path.read_text(encoding="utf-8").replace(
-                    'INFERENCE_NAMESPACE: "llm-inference"',
-                    'INFERENCE_NAMESPACE: "custom-llm-ns"',
-                ),
-                encoding="utf-8",
-            )
-            custom_docs = _kustomize_render(tmp_serving)
-            for doc in custom_docs:
                 if doc["kind"] == "Namespace":
                     self.assertEqual(doc["metadata"]["name"], "custom-llm-ns")
                 elif doc["kind"] == "PodSnapshotStorageConfig":
@@ -435,6 +434,125 @@ class TestTieredLlmServingManifests(unittest.TestCase):
                     self.assertEqual(doc["metadata"]["namespace"], "custom-llm-ns")
                 if doc["kind"] == "RoleBinding":
                     self.assertEqual(doc["subjects"][0]["namespace"], "custom-llm-ns")
+
+            # Verify model-server ingress NetworkPolicy is rendered in custom-llm-ns
+            model_nps = [
+                d
+                for d in serving_docs
+                if d["kind"] == "NetworkPolicy"
+                and d["metadata"]["name"] == "llm-model-servers-ingress"
+            ]
+            self.assertEqual(len(model_nps), 1)
+
+            tmp_agentic = tmp / "agentic"
+            shutil.copytree(AGENTIC_DIR, tmp_agentic)
+            (tmp_agentic / "namespace.env").write_text(
+                "AGENT_SUBSTRATE_NAMESPACE=custom-agent-ns\n"
+                "AGENT_SNAPSHOTS_BUCKET=test-agent-snaps\n"
+                "INFERENCE_KUBERNETES_NAMESPACE=custom-llm-ns\n"
+                "INTERNAL_GATEWAY_IP=10.200.0.42\n"
+                "INTERNAL_GATEWAY_CIDR=10.200.0.42/32\n"
+                "OPENAI_BASE_URL=http://adaptive-model-router.custom-llm-ns.svc.cluster.local:8080/v1\n"
+                "INFERENCE_GATEWAY_URL=http://10.200.0.42/v1\n",
+                encoding="utf-8",
+            )
+            (tmp_agentic / "mcp-config.json").write_text(
+                '{"openai_base_url": "http://adaptive-model-router.custom-llm-ns.svc.cluster.local:8080/v1",'
+                ' "inference_gateway_url": "http://10.200.0.42/v1"}\n',
+                encoding="utf-8",
+            )
+            agentic_docs = _kustomize_render(tmp_agentic)
+            self.assertEqual(len(agentic_docs), 7)
+            for doc in agentic_docs:
+                if doc["kind"] == "Namespace":
+                    self.assertEqual(doc["metadata"]["name"], "custom-agent-ns")
+                elif doc["kind"] == "PodSnapshotStorageConfig":
+                    self.assertNotIn("namespace", doc["metadata"])
+                else:
+                    self.assertEqual(doc["metadata"]["namespace"], "custom-agent-ns")
+
+            # Assert deployed NetworkPolicy enforces default-deny egress & custom wiring
+            agent_np = next(d for d in agentic_docs if d["kind"] == "NetworkPolicy")
+            self.assertEqual(agent_np["spec"]["policyTypes"], ["Egress"])
+            egress_rules = agent_np["spec"]["egress"]
+            self.assertEqual(len(egress_rules), 3)
+            self.assertEqual(
+                egress_rules[1]["to"][0]["namespaceSelector"]["matchLabels"][
+                    "kubernetes.io/metadata.name"
+                ],
+                "custom-llm-ns",
+            )
+            self.assertEqual(
+                egress_rules[2]["to"][0]["ipBlock"]["cidr"],
+                "10.200.0.42/32",
+            )
+            rendered_np_text = yaml.safe_dump(agent_np)
+            self.assertNotIn("169.254.169.254", rendered_np_text)
+            self.assertNotIn("0.0.0.0/0", rendered_np_text)
+            self.assertNotIn("10.128.0.16", rendered_np_text)
+            self.assertNotIn("llm-inference", rendered_np_text)
+
+            # Assert placeholder actor env vars and pinned images
+            actor_dep = next(d for d in agentic_docs if d["kind"] == "Deployment")
+            containers = {
+                c["name"]: c for c in actor_dep["spec"]["template"]["spec"]["containers"]
+            }
+            self.assertNotEqual(
+                containers["antigravity-actor"]["image"], "python:3.12-slim"
+            )
+            self.assertNotEqual(
+                containers["headless-chrome"]["image"],
+                "chromedp/headless-shell:stable",
+            )
+            env_map = {
+                e["name"]: e["value"]
+                for e in containers["antigravity-actor"]["env"]
+            }
+            self.assertEqual(
+                env_map["OPENAI_BASE_URL"],
+                "http://adaptive-model-router.custom-llm-ns.svc.cluster.local:8080/v1",
+            )
+            self.assertEqual(
+                env_map["INFERENCE_GATEWAY_URL"],
+                "http://10.200.0.42/v1",
+            )
+
+            tmp_tiered = tmp / "tiered-llm-serving"
+            shutil.copytree(tiered_km_dir, tmp_tiered)
+            (tmp_tiered / "base/deployment.env").write_text(
+                "INFERENCE_KUBERNETES_NAMESPACE=custom-llm-ns\n"
+                "INFERENCE_KUBERNETES_SERVICE_ACCOUNT=llm-inference-sa\n"
+                "AGENT_SUBSTRATE_NAMESPACE=custom-agent-ns\n"
+                "MODEL_BUCKET_NAME=test-models\n"
+                "REASONING_MODEL=deepseek-ai/DeepSeek-V4-Pro\n"
+                "FAST_MODEL=google/gemma-4-31b-it\n"
+                "INFERENCE_GATEWAY_URL=http://10.200.0.42\n"
+                "GEMINI_DECISIONS_API_URL=\n"
+                "EXTERNAL_GATEWAY_ADDRESS_NAME=test-router-ip\n"
+                "EXTERNAL_GATEWAY_SSL_CERT_NAME=test-router-cert\n"
+                "EXTERNAL_GATEWAY_HOSTNAME=llm-router.test.endpoints.test-proj.cloud.goog\n",
+                encoding="utf-8",
+            )
+            router_docs = _kustomize_render(tmp_tiered / "adaptive-model-router")
+            self.assertGreaterEqual(len(router_docs), 6)
+            for doc in router_docs:
+                self.assertEqual(doc["metadata"]["namespace"], "custom-llm-ns")
+            router_np = next(d for d in router_docs if d["kind"] == "NetworkPolicy")
+            self.assertEqual(
+                router_np["spec"]["ingress"][0]["from"][0]["namespaceSelector"][
+                    "matchLabels"
+                ]["kubernetes.io/metadata.name"],
+                "custom-agent-ns",
+            )
+            router_pdb = next(
+                d for d in router_docs if d["kind"] == "PodDisruptionBudget"
+            )
+            self.assertEqual(router_pdb["spec"]["minAvailable"], 1)
+
+            ext_docs = _kustomize_render(tmp_tiered / "external-gateway")
+            self.assertGreaterEqual(len(ext_docs), 4)
+            for doc in ext_docs:
+                self.assertEqual(doc["metadata"]["namespace"], "custom-llm-ns")
 
 
 if __name__ == "__main__":

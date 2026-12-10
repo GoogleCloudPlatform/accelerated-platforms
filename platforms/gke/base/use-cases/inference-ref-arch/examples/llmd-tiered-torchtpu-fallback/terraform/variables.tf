@@ -55,8 +55,7 @@ variable "gemini_decisions_api_url" {
 }
 
 variable "iap_domain" {
-  default     = "gcp.solutions"
-  description = "Cloud Identity / Workspace domain granted roles/iap.httpsResourceAccessor on the external HTTPS Gateway."
+  description = "Cloud Identity / Workspace domain granted roles/iap.httpsResourceAccessor on the external HTTPS Gateway (e.g., example.com)."
   type        = string
 }
 

@@ -124,7 +124,7 @@ The use-case Terraform terraservice declaratively provisions:
 - Set the IAP domain.
 
   ```shell
-  export TF_VAR_iap_domain="gcp.solutions"
+  export TF_VAR_iap_domain="<YOUR_DOMAIN>"
   ```
 
 - Apply the use-case Terraform terraservice.

@@ -32,6 +32,7 @@ ignorecase
 inferencepool
 inferencepools
 isnan
+kimi
 leaderworkerset
 leaderworkersets
 lineterminator
@@ -42,10 +43,12 @@ lognormal
 lws
 lwt
 mcsd
+mistralai
 mktemp
 mmss
 modelserver
 modelservice
+moonshotai
 mreuw
 mrusc
 multiclusteringress

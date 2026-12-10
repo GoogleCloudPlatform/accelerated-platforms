@@ -35,11 +35,6 @@ spec:
     restartPolicy: RecreateGroupOnPodRestart
     leaderTemplate:
       metadata:
-        annotations:
-          gke-gcsfuse/volumes: "true"
-          gke-gcsfuse/cpu-limit: "0"
-          gke-gcsfuse/memory-limit: "0"
-          gke-gcsfuse/ephemeral-storage-limit: "0"
         labels:
           app: reasoning-gpu-fallback
           llm-d.ai/model: reasoning
@@ -64,9 +59,12 @@ spec:
               - |
                 set -euo pipefail
                 export HF_TOKEN="$(cat /var/secrets/hf-token/HF_TOKEN 2>/dev/null || true)"
+                python3 -c "import runai_model_streamer" 2>/dev/null || pip install --no-cache-dir "runai-model-streamer[gcs]==0.17.1"
                 ray start --head --port=6379 --disable-usage-stats
-                vllm serve "/gcs/${REASONING_MODEL,,}" \
+                vllm serve "gs://${MODEL_BUCKET_NAME}/${REASONING_MODEL,,}" \
                   --served-model-name="${REASONING_MODEL}" \
+                  --load-format=runai_streamer \
+                  --model-loader-extra-config='{"distributed":true}' \
                   --host=0.0.0.0 \
                   --port=8000 \
                   --tensor-parallel-size=8 \
@@ -140,22 +138,12 @@ spec:
               timeoutSeconds: 5
               failureThreshold: 30
             volumeMounts:
-              - name: model-weights
-                mountPath: /gcs
-                readOnly: true
               - name: hf-token-csi
                 mountPath: /var/secrets/hf-token
                 readOnly: true
               - name: dev-shm
                 mountPath: /dev/shm
         volumes:
-          - name: model-weights
-            csi:
-              driver: gcsfuse.csi.storage.gke.io
-              volumeAttributes:
-                bucketName: PROJECT_ID-llm-model-weights
-                mountOptions: metadata-cache:ttl-secs:-1,metadata-cache:stat-cache-max-size-mb:-1,metadata-cache:type-cache-max-size-mb:-1,metadata-cache:negative-ttl-secs:0,file-cache:max-size-mb:-1,file-cache:cache-file-for-range-read:true,file-cache:enable-parallel-downloads:true,implicit-dirs,file-system:kernel-list-cache-ttl-secs:-1
-                skipCSIBucketAccessCheck: "true"
           - name: hf-token-csi
             csi:
               driver: secrets-store-gke.csi.k8s.io
@@ -166,22 +154,8 @@ spec:
             emptyDir:
               medium: Memory
               sizeLimit: 64Gi
-          - name: gke-gcsfuse-cache
-            emptyDir:
-              medium: Memory
-          - name: gke-gcsfuse-tmp
-            emptyDir:
-              medium: Memory
-          - name: gke-gcsfuse-buffer
-            emptyDir:
-              medium: Memory
     workerTemplate:
       metadata:
-        annotations:
-          gke-gcsfuse/volumes: "true"
-          gke-gcsfuse/cpu-limit: "0"
-          gke-gcsfuse/memory-limit: "0"
-          gke-gcsfuse/ephemeral-storage-limit: "0"
         labels:
           app: reasoning-gpu-fallback
           llm-d.ai/model: reasoning
@@ -202,6 +176,7 @@ spec:
               - |
                 set -euo pipefail
                 export HF_TOKEN="$(cat /var/secrets/hf-token/HF_TOKEN 2>/dev/null || true)"
+                python3 -c "import runai_model_streamer" 2>/dev/null || pip install --no-cache-dir "runai-model-streamer[gcs]==0.17.1"
                 exec ray start --address="${LWS_LEADER_ADDRESS}:6379" --disable-usage-stats --block
             envFrom:
               - configMapRef:
@@ -220,22 +195,12 @@ spec:
                 memory: 512Gi
                 nvidia.com/gpu: "8"
             volumeMounts:
-              - name: model-weights
-                mountPath: /gcs
-                readOnly: true
               - name: hf-token-csi
                 mountPath: /var/secrets/hf-token
                 readOnly: true
               - name: dev-shm
                 mountPath: /dev/shm
         volumes:
-          - name: model-weights
-            csi:
-              driver: gcsfuse.csi.storage.gke.io
-              volumeAttributes:
-                bucketName: PROJECT_ID-llm-model-weights
-                mountOptions: metadata-cache:ttl-secs:-1,metadata-cache:stat-cache-max-size-mb:-1,metadata-cache:type-cache-max-size-mb:-1,metadata-cache:negative-ttl-secs:0,file-cache:max-size-mb:-1,file-cache:cache-file-for-range-read:true,file-cache:enable-parallel-downloads:true,implicit-dirs,file-system:kernel-list-cache-ttl-secs:-1
-                skipCSIBucketAccessCheck: "true"
           - name: hf-token-csi
             csi:
               driver: secrets-store-gke.csi.k8s.io
@@ -246,12 +211,3 @@ spec:
             emptyDir:
               medium: Memory
               sizeLimit: 64Gi
-          - name: gke-gcsfuse-cache
-            emptyDir:
-              medium: Memory
-          - name: gke-gcsfuse-tmp
-            emptyDir:
-              medium: Memory
-          - name: gke-gcsfuse-buffer
-            emptyDir:
-              medium: Memory

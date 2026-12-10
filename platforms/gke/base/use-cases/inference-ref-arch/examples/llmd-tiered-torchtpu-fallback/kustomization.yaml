@@ -65,17 +65,6 @@ replacements:
       fieldPath: data.MODEL_BUCKET_NAME
     targets:
       - select:
-          kind: Deployment
-          name: fast-gpu-fallback
-        fieldPaths:
-          - spec.template.spec.volumes.[name=model-weights].csi.volumeAttributes.bucketName
-      - select:
-          kind: LeaderWorkerSet
-          name: reasoning-gpu-fallback
-        fieldPaths:
-          - spec.leaderWorkerTemplate.leaderTemplate.spec.volumes.[name=model-weights].csi.volumeAttributes.bucketName
-          - spec.leaderWorkerTemplate.workerTemplate.spec.volumes.[name=model-weights].csi.volumeAttributes.bucketName
-      - select:
           kind: LeaderWorkerSet
           name: reasoning-tpu-v6e
         fieldPaths:

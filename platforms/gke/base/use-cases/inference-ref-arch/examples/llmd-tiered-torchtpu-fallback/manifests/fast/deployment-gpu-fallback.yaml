@@ -32,11 +32,6 @@ spec:
     type: Recreate
   template:
     metadata:
-      annotations:
-        gke-gcsfuse/volumes: "true"
-        gke-gcsfuse/cpu-limit: "0"
-        gke-gcsfuse/memory-limit: "0"
-        gke-gcsfuse/ephemeral-storage-limit: "0"
       labels:
         app: fast-gpu-fallback
         llm-d.ai/model: fast
@@ -60,8 +55,11 @@ spec:
             - |
               set -euo pipefail
               export HF_TOKEN="$(cat /var/secrets/hf-token/HF_TOKEN 2>/dev/null || true)"
-              vllm serve "/gcs/${FAST_MODEL,,}" \
+              python3 -c "import runai_model_streamer" 2>/dev/null || pip install --no-cache-dir "runai-model-streamer[gcs]==0.17.1"
+              vllm serve "gs://${MODEL_BUCKET_NAME}/${FAST_MODEL,,}" \
                 --served-model-name="${FAST_MODEL}" \
+                --load-format=runai_streamer \
+                --model-loader-extra-config='{"distributed":true}' \
                 --host=0.0.0.0 \
                 --port=8000 \
                 --tensor-parallel-size=4 \
@@ -78,7 +76,11 @@ spec:
                   kill -0 "${VLLM_PID}" 2>/dev/null || { wait "${VLLM_PID}"; exit $?; }
                   sleep 2
                 done
-                echo 1 > /proc/gvisor/checkpoint || true
+                if CHECKPOINT_ERR="$( (echo 1 > /proc/gvisor/checkpoint) 2>&1 )"; then
+                  echo "[podsnapshot] Checkpoint complete (or pod restored from snapshot)."
+                else
+                  echo "[podsnapshot] /proc/gvisor/checkpoint returned non-zero (${CHECKPOINT_ERR:-unknown}); continuing to serve."
+                fi
               fi
               wait "${VLLM_PID}"
           envFrom:
@@ -94,6 +96,7 @@ spec:
           resources:
             requests:
               cpu: "24"
+              ephemeral-storage: "30Gi"
               memory: 128Gi
               nvidia.com/gpu: "4"
             limits:
@@ -125,22 +128,12 @@ spec:
             timeoutSeconds: 5
             failureThreshold: 30
           volumeMounts:
-            - name: model-weights
-              mountPath: /gcs
-              readOnly: true
             - name: hf-token-csi
               mountPath: /var/secrets/hf-token
               readOnly: true
             - name: dev-shm
               mountPath: /dev/shm
       volumes:
-        - name: model-weights
-          csi:
-            driver: gcsfuse.csi.storage.gke.io
-            volumeAttributes:
-              bucketName: PROJECT_ID-llm-model-weights
-              mountOptions: metadata-cache:ttl-secs:-1,metadata-cache:stat-cache-max-size-mb:-1,metadata-cache:type-cache-max-size-mb:-1,metadata-cache:negative-ttl-secs:0,file-cache:max-size-mb:-1,file-cache:cache-file-for-range-read:true,file-cache:enable-parallel-downloads:true,implicit-dirs,file-system:kernel-list-cache-ttl-secs:-1
-              skipCSIBucketAccessCheck: "true"
         - name: hf-token-csi
           csi:
             driver: secrets-store-gke.csi.k8s.io
@@ -151,12 +144,3 @@ spec:
           emptyDir:
             medium: Memory
             sizeLimit: 16Gi
-        - name: gke-gcsfuse-cache
-          emptyDir:
-            medium: Memory
-        - name: gke-gcsfuse-tmp
-          emptyDir:
-            medium: Memory
-        - name: gke-gcsfuse-buffer
-          emptyDir:
-            medium: Memory

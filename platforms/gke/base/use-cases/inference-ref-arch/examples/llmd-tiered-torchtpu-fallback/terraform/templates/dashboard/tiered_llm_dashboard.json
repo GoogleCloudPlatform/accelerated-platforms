@@ -141,7 +141,7 @@
               {
                 "plotType": "LINE",
                 "timeSeriesQuery": {
-                  "prometheusQuery": "avg(DCGM_FI_DEV_GPU_UTIL{cluster=\"${cluster_name}\", exported_namespace=\"${inference_namespace}\"}) by (exported_pod)"
+                  "prometheusQuery": "avg(DCGM_FI_DEV_GPU_UTIL{cluster=\"${cluster_name}\"}) by (pod, modelName)"
                 }
               }
             ]
@@ -198,19 +198,19 @@
         "width": 6,
         "height": 4,
         "widget": {
-          "title": "EPP Ready Pods & Scheduling Latency (P95)",
+          "title": "EPP Ready Endpoints & Poll Latency (P95)",
           "xyChart": {
             "dataSets": [
               {
                 "plotType": "LINE",
                 "timeSeriesQuery": {
-                  "prometheusQuery": "sum(inference_pool_ready_pods{cluster=\"${cluster_name}\", namespace=\"${inference_namespace}\"}) by (name)"
+                  "prometheusQuery": "max(llm_d_epp_ready_endpoints{cluster=\"${cluster_name}\", namespace=\"${inference_namespace}\"}) by (name)"
                 }
               },
               {
                 "plotType": "LINE",
                 "timeSeriesQuery": {
-                  "prometheusQuery": "histogram_quantile(0.95, sum(rate(inference_extension_scheduler_e2e_duration_seconds_bucket{cluster=\"${cluster_name}\", namespace=\"${inference_namespace}\"}[5m])) by (le, name))"
+                  "prometheusQuery": "histogram_quantile(0.95, sum(rate(llm_d_epp_datalayer_poll_duration_seconds_bucket{cluster=\"${cluster_name}\", namespace=\"${inference_namespace}\"}[5m])) by (le, source_type))"
                 }
               }
             ]

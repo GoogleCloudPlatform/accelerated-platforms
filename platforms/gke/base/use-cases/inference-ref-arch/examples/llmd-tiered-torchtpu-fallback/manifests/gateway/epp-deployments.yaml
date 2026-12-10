@@ -134,6 +134,7 @@ spec:
             - "--grpc-port=9002"
             - "--grpc-health-port=9003"
             - "--metrics-port=9090"
+            - "--metrics-endpoint-auth=false"
             - "--config-file=/etc/epp/epp-tpu-config.yaml"
           ports:
             - name: grpc
@@ -233,6 +234,7 @@ spec:
             - "--grpc-port=9002"
             - "--grpc-health-port=9003"
             - "--metrics-port=9090"
+            - "--metrics-endpoint-auth=false"
             - "--config-file=/etc/epp/epp-gpu-config.yaml"
           ports:
             - name: grpc
@@ -332,6 +334,7 @@ spec:
             - "--grpc-port=9002"
             - "--grpc-health-port=9003"
             - "--metrics-port=9090"
+            - "--metrics-endpoint-auth=false"
             - "--config-file=/etc/epp/epp-tpu-config.yaml"
           ports:
             - name: grpc
@@ -431,6 +434,7 @@ spec:
             - "--grpc-port=9002"
             - "--grpc-health-port=9003"
             - "--metrics-port=9090"
+            - "--metrics-endpoint-auth=false"
             - "--config-file=/etc/epp/epp-gpu-config.yaml"
           ports:
             - name: grpc

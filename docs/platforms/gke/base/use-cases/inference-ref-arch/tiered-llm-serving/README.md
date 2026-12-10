@@ -114,17 +114,17 @@ The use-case Terraform terraservice declaratively provisions:
   running Terraform.
 
   ```shell
-  export TF_VAR_reasoning_model="${TF_VAR_reasoning_model:-deepseek-ai/DeepSeek-V4-Pro}"
+  export TF_VAR_reasoning_model="deepseek-ai/DeepSeek-V4-Pro"
   ```
 
   ```shell
-  export TF_VAR_fast_model="${TF_VAR_fast_model:-google/gemma-4-31b-it}"
+  export TF_VAR_fast_model="google/gemma-4-31b-it"
   ```
 
 - Set the IAP domain.
 
   ```shell
-  export TF_VAR_iap_domain="${TF_VAR_iap_domain:-gcp.solutions}"
+  export TF_VAR_iap_domain="gcp.solutions"
   ```
 
 - Apply the use-case Terraform terraservice.

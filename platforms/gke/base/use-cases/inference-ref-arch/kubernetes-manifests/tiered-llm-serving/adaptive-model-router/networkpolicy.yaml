@@ -51,6 +51,9 @@ spec:
     - from:
         - namespaceSelector:
             matchLabels:
+              kubernetes.io/metadata.name: gke-gmp-system
+        - namespaceSelector:
+            matchLabels:
               kubernetes.io/metadata.name: gmp-system
       ports:
         - protocol: TCP

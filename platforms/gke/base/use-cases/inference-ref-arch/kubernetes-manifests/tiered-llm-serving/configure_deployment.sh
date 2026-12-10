@@ -51,16 +51,32 @@ export ira_tiered_external_gateway_hostname="${ira_tiered_external_gateway_hostn
 
 envsubst <"${MY_PATH}/base/templates/deployment.tpl.env" | sponge "${MY_PATH}/base/deployment.env"
 
-if [ -n "${TF_VLLM_SNAPS_BUCKET}" ]; then
-  cat >"${MY_PATH}/../../examples/llmd-tiered-torchtpu-fallback/runtime.env" <<EOF
-MODEL_BUCKET_NAME=${huggingface_hub_models_bucket_name}
-PALLAS_CACHE_BUCKET_NAME=${TF_PALLAS_BUCKET}
-VLLM_SNAPSHOTS_BUCKET_NAME=${TF_VLLM_SNAPS_BUCKET}
+export ira_tiered_model_bucket_name="${ira_tiered_model_bucket_name:-${huggingface_hub_models_bucket_name}}"
+export ira_tiered_pallas_bucket_name="${ira_tiered_pallas_bucket_name:-${TF_PALLAS_BUCKET:-${cluster_project_id}-${cluster_name}-pallas-cache}}"
+export ira_tiered_vllm_snapshots_bucket_name="${ira_tiered_vllm_snapshots_bucket_name:-${TF_VLLM_SNAPS_BUCKET:-${cluster_project_id}-${cluster_name}-vllm-snapshots}}"
+export ira_tiered_agent_snapshots_bucket_name="${ira_tiered_agent_snapshots_bucket_name:-${TF_AGENT_SNAPS_BUCKET:-${cluster_project_id}-${cluster_name}-agent-snapshots}}"
+
+cat >"${MY_PATH}/../../examples/llmd-tiered-torchtpu-fallback/runtime.env" <<EOF
+MODEL_BUCKET_NAME=${ira_tiered_model_bucket_name}
+PALLAS_CACHE_BUCKET_NAME=${ira_tiered_pallas_bucket_name}
+VLLM_SNAPSHOTS_BUCKET_NAME=${ira_tiered_vllm_snapshots_bucket_name}
 EOF
-fi
 
 if [ -n "${huggingface_secret_manager_project_id:-}" ] && [ -n "${huggingface_hub_access_token_read_secret_manager_secret_name:-}" ]; then
   cat >"${MY_PATH}/../../examples/llmd-tiered-torchtpu-fallback/hf-token-secrets.yaml" <<EOF
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
 - resourceName: "projects/${huggingface_secret_manager_project_id}/secrets/${huggingface_hub_access_token_read_secret_manager_secret_name}/versions/latest"
   path: "token"
 - resourceName: "projects/${huggingface_secret_manager_project_id}/secrets/${huggingface_hub_access_token_read_secret_manager_secret_name}/versions/latest"
@@ -68,9 +84,7 @@ if [ -n "${huggingface_secret_manager_project_id:-}" ] && [ -n "${huggingface_hu
 EOF
 fi
 
-if [ -n "${TF_AGENT_SNAPS_BUCKET}" ]; then
-  cat >"${MY_PATH}/../../../agentic-ref-arch/kubernetes-manifests/agent-substrate-isolation/namespace.env" <<EOF
+cat >"${MY_PATH}/../../../agentic-ref-arch/kubernetes-manifests/agent-substrate-isolation/namespace.env" <<EOF
 AGENT_SUBSTRATE_NAMESPACE=${ira_agent_substrate_namespace_name:-agent-substrate}
-AGENT_SNAPSHOTS_BUCKET=${TF_AGENT_SNAPS_BUCKET}
+AGENT_SNAPSHOTS_BUCKET=${ira_tiered_agent_snapshots_bucket_name}
 EOF
-fi

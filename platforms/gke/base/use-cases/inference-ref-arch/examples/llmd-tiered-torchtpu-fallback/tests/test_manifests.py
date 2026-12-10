@@ -344,41 +344,79 @@ class TestTieredLlmServingManifests(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which("kubectl"), "kubectl not available")
     def test_kustomize_renders_default_and_custom_namespaces(self) -> None:
-        serving_docs = _kustomize_render(SERVING_DIR)
-        self.assertGreaterEqual(len(serving_docs), 32)
-        for doc in serving_docs:
-            if doc["kind"] == "Namespace":
-                self.assertEqual(doc["metadata"]["name"], "llm-inference")
-            elif doc["kind"] == "PodSnapshotStorageConfig":
-                self.assertNotIn("namespace", doc["metadata"])
-            else:
-                self.assertEqual(doc["metadata"]["namespace"], "llm-inference")
-
-        agentic_docs = _kustomize_render(AGENTIC_DIR)
-        self.assertEqual(len(agentic_docs), 7)
-        for doc in agentic_docs:
-            if doc["kind"] == "Namespace":
-                self.assertEqual(doc["metadata"]["name"], "agent-substrate")
-            elif doc["kind"] == "PodSnapshotStorageConfig":
-                self.assertNotIn("namespace", doc["metadata"])
-            else:
-                self.assertEqual(doc["metadata"]["namespace"], "agent-substrate")
-
         tiered_km_dir = (
             REPO_ROOT
             / "platforms/gke/base/use-cases/inference-ref-arch"
             / "kubernetes-manifests/tiered-llm-serving"
         )
-        for subdir in ("adaptive-model-router", "external-gateway"):
-            rendered = _kustomize_render(tiered_km_dir / subdir)
-            self.assertGreaterEqual(len(rendered), 4)
-            for doc in rendered:
-                self.assertEqual(doc["metadata"]["namespace"], "llm-inference")
-
-        # Verify custom namespace override via a temporary copy of serving stack.
         with tempfile.TemporaryDirectory() as tmpdir:
-            tmp_serving = Path(tmpdir) / "serving"
+            tmp = Path(tmpdir)
+            tmp_serving = tmp / "serving"
             shutil.copytree(SERVING_DIR, tmp_serving)
+            (tmp_serving / "runtime.env").write_text(
+                "REASONING_MODEL=deepseek-ai/DeepSeek-V4-Pro\n"
+                "FAST_MODEL=google/gemma-4-31b-it\n"
+                "MODEL_BUCKET_NAME=test-models\n"
+                "PALLAS_CACHE_BUCKET_NAME=test-pallas\n"
+                "VLLM_SNAPSHOTS_BUCKET_NAME=test-vllm-snaps\n",
+                encoding="utf-8",
+            )
+            (tmp_serving / "hf-token-secrets.yaml").write_text(
+                '- resourceName: "projects/test-proj/secrets/hf-token/versions/latest"\n'
+                '  path: "token"\n'
+                '- resourceName: "projects/test-proj/secrets/hf-token/versions/latest"\n'
+                '  path: "HF_TOKEN"\n',
+                encoding="utf-8",
+            )
+            serving_docs = _kustomize_render(tmp_serving)
+            self.assertGreaterEqual(len(serving_docs), 32)
+            for doc in serving_docs:
+                if doc["kind"] == "Namespace":
+                    self.assertEqual(doc["metadata"]["name"], "llm-inference")
+                elif doc["kind"] == "PodSnapshotStorageConfig":
+                    self.assertNotIn("namespace", doc["metadata"])
+                else:
+                    self.assertEqual(doc["metadata"]["namespace"], "llm-inference")
+
+            tmp_agentic = tmp / "agentic"
+            shutil.copytree(AGENTIC_DIR, tmp_agentic)
+            (tmp_agentic / "namespace.env").write_text(
+                "AGENT_SUBSTRATE_NAMESPACE=agent-substrate\n"
+                "AGENT_SNAPSHOTS_BUCKET=test-agent-snaps\n",
+                encoding="utf-8",
+            )
+            agentic_docs = _kustomize_render(tmp_agentic)
+            self.assertEqual(len(agentic_docs), 7)
+            for doc in agentic_docs:
+                if doc["kind"] == "Namespace":
+                    self.assertEqual(doc["metadata"]["name"], "agent-substrate")
+                elif doc["kind"] == "PodSnapshotStorageConfig":
+                    self.assertNotIn("namespace", doc["metadata"])
+                else:
+                    self.assertEqual(doc["metadata"]["namespace"], "agent-substrate")
+
+            tmp_tiered = tmp / "tiered-llm-serving"
+            shutil.copytree(tiered_km_dir, tmp_tiered)
+            (tmp_tiered / "base/deployment.env").write_text(
+                "INFERENCE_KUBERNETES_NAMESPACE=llm-inference\n"
+                "INFERENCE_KUBERNETES_SERVICE_ACCOUNT=llm-inference-sa\n"
+                "MODEL_BUCKET_NAME=test-models\n"
+                "REASONING_MODEL=deepseek-ai/DeepSeek-V4-Pro\n"
+                "FAST_MODEL=google/gemma-4-31b-it\n"
+                "INFERENCE_GATEWAY_URL=http://10.128.0.16\n"
+                "GEMINI_DECISIONS_API_URL=\n"
+                "EXTERNAL_GATEWAY_ADDRESS_NAME=test-router-ip\n"
+                "EXTERNAL_GATEWAY_SSL_CERT_NAME=test-router-cert\n"
+                "EXTERNAL_GATEWAY_HOSTNAME=llm-router.test.endpoints.test-proj.cloud.goog\n",
+                encoding="utf-8",
+            )
+            for subdir in ("adaptive-model-router", "external-gateway"):
+                rendered = _kustomize_render(tmp_tiered / subdir)
+                self.assertGreaterEqual(len(rendered), 4)
+                for doc in rendered:
+                    self.assertEqual(doc["metadata"]["namespace"], "llm-inference")
+
+            # Verify custom namespace override on the temporary serving copy.
             cm_path = tmp_serving / "manifests/base/configmap-runtime.yaml"
             cm_path.write_text(
                 cm_path.read_text(encoding="utf-8").replace(

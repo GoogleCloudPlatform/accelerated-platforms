@@ -98,10 +98,10 @@ flowchart TD
   [GKE Inference reference implementation](/platforms/gke/base/use-cases/inference-ref-arch/terraform/README.md)
   first (either `deploy-ap.sh` for GKE Autopilot or `deploy-standard.sh` for GKE
   Standard). This provisions the VPC, GKE cluster (`ADVANCED_DATAPATH`), core
-  model-agnostic Custom ComputeClasses (`tpu-v6e-2x4-strict`,
-  `tpu-v6e-2x2-strict`, `gpu-h100-80gb-high-x8-strict`,
-  `gpu-l4-24gb-x4-strict`), GMP auto-monitoring, LWS, and Inference Gateway
-  CRDs.
+  model-agnostic Custom ComputeClasses (`tpu-v6e-2x4-strict` and
+  `tpu-v6e-2x2-strict` for the TPU pools, `gpu-rtx-pro-6000-96gb-x8` and
+  `gpu-rtx-pro-6000-96gb-x1` for the GPU fallback pools), GMP auto-monitoring,
+  LWS, and Inference Gateway CRDs.
 
 - Enable **GKE Pod Snapshots** before running `deploy-ap.sh` or
   `deploy-standard.sh`.

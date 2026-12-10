@@ -18,11 +18,13 @@ identically on TPU and the RTX PRO 6000 GPU fallback.
 
 - **Intra-accelerator elasticity** is handled by model-agnostic `ComputeClass`
   manifests under
-  `platforms/gke/base/core/custom_compute_class/templates/manifests/`
-  (`tpu-v6e-2x4-strict`, `tpu-v6e-2x2-strict`, `gpu-h100-80gb-high-x8-strict`,
-  `gpu-l4-24gb-x4-strict`), each configured with
-  `nodePoolAutoCreation.enabled: true` and `whenUnsatisfiable: DoNotScaleUp`
-  (Reservation -> On-Demand -> DWS FlexStart -> Spot).
+  `platforms/gke/base/core/custom_compute_class/templates/manifests/`, each
+  with `nodePoolAutoCreation.enabled: true` and a Reservation -> On-Demand ->
+  DWS FlexStart -> Spot priority order:
+  - TPU pools use `tpu-v6e-2x4-strict` and `tpu-v6e-2x2-strict`, which set
+    `whenUnsatisfiable: DoNotScaleUp`.
+  - GPU fallback pools use the shared `gpu-rtx-pro-6000-96gb-x8` and
+    `gpu-rtx-pro-6000-96gb-x1` classes, which do not set `whenUnsatisfiable`.
 - **Cross-accelerator TPU -> GPU failover** lives in `adaptive-model-router`:
   - The primary `HTTPRoute` rule sends 100% of traffic to the TPU pool.
   - A deterministic `X-Accelerator-Override: gpu` rule matches both

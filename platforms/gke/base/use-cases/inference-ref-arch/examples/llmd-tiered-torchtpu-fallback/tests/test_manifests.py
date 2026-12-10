@@ -32,16 +32,18 @@ AGENTIC_DIR = (
     REPO_ROOT / "platforms/gke/base/use-cases/agentic-ref-arch/kubernetes-manifests/"
     "agent-substrate-isolation"
 )
-CCC_FILES = [
-    REPO_ROOT / "platforms/gke/base/core/custom_compute_class/templates/manifests/"
-    "tpu/v6e/custom-compute-tpu-v6e-2x4-strict.yaml",
-    REPO_ROOT / "platforms/gke/base/core/custom_compute_class/templates/manifests/"
-    "tpu/v6e/custom-compute-tpu-v6e-2x2-strict.yaml",
-    REPO_ROOT / "platforms/gke/base/core/custom_compute_class/templates/manifests/"
-    "gpu/h100-80gb/custom-compute-gpu-h100-80gb-high-x8-strict.yaml",
-    REPO_ROOT / "platforms/gke/base/core/custom_compute_class/templates/manifests/"
-    "gpu/l4-24gb/custom-compute-gpu-l4-24gb-x4-strict.yaml",
+CCC_DIR = REPO_ROOT / "platforms/gke/base/core/custom_compute_class/templates/manifests"
+# TPU primary pools: strict classes that never scale up outside their priorities.
+STRICT_TPU_CCC_FILES = [
+    CCC_DIR / "tpu/v6e/custom-compute-tpu-v6e-2x4-strict.yaml",
+    CCC_DIR / "tpu/v6e/custom-compute-tpu-v6e-2x2-strict.yaml",
 ]
+# GPU fallback pools: the shared RTX PRO 6000 classes already in core.
+GPU_FALLBACK_CCC_FILES = [
+    CCC_DIR / "gpu/rtx-pro-6000-96gb/custom-compute-gpu-rtx-pro-6000-96gb-x1.yaml",
+    CCC_DIR / "gpu/rtx-pro-6000-96gb/custom-compute-gpu-rtx-pro-6000-96gb-x8.yaml",
+]
+CCC_FILES = STRICT_TPU_CCC_FILES + GPU_FALLBACK_CCC_FILES
 
 SECRET_PATTERN = re.compile(r"hf_[A-Za-z0-9]{10,}|AIza[0-9A-Za-z-_]{20,}")
 MODEL_TOKENS = ("deepseek", "gemma", "llama", "qwen")
@@ -115,19 +117,20 @@ class TestTieredLlmServingManifests(unittest.TestCase):
                 spec.get("nodePoolAutoCreation", {}).get("enabled"),
                 f"nodePoolAutoCreation.enabled must be true for {name}",
             )
-            self.assertEqual(
-                spec.get("whenUnsatisfiable"),
-                "DoNotScaleUp",
-                f"whenUnsatisfiable must be DoNotScaleUp for {name}",
-            )
+            if ccc_file in STRICT_TPU_CCC_FILES:
+                self.assertEqual(
+                    spec.get("whenUnsatisfiable"),
+                    "DoNotScaleUp",
+                    f"whenUnsatisfiable must be DoNotScaleUp for {name}",
+                )
             self.assertGreaterEqual(len(spec.get("priorities", [])), 2)
         self.assertEqual(
             ccc_names,
             {
                 "tpu-v6e-2x4-strict",
                 "tpu-v6e-2x2-strict",
-                "gpu-h100-80gb-high-x8-strict",
-                "gpu-l4-24gb-x4-strict",
+                "gpu-rtx-pro-6000-96gb-x1",
+                "gpu-rtx-pro-6000-96gb-x8",
             },
         )
 
@@ -141,9 +144,6 @@ class TestTieredLlmServingManifests(unittest.TestCase):
         ccc_names = {
             yaml.safe_load(f.read_text(encoding="utf-8"))["metadata"]["name"]
             for f in CCC_FILES
-        } | {
-            "gpu-rtx-pro-6000-96gb-x1",
-            "gpu-rtx-pro-6000-96gb-x8",
         }
 
         serving_labels: list[tuple[str, dict]] = []

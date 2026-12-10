@@ -92,7 +92,7 @@ spec:
               mountPath: /etc/antigravity
               readOnly: true
         - name: headless-chrome
-          image: chromedp/headless-shell:134.0.6998.165
+          image: chromedp/headless-shell:159.0.8154.59
           args:
             - "--remote-debugging-address=127.0.0.1"
             - "--remote-debugging-port=9222"

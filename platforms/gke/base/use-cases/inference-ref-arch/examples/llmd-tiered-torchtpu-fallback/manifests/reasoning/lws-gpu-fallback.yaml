@@ -58,6 +58,7 @@ spec:
                 set -euo pipefail
                 export HF_TOKEN="$(cat /var/secrets/hf-token/HF_TOKEN 2>/dev/null || true)"
                 python3 -c "import runai_model_streamer" 2>/dev/null || pip install --no-cache-dir "runai-model-streamer[gcs]==0.17.1"
+                command -v ray >/dev/null 2>&1 || pip install --no-cache-dir "ray[default]"
                 ray start --head --port=6379 --disable-usage-stats
                 exec vllm serve "gs://${MODEL_BUCKET_NAME}/${REASONING_MODEL,,}" \
                   --served-model-name="${REASONING_MODEL}" \
@@ -95,6 +96,7 @@ spec:
             resources:
               requests:
                 cpu: "64"
+                ephemeral-storage: "30Gi"
                 memory: 512Gi
                 nvidia.com/gpu: "8"
               limits:
@@ -165,6 +167,7 @@ spec:
                 set -euo pipefail
                 export HF_TOKEN="$(cat /var/secrets/hf-token/HF_TOKEN 2>/dev/null || true)"
                 python3 -c "import runai_model_streamer" 2>/dev/null || pip install --no-cache-dir "runai-model-streamer[gcs]==0.17.1"
+                command -v ray >/dev/null 2>&1 || pip install --no-cache-dir "ray[default]"
                 exec ray start --address="${LWS_LEADER_ADDRESS}:6379" --disable-usage-stats --block
             envFrom:
               - configMapRef:
@@ -177,6 +180,7 @@ spec:
             resources:
               requests:
                 cpu: "64"
+                ephemeral-storage: "30Gi"
                 memory: 512Gi
                 nvidia.com/gpu: "8"
               limits:

@@ -18,7 +18,7 @@ output "agent_snapshots_bucket_name" {
 }
 
 output "agent_substrate_namespace" {
-  description = "Target Kubernetes namespace for the gVisor Agent Substrate Sandbox Fleet."
+  description = "Target Kubernetes namespace for the gVisor Agent Substrate placeholder actor."
   value       = var.agent_substrate_namespace
 }
 
@@ -90,6 +90,11 @@ output "monitoring_dashboard_url" {
 output "pallas_cache_bucket_name" {
   description = "GCS bucket storing TorchTPU Pallas compilation caches."
   value       = google_storage_bucket.pallas_cache.name
+}
+
+output "proxy_subnet_cidr" {
+  description = "CIDR range of the regional Envoy proxy-only subnet used by the internal GKE Inference Gateway."
+  value       = var.network_cluster_subnet_proxy_ip_cidr_range
 }
 
 output "vllm_snapshots_bucket_name" {

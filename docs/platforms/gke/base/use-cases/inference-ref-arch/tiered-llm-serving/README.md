@@ -316,6 +316,10 @@ pre-rendered Kubernetes manifests with Kustomize:
   ```
 
   ```shell
+  export PROXY_SUBNET_CIDR="$(terraform -chdir="${TF_DIR}" output -raw proxy_subnet_cidr)"
+  ```
+
+  ```shell
   export EXTERNAL_GATEWAY_ADDRESS_NAME="$(terraform -chdir="${TF_DIR}" output -raw external_gateway_address_name)"
   ```
 

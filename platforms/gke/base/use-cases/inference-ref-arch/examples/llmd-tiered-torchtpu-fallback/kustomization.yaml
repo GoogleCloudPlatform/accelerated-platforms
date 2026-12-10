@@ -174,6 +174,16 @@ replacements:
           kind: NetworkPolicy
         fieldPaths:
           - metadata.namespace
+  - source:
+      kind: ConfigMap
+      name: llm-runtime-config
+      fieldPath: data.PROXY_SUBNET_CIDR
+    targets:
+      - select:
+          kind: NetworkPolicy
+          name: llm-model-servers-ingress
+        fieldPaths:
+          - spec.ingress.1.from.0.ipBlock.cidr
 
 resources:
   - manifests/base

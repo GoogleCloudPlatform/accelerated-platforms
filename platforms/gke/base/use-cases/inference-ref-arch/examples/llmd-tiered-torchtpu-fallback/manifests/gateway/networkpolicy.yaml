@@ -21,8 +21,9 @@ metadata:
     app.kubernetes.io/part-of: llmd-tiered-torchtpu-fallback
 spec:
   podSelector:
-    matchLabels:
-      llm-d.ai/role: decode
+    matchExpressions:
+      - key: llm-d.ai/model
+        operator: Exists
   policyTypes:
     - Ingress
   ingress:
@@ -37,7 +38,7 @@ spec:
     # Allow GKE Inference Gateway Envoy proxy-only subnet and Google health checks
     - from:
         - ipBlock:
-            cidr: 10.128.0.0/9
+            cidr: replaced-by-kustomize
         - ipBlock:
             cidr: 130.211.0.0/22
         - ipBlock:
@@ -53,8 +54,10 @@ spec:
       ports:
         - protocol: TCP
           port: 8000
-    # Allow multi-node LeaderWorkerSet (Ray / NCCL) traffic between model server pods
+    # Allow all intra-workload traffic (Ray GCS 6379, object store, NCCL) between
+    # model-server leaders and workers on any port
     - from:
         - podSelector:
-            matchLabels:
-              llm-d.ai/role: decode
+            matchExpressions:
+              - key: llm-d.ai/model
+                operator: Exists

@@ -412,6 +412,7 @@ class TestTieredLlmServingManifests(unittest.TestCase):
             shutil.copytree(SERVING_DIR, tmp_serving)
             (tmp_serving / "runtime.env").write_text(
                 "INFERENCE_NAMESPACE=custom-llm-ns\n"
+                "PROXY_SUBNET_CIDR=10.240.0.0/23\n"
                 "REASONING_MODEL=deepseek-ai/DeepSeek-V4-Pro\n"
                 "FAST_MODEL=google/gemma-4-31b-it\n"
                 "MODEL_BUCKET_NAME=test-models\n"
@@ -438,7 +439,8 @@ class TestTieredLlmServingManifests(unittest.TestCase):
                 if doc["kind"] == "RoleBinding":
                     self.assertEqual(doc["subjects"][0]["namespace"], "custom-llm-ns")
 
-            # Verify model-server ingress NetworkPolicy is rendered in custom-llm-ns
+            # Verify model-server ingress NetworkPolicy selects all leaders & workers,
+            # allows unrestricted pod-to-pod traffic, and parameterizes proxy CIDR
             model_nps = [
                 d
                 for d in serving_docs
@@ -446,6 +448,58 @@ class TestTieredLlmServingManifests(unittest.TestCase):
                 and d["metadata"]["name"] == "llm-model-servers-ingress"
             ]
             self.assertEqual(len(model_nps), 1)
+            model_np = model_nps[0]
+            model_np_text = yaml.safe_dump(model_np)
+            self.assertIn("10.240.0.0/23", model_np_text)
+            self.assertNotIn("10.128.0.0/9", model_np_text)
+            self.assertNotIn("10.128.16.0/23", model_np_text)
+
+            def _selector_matches(selector: dict, labels: dict) -> bool:
+                for k, v in selector.get("matchLabels", {}).items():
+                    if labels.get(k) != v:
+                        return False
+                for expr in selector.get("matchExpressions", []):
+                    key = expr["key"]
+                    op = expr["operator"]
+                    if op == "Exists" and key not in labels:
+                        return False
+                    if op == "In" and labels.get(key) not in expr.get("values", []):
+                        return False
+                return True
+
+            pod_to_pod_rule = model_np["spec"]["ingress"][3]
+            self.assertNotIn("ports", pod_to_pod_rule)
+            pod_to_pod_selector = pod_to_pod_rule["from"][0]["podSelector"]
+
+            model_templates: list[tuple[str, dict]] = []
+            for doc in serving_docs:
+                kind = doc["kind"]
+                name = doc["metadata"]["name"]
+                if kind == "LeaderWorkerSet":
+                    lwt = doc["spec"]["leaderWorkerTemplate"]
+                    if "leaderTemplate" in lwt:
+                        model_templates.append(
+                            (f"{name}/leader", lwt["leaderTemplate"]["metadata"]["labels"])
+                        )
+                    if "workerTemplate" in lwt:
+                        model_templates.append(
+                            (f"{name}/worker", lwt["workerTemplate"]["metadata"]["labels"])
+                        )
+                elif kind == "Deployment" and "epp" not in name:
+                    model_templates.append(
+                        (name, doc["spec"]["template"]["metadata"]["labels"])
+                    )
+
+            self.assertEqual(len(model_templates), 6)
+            for tmpl_name, labels in model_templates:
+                self.assertTrue(
+                    _selector_matches(model_np["spec"]["podSelector"], labels),
+                    f"llm-model-servers-ingress podSelector missed {tmpl_name}",
+                )
+                self.assertTrue(
+                    _selector_matches(pod_to_pod_selector, labels),
+                    f"llm-model-servers-ingress pod-to-pod rule missed {tmpl_name}",
+                )
 
             tmp_agentic = tmp / "agentic"
             shutil.copytree(AGENTIC_DIR, tmp_agentic)
@@ -556,6 +610,33 @@ class TestTieredLlmServingManifests(unittest.TestCase):
             self.assertGreaterEqual(len(ext_docs), 4)
             for doc in ext_docs:
                 self.assertEqual(doc["metadata"]["namespace"], "custom-llm-ns")
+
+    def test_terraform_output_names_match_scripts_and_guide(self) -> None:
+        outputs_tf = (SERVING_DIR / "terraform/outputs.tf").read_text(encoding="utf-8")
+        declared_outputs = set(re.findall(r'output\s+"([^"]+)"', outputs_tf))
+        self.assertTrue(declared_outputs)
+
+        sources = [
+            SERVING_DIR / "deploy-tiered-llm.sh",
+            SERVING_DIR / "teardown-tiered-llm.sh",
+            SERVING_DIR / "deployment_test.sh",
+            REPO_ROOT
+            / "docs/platforms/gke/base/use-cases/inference-ref-arch/"
+            "tiered-llm-serving/README.md",
+        ]
+        output_ref_re = re.compile(r"terraform(?:\s+-chdir=[^\s]+)?\s+output\s+-raw\s+([a-zA-Z0-9_]+)")
+        found_refs = 0
+        for src in sources:
+            text = src.read_text(encoding="utf-8")
+            for match in output_ref_re.finditer(text):
+                found_refs += 1
+                name = match.group(1)
+                self.assertIn(
+                    name,
+                    declared_outputs,
+                    f"{src.name} references undeclared Terraform output '{name}'",
+                )
+        self.assertGreaterEqual(found_refs, 15)
 
 
 if __name__ == "__main__":

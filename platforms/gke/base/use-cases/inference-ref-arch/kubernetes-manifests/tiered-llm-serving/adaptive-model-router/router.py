@@ -145,6 +145,9 @@ def classify_tier(headers: dict[str, str], payload: dict) -> tuple[str, str, str
     return ("fast", FAST_MODEL, "default_fast_rule")
 
 
+DIRECT_OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+
 def _open_upstream(
     path: str, body: bytes, headers: dict[str, str], timeout: int
 ) -> http.client.HTTPResponse:
@@ -154,7 +157,7 @@ def _open_upstream(
         headers=headers,
         method="POST",
     )
-    return urllib.request.urlopen(req, timeout=timeout)
+    return DIRECT_OPENER.open(req, timeout=timeout)
 
 
 class RouterHandler(BaseHTTPRequestHandler):

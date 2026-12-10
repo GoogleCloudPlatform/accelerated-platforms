@@ -166,6 +166,7 @@ class TestAdaptiveModelRouter(unittest.TestCase):
     def _post(
         self, path: str, payload: dict, headers: dict[str, str] | None = None
     ) -> tuple[int, dict[str, str], dict]:
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
         req_headers = {"Content-Type": "application/json"}
         if headers:
             req_headers.update(headers)
@@ -176,7 +177,7 @@ class TestAdaptiveModelRouter(unittest.TestCase):
             method="POST",
         )
         try:
-            with urllib.request.urlopen(req, timeout=5) as resp:
+            with opener.open(req, timeout=5) as resp:
                 return (
                     resp.status,
                     {k.lower(): v for k, v in resp.headers.items()},
@@ -314,7 +315,8 @@ class TestAdaptiveModelRouter(unittest.TestCase):
         self.assertEqual(hdrs["x-fallback-used"], "false")
 
         # Verify /metrics exposes fallback counters and circuit breaker gauge
-        with urllib.request.urlopen(f"{self.base_url}/metrics", timeout=5) as resp:
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        with opener.open(f"{self.base_url}/metrics", timeout=5) as resp:
             metrics = resp.read().decode("utf-8")
         self.assertIn("adaptive_router_fallbacks_total", metrics)
         self.assertIn('reason="upstream_error"', metrics)

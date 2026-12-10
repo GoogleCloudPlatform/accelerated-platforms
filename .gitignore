@@ -12,10 +12,10 @@ platforms/gke/base/use-cases/inference-ref-arch/images/*
 platforms/gke/base/use-cases/inference-ref-arch/kubernetes-manifests/online-inference-gpu/**/deployment.env
 platforms/gke/base/use-cases/inference-ref-arch/kubernetes-manifests/online-inference-gpu/**/dynamo-trtllm.env
 platforms/gke/base/use-cases/inference-ref-arch/kubernetes-manifests/online-inference-gpu/**/trtllm.env
-platforms/gke/base/use-cases/inference-ref-arch/kubernetes-manifests/tiered-llm-serving/base/deployment.env
-platforms/gke/base/use-cases/inference-ref-arch/examples/llmd-tiered-torchtpu-fallback/runtime.env
-platforms/gke/base/use-cases/inference-ref-arch/examples/llmd-tiered-torchtpu-fallback/hf-token-secrets.yaml
-platforms/gke/base/use-cases/agentic-ref-arch/kubernetes-manifests/agent-substrate-isolation/namespace.env
+platforms/gke/base/use-cases/inference-ref-arch/kubernetes-manifests/tiered-llm-serving/**/deployment.env
+platforms/gke/base/use-cases/inference-ref-arch/examples/llmd-tiered-torchtpu-fallback/**/runtime.env
+platforms/gke/base/use-cases/inference-ref-arch/examples/llmd-tiered-torchtpu-fallback/**/hf-token-secrets.yaml
+platforms/gke/base/use-cases/agentic-ref-arch/kubernetes-manifests/agent-substrate-isolation/**/namespace.env
 
 # IDEs
 .vscode/

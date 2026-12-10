@@ -22,8 +22,8 @@ from collections import Counter
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 GATEWAY_URL = os.environ["INFERENCE_GATEWAY_URL"].rstrip("/")
-DEEPSEEK_MODEL = os.environ.get("DEEPSEEK_MODEL_ID", "deepseek-ai/DeepSeek-V4-Pro")
-GEMMA4_MODEL = os.environ.get("GEMMA4_MODEL_ID", "google/gemma-4-31b-it")
+REASONING_MODEL = os.environ.get("REASONING_MODEL", "deepseek-ai/DeepSeek-V4-Pro")
+FAST_MODEL = os.environ.get("FAST_MODEL", "google/gemma-4-31b-it")
 GEMINI_DECISIONS_API_URL = os.environ.get("GEMINI_DECISIONS_API_URL", "").strip()
 LISTEN_PORT = int(os.environ.get("PORT", "8080"))
 
@@ -45,15 +45,15 @@ def classify_tier(headers: dict[str, str], payload: dict) -> tuple[str, str, str
     """Selects (tier, model_id, reason) using headers, optional Gemini API, or rules."""
     explicit_tier = headers.get("x-model-tier", "").strip().lower()
     if explicit_tier in ("frontier", "deep", "reasoning"):
-        return ("frontier", DEEPSEEK_MODEL, "header_override")
+        return ("reasoning", REASONING_MODEL, "header_override")
     if explicit_tier in ("fast", "tool", "triage"):
-        return ("fast", GEMMA4_MODEL, "header_override")
+        return ("fast", FAST_MODEL, "header_override")
 
     requested_model = str(payload.get("model", "")).strip()
-    if "deepseek" in requested_model.lower():
-        return ("frontier", DEEPSEEK_MODEL, "explicit_model")
-    if "gemma" in requested_model.lower():
-        return ("fast", GEMMA4_MODEL, "explicit_model")
+    if requested_model and requested_model.lower() == REASONING_MODEL.lower():
+        return ("reasoning", REASONING_MODEL, "explicit_model")
+    if requested_model and requested_model.lower() == FAST_MODEL.lower():
+        return ("fast", FAST_MODEL, "explicit_model")
 
     if GEMINI_DECISIONS_API_URL:
         try:
@@ -66,23 +66,23 @@ def classify_tier(headers: dict[str, str], payload: dict) -> tuple[str, str, str
             with urllib.request.urlopen(req, timeout=2) as resp:
                 decision = json.loads(resp.read().decode("utf-8"))
                 tier = str(decision.get("tier", "fast")).lower()
-                if tier == "frontier":
-                    return ("frontier", DEEPSEEK_MODEL, "gemini_decisions_api")
-                return ("fast", GEMMA4_MODEL, "gemini_decisions_api")
+                if tier in ("frontier", "reasoning"):
+                    return ("reasoning", REASONING_MODEL, "gemini_decisions_api")
+                return ("fast", FAST_MODEL, "gemini_decisions_api")
         except Exception:
             pass
 
     if payload.get("tools") or payload.get("tool_choice"):
-        return ("fast", GEMMA4_MODEL, "tool_call_rule")
+        return ("fast", FAST_MODEL, "tool_call_rule")
 
     messages = payload.get("messages", [])
     combined = " ".join(
         str(m.get("content", "")) for m in messages if isinstance(m, dict)
     ).lower()
     if len(combined) > 4000 or any(kw in combined for kw in REASONING_KEYWORDS):
-        return ("frontier", DEEPSEEK_MODEL, "complexity_rule")
+        return ("reasoning", REASONING_MODEL, "complexity_rule")
 
-    return ("fast", GEMMA4_MODEL, "default_fast_rule")
+    return ("fast", FAST_MODEL, "default_fast_rule")
 
 
 class RouterHandler(BaseHTTPRequestHandler):
@@ -106,7 +106,7 @@ class RouterHandler(BaseHTTPRequestHandler):
                 {
                     "status": "ok",
                     "service": "adaptive-model-router",
-                    "tiers": {"frontier": DEEPSEEK_MODEL, "fast": GEMMA4_MODEL},
+                    "tiers": {"reasoning": REASONING_MODEL, "fast": FAST_MODEL},
                 },
             )
             return
@@ -118,12 +118,12 @@ class RouterHandler(BaseHTTPRequestHandler):
                     "object": "list",
                     "data": [
                         {
-                            "id": DEEPSEEK_MODEL,
+                            "id": REASONING_MODEL,
                             "object": "model",
-                            "owned_by": "tier-1-frontier",
+                            "owned_by": "tier-1-reasoning",
                         },
                         {
-                            "id": GEMMA4_MODEL,
+                            "id": FAST_MODEL,
                             "object": "model",
                             "owned_by": "tier-2-fast",
                         },

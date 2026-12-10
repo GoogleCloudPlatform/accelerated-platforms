@@ -15,25 +15,25 @@
 apiVersion: leaderworkerset.x-k8s.io/v1
 kind: LeaderWorkerSet
 metadata:
-  name: deepseek-v4-pro-tpu-v6e
+  name: fast-tpu-v6e
   namespace: replaced-by-kustomize
   labels:
-    app.kubernetes.io/name: deepseek-v4-pro-tpu-v6e
+    app.kubernetes.io/name: fast-tpu-v6e
     app.kubernetes.io/part-of: llmd-tiered-torchtpu-fallback
-    llm-d.ai/model: deepseek-v4-pro
-    llm-d.ai/tier: frontier
+    llm-d.ai/model: fast
+    llm-d.ai/tier: fast
     llm-d.ai/accelerator: tpu-v6e
 spec:
-  replicas: 1
+  replicas: 2
   rolloutStrategy:
     type: RollingUpdate
     rollingUpdateConfiguration:
       maxUnavailable: 1
       maxSurge: 0
   leaderWorkerTemplate:
-    size: 2
+    size: 1
     restartPolicy: RecreateGroupOnPodRestart
-    leaderTemplate:
+    workerTemplate:
       metadata:
         annotations:
           gke-gcsfuse/volumes: "true"
@@ -41,18 +41,17 @@ spec:
           gke-gcsfuse/memory-limit: "0"
           gke-gcsfuse/ephemeral-storage-limit: "0"
         labels:
-          app: deepseek-v4-pro-tpu-v6e
-          llm-d.ai/model: deepseek-v4-pro
-          llm-d.ai/tier: frontier
+          app: fast-tpu-v6e
+          llm-d.ai/model: fast
+          llm-d.ai/tier: fast
           llm-d.ai/accelerator: tpu-v6e
           llm-d.ai/role: decode
-          llm-d.ai/lws-role: leader
       spec:
         serviceAccountName: llm-inference-sa
         nodeSelector:
-          cloud.google.com/compute-class: tpu-v6e-2x4-strict
+          cloud.google.com/compute-class: tpu-v6e-2x2-strict
           cloud.google.com/gke-tpu-accelerator: tpu-v6e-slice
-          cloud.google.com/gke-tpu-topology: 2x4
+          cloud.google.com/gke-tpu-topology: 2x2
         containers:
           - name: inference-server
             image: docker.io/vllm/vllm-torchtpu:v0.34.0
@@ -63,20 +62,17 @@ spec:
               - |
                 set -euo pipefail
                 export HF_TOKEN="$(cat /var/secrets/hf-token/HF_TOKEN 2>/dev/null || true)"
-                ray start --head --port=6379 --disable-usage-stats
-                exec vllm serve "/gcs/${DEEPSEEK_MODEL_ID}" \
-                  --served-model-name="${DEEPSEEK_MODEL_ID}" \
+                exec vllm serve "/gcs/${FAST_MODEL,,}" \
+                  --served-model-name="${FAST_MODEL}" \
                   --host=0.0.0.0 \
                   --port=8000 \
-                  --tensor-parallel-size=8 \
-                  --pipeline-parallel-size=2 \
-                  --distributed-executor-backend=ray \
+                  --tensor-parallel-size=4 \
                   --block-size=256 \
                   --attention-backend=CUSTOM \
                   --enable-prefix-caching \
-                  --trust-remote-code \
                   --max-model-len=32768 \
-                  --gpu-memory-utilization=0.92 \
+                  --max-num-batched-tokens=4096 \
+                  --gpu-memory-utilization=0.95 \
                   --disable-log-requests
             envFrom:
               - configMapRef:
@@ -88,34 +84,27 @@ spec:
                 value: /mnt/pallas-cache
               - name: HF_HOME
                 value: /tmp/huggingface
-              - name: VLLM_HOST_IP
-                valueFrom:
-                  fieldRef:
-                    fieldPath: status.podIP
             ports:
               - name: http
                 containerPort: 8000
                 protocol: TCP
-              - name: ray-gcs
-                containerPort: 6379
-                protocol: TCP
             resources:
               requests:
-                cpu: "64"
-                memory: 256Gi
-                google.com/tpu: "8"
+                cpu: "32"
+                memory: 128Gi
+                google.com/tpu: "4"
               limits:
-                memory: 256Gi
-                google.com/tpu: "8"
+                memory: 128Gi
+                google.com/tpu: "4"
             startupProbe:
               httpGet:
                 path: /health
                 port: 8000
                 scheme: HTTP
-              initialDelaySeconds: 60
-              periodSeconds: 15
+              initialDelaySeconds: 45
+              periodSeconds: 10
               timeoutSeconds: 5
-              failureThreshold: 120
+              failureThreshold: 90
             readinessProbe:
               httpGet:
                 path: /health
@@ -167,100 +156,7 @@ spec:
           - name: dev-shm
             emptyDir:
               medium: Memory
-              sizeLimit: 32Gi
-          - name: gke-gcsfuse-cache
-            emptyDir:
-              medium: Memory
-          - name: gke-gcsfuse-tmp
-            emptyDir:
-              medium: Memory
-          - name: gke-gcsfuse-buffer
-            emptyDir:
-              medium: Memory
-    workerTemplate:
-      metadata:
-        annotations:
-          gke-gcsfuse/volumes: "true"
-          gke-gcsfuse/cpu-limit: "0"
-          gke-gcsfuse/memory-limit: "0"
-          gke-gcsfuse/ephemeral-storage-limit: "0"
-        labels:
-          app: deepseek-v4-pro-tpu-v6e
-          llm-d.ai/model: deepseek-v4-pro
-          llm-d.ai/tier: frontier
-          llm-d.ai/accelerator: tpu-v6e
-          llm-d.ai/lws-role: worker
-      spec:
-        serviceAccountName: llm-inference-sa
-        nodeSelector:
-          cloud.google.com/compute-class: tpu-v6e-2x4-strict
-          cloud.google.com/gke-tpu-accelerator: tpu-v6e-slice
-          cloud.google.com/gke-tpu-topology: 2x4
-        containers:
-          - name: inference-worker
-            image: docker.io/vllm/vllm-torchtpu:v0.34.0
-            imagePullPolicy: IfNotPresent
-            command:
-              - /bin/bash
-              - -c
-              - |
-                set -euo pipefail
-                export HF_TOKEN="$(cat /var/secrets/hf-token/HF_TOKEN 2>/dev/null || true)"
-                exec ray start --address="${LWS_LEADER_ADDRESS}:6379" --disable-usage-stats --block
-            envFrom:
-              - configMapRef:
-                  name: llm-runtime-config
-            env:
-              - name: PALLAS_CACHE_DIR
-                value: /mnt/pallas-cache
-              - name: VLLM_XLA_CACHE_PATH
-                value: /mnt/pallas-cache
-              - name: HF_HOME
-                value: /tmp/huggingface
-            resources:
-              requests:
-                cpu: "64"
-                memory: 256Gi
-                google.com/tpu: "8"
-              limits:
-                memory: 256Gi
-                google.com/tpu: "8"
-            volumeMounts:
-              - name: model-weights
-                mountPath: /gcs
-                readOnly: true
-              - name: pallas-cache
-                mountPath: /mnt/pallas-cache
-              - name: hf-token-csi
-                mountPath: /var/secrets/hf-token
-                readOnly: true
-              - name: dev-shm
-                mountPath: /dev/shm
-        volumes:
-          - name: model-weights
-            csi:
-              driver: gcsfuse.csi.storage.gke.io
-              volumeAttributes:
-                bucketName: PROJECT_ID-llm-model-weights
-                mountOptions: metadata-cache:ttl-secs:-1,metadata-cache:stat-cache-max-size-mb:-1,metadata-cache:type-cache-max-size-mb:-1,metadata-cache:negative-ttl-secs:0,file-cache:max-size-mb:-1,file-cache:cache-file-for-range-read:true,file-cache:enable-parallel-downloads:true,implicit-dirs,file-system:kernel-list-cache-ttl-secs:-1
-                skipCSIBucketAccessCheck: "true"
-          - name: pallas-cache
-            csi:
-              driver: gcsfuse.csi.storage.gke.io
-              volumeAttributes:
-                bucketName: PROJECT_ID-torchtpu-pallas-cache
-                mountOptions: implicit-dirs,metadata-cache:ttl-secs:60
-                skipCSIBucketAccessCheck: "true"
-          - name: hf-token-csi
-            csi:
-              driver: secrets-store-gke.csi.k8s.io
-              readOnly: true
-              volumeAttributes:
-                secretProviderClass: hf-token-spc
-          - name: dev-shm
-            emptyDir:
-              medium: Memory
-              sizeLimit: 32Gi
+              sizeLimit: 16Gi
           - name: gke-gcsfuse-cache
             emptyDir:
               medium: Memory

@@ -99,23 +99,23 @@ data:
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: deepseek-tpu-epp
+  name: reasoning-tpu-epp
   namespace: replaced-by-kustomize
   labels:
-    app: deepseek-tpu-epp
+    app: reasoning-tpu-epp
     app.kubernetes.io/part-of: llmd-tiered-torchtpu-fallback
     app.kubernetes.io/component: endpoint-picker
 spec:
   replicas: 1
   selector:
     matchLabels:
-      app: deepseek-tpu-epp
+      app: reasoning-tpu-epp
   template:
     metadata:
       annotations:
         cluster-autoscaler.kubernetes.io/safe-to-evict: "false"
       labels:
-        app: deepseek-tpu-epp
+        app: reasoning-tpu-epp
         app.kubernetes.io/component: endpoint-picker
     spec:
       serviceAccountName: llm-epp-sa
@@ -129,7 +129,7 @@ spec:
                 fieldRef:
                   fieldPath: metadata.namespace
           args:
-            - "--pool-name=deepseek-tpu-pool"
+            - "--pool-name=reasoning-tpu-pool"
             - "--pool-namespace=$(POD_NAMESPACE)"
             - "--grpc-port=9002"
             - "--grpc-health-port=9003"
@@ -176,14 +176,14 @@ spec:
 apiVersion: v1
 kind: Service
 metadata:
-  name: deepseek-tpu-epp
+  name: reasoning-tpu-epp
   namespace: replaced-by-kustomize
   labels:
-    app: deepseek-tpu-epp
+    app: reasoning-tpu-epp
     app.kubernetes.io/part-of: llmd-tiered-torchtpu-fallback
 spec:
   selector:
-    app: deepseek-tpu-epp
+    app: reasoning-tpu-epp
   ports:
     - name: grpc-ext-proc
       port: 9002
@@ -198,23 +198,23 @@ spec:
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: deepseek-gpu-epp
+  name: reasoning-gpu-epp
   namespace: replaced-by-kustomize
   labels:
-    app: deepseek-gpu-epp
+    app: reasoning-gpu-epp
     app.kubernetes.io/part-of: llmd-tiered-torchtpu-fallback
     app.kubernetes.io/component: endpoint-picker
 spec:
   replicas: 1
   selector:
     matchLabels:
-      app: deepseek-gpu-epp
+      app: reasoning-gpu-epp
   template:
     metadata:
       annotations:
         cluster-autoscaler.kubernetes.io/safe-to-evict: "false"
       labels:
-        app: deepseek-gpu-epp
+        app: reasoning-gpu-epp
         app.kubernetes.io/component: endpoint-picker
     spec:
       serviceAccountName: llm-epp-sa
@@ -228,7 +228,7 @@ spec:
                 fieldRef:
                   fieldPath: metadata.namespace
           args:
-            - "--pool-name=deepseek-gpu-pool"
+            - "--pool-name=reasoning-gpu-pool"
             - "--pool-namespace=$(POD_NAMESPACE)"
             - "--grpc-port=9002"
             - "--grpc-health-port=9003"
@@ -275,14 +275,14 @@ spec:
 apiVersion: v1
 kind: Service
 metadata:
-  name: deepseek-gpu-epp
+  name: reasoning-gpu-epp
   namespace: replaced-by-kustomize
   labels:
-    app: deepseek-gpu-epp
+    app: reasoning-gpu-epp
     app.kubernetes.io/part-of: llmd-tiered-torchtpu-fallback
 spec:
   selector:
-    app: deepseek-gpu-epp
+    app: reasoning-gpu-epp
   ports:
     - name: grpc-ext-proc
       port: 9002
@@ -297,23 +297,23 @@ spec:
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: gemma4-tpu-epp
+  name: fast-tpu-epp
   namespace: replaced-by-kustomize
   labels:
-    app: gemma4-tpu-epp
+    app: fast-tpu-epp
     app.kubernetes.io/part-of: llmd-tiered-torchtpu-fallback
     app.kubernetes.io/component: endpoint-picker
 spec:
   replicas: 1
   selector:
     matchLabels:
-      app: gemma4-tpu-epp
+      app: fast-tpu-epp
   template:
     metadata:
       annotations:
         cluster-autoscaler.kubernetes.io/safe-to-evict: "false"
       labels:
-        app: gemma4-tpu-epp
+        app: fast-tpu-epp
         app.kubernetes.io/component: endpoint-picker
     spec:
       serviceAccountName: llm-epp-sa
@@ -327,7 +327,7 @@ spec:
                 fieldRef:
                   fieldPath: metadata.namespace
           args:
-            - "--pool-name=gemma4-tpu-pool"
+            - "--pool-name=fast-tpu-pool"
             - "--pool-namespace=$(POD_NAMESPACE)"
             - "--grpc-port=9002"
             - "--grpc-health-port=9003"
@@ -374,14 +374,14 @@ spec:
 apiVersion: v1
 kind: Service
 metadata:
-  name: gemma4-tpu-epp
+  name: fast-tpu-epp
   namespace: replaced-by-kustomize
   labels:
-    app: gemma4-tpu-epp
+    app: fast-tpu-epp
     app.kubernetes.io/part-of: llmd-tiered-torchtpu-fallback
 spec:
   selector:
-    app: gemma4-tpu-epp
+    app: fast-tpu-epp
   ports:
     - name: grpc-ext-proc
       port: 9002
@@ -396,23 +396,23 @@ spec:
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: gemma4-gpu-epp
+  name: fast-gpu-epp
   namespace: replaced-by-kustomize
   labels:
-    app: gemma4-gpu-epp
+    app: fast-gpu-epp
     app.kubernetes.io/part-of: llmd-tiered-torchtpu-fallback
     app.kubernetes.io/component: endpoint-picker
 spec:
   replicas: 1
   selector:
     matchLabels:
-      app: gemma4-gpu-epp
+      app: fast-gpu-epp
   template:
     metadata:
       annotations:
         cluster-autoscaler.kubernetes.io/safe-to-evict: "false"
       labels:
-        app: gemma4-gpu-epp
+        app: fast-gpu-epp
         app.kubernetes.io/component: endpoint-picker
     spec:
       serviceAccountName: llm-epp-sa
@@ -426,7 +426,7 @@ spec:
                 fieldRef:
                   fieldPath: metadata.namespace
           args:
-            - "--pool-name=gemma4-gpu-pool"
+            - "--pool-name=fast-gpu-pool"
             - "--pool-namespace=$(POD_NAMESPACE)"
             - "--grpc-port=9002"
             - "--grpc-health-port=9003"
@@ -473,14 +473,14 @@ spec:
 apiVersion: v1
 kind: Service
 metadata:
-  name: gemma4-gpu-epp
+  name: fast-gpu-epp
   namespace: replaced-by-kustomize
   labels:
-    app: gemma4-gpu-epp
+    app: fast-gpu-epp
     app.kubernetes.io/part-of: llmd-tiered-torchtpu-fallback
 spec:
   selector:
-    app: gemma4-gpu-epp
+    app: fast-gpu-epp
   ports:
     - name: grpc-ext-proc
       port: 9002

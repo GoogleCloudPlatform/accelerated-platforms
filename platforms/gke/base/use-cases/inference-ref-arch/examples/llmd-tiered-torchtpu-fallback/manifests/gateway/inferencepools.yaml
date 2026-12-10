@@ -15,24 +15,24 @@
 apiVersion: inference.networking.k8s.io/v1
 kind: InferencePool
 metadata:
-  name: deepseek-tpu-pool
+  name: reasoning-tpu-pool
   namespace: replaced-by-kustomize
   labels:
     app.kubernetes.io/part-of: llmd-tiered-torchtpu-fallback
-    llm-d.ai/model: deepseek-v4-pro
+    llm-d.ai/model: reasoning
     llm-d.ai/accelerator: tpu-v6e
 spec:
   targetPorts:
     - number: 8000
   selector:
     matchLabels:
-      llm-d.ai/model: deepseek-v4-pro
+      llm-d.ai/model: reasoning
       llm-d.ai/accelerator: tpu-v6e
       llm-d.ai/lws-role: leader
   endpointPickerRef:
     group: ""
     kind: Service
-    name: deepseek-tpu-epp
+    name: reasoning-tpu-epp
     port:
       number: 9002
     failureMode: FailClose
@@ -40,24 +40,24 @@ spec:
 apiVersion: inference.networking.k8s.io/v1
 kind: InferencePool
 metadata:
-  name: deepseek-gpu-pool
+  name: reasoning-gpu-pool
   namespace: replaced-by-kustomize
   labels:
     app.kubernetes.io/part-of: llmd-tiered-torchtpu-fallback
-    llm-d.ai/model: deepseek-v4-pro
+    llm-d.ai/model: reasoning
     llm-d.ai/accelerator: gpu
 spec:
   targetPorts:
     - number: 8000
   selector:
     matchLabels:
-      llm-d.ai/model: deepseek-v4-pro
+      llm-d.ai/model: reasoning
       llm-d.ai/accelerator: gpu
       llm-d.ai/lws-role: leader
   endpointPickerRef:
     group: ""
     kind: Service
-    name: deepseek-gpu-epp
+    name: reasoning-gpu-epp
     port:
       number: 9002
     failureMode: FailClose
@@ -65,24 +65,24 @@ spec:
 apiVersion: inference.networking.k8s.io/v1
 kind: InferencePool
 metadata:
-  name: gemma4-tpu-pool
+  name: fast-tpu-pool
   namespace: replaced-by-kustomize
   labels:
     app.kubernetes.io/part-of: llmd-tiered-torchtpu-fallback
-    llm-d.ai/model: gemma-4-31b-it
+    llm-d.ai/model: fast
     llm-d.ai/accelerator: tpu-v6e
 spec:
   targetPorts:
     - number: 8000
   selector:
     matchLabels:
-      llm-d.ai/model: gemma-4-31b-it
+      llm-d.ai/model: fast
       llm-d.ai/accelerator: tpu-v6e
       llm-d.ai/role: decode
   endpointPickerRef:
     group: ""
     kind: Service
-    name: gemma4-tpu-epp
+    name: fast-tpu-epp
     port:
       number: 9002
     failureMode: FailClose
@@ -90,24 +90,24 @@ spec:
 apiVersion: inference.networking.k8s.io/v1
 kind: InferencePool
 metadata:
-  name: gemma4-gpu-pool
+  name: fast-gpu-pool
   namespace: replaced-by-kustomize
   labels:
     app.kubernetes.io/part-of: llmd-tiered-torchtpu-fallback
-    llm-d.ai/model: gemma-4-31b-it
+    llm-d.ai/model: fast
     llm-d.ai/accelerator: gpu
 spec:
   targetPorts:
     - number: 8000
   selector:
     matchLabels:
-      llm-d.ai/model: gemma-4-31b-it
+      llm-d.ai/model: fast
       llm-d.ai/accelerator: gpu
       llm-d.ai/role: decode
   endpointPickerRef:
     group: ""
     kind: Service
-    name: gemma4-gpu-epp
+    name: fast-gpu-epp
     port:
       number: 9002
     failureMode: FailClose
@@ -115,7 +115,7 @@ spec:
 apiVersion: networking.gke.io/v1
 kind: GCPBackendPolicy
 metadata:
-  name: deepseek-tpu-pool-policy
+  name: reasoning-tpu-pool-policy
   namespace: replaced-by-kustomize
   labels:
     app.kubernetes.io/part-of: llmd-tiered-torchtpu-fallback
@@ -127,12 +127,12 @@ spec:
   targetRef:
     group: inference.networking.k8s.io
     kind: InferencePool
-    name: deepseek-tpu-pool
+    name: reasoning-tpu-pool
 ---
 apiVersion: networking.gke.io/v1
 kind: GCPBackendPolicy
 metadata:
-  name: deepseek-gpu-pool-policy
+  name: reasoning-gpu-pool-policy
   namespace: replaced-by-kustomize
   labels:
     app.kubernetes.io/part-of: llmd-tiered-torchtpu-fallback
@@ -144,12 +144,12 @@ spec:
   targetRef:
     group: inference.networking.k8s.io
     kind: InferencePool
-    name: deepseek-gpu-pool
+    name: reasoning-gpu-pool
 ---
 apiVersion: networking.gke.io/v1
 kind: GCPBackendPolicy
 metadata:
-  name: gemma4-tpu-pool-policy
+  name: fast-tpu-pool-policy
   namespace: replaced-by-kustomize
   labels:
     app.kubernetes.io/part-of: llmd-tiered-torchtpu-fallback
@@ -161,12 +161,12 @@ spec:
   targetRef:
     group: inference.networking.k8s.io
     kind: InferencePool
-    name: gemma4-tpu-pool
+    name: fast-tpu-pool
 ---
 apiVersion: networking.gke.io/v1
 kind: GCPBackendPolicy
 metadata:
-  name: gemma4-gpu-pool-policy
+  name: fast-gpu-pool-policy
   namespace: replaced-by-kustomize
   labels:
     app.kubernetes.io/part-of: llmd-tiered-torchtpu-fallback
@@ -178,4 +178,4 @@ spec:
   targetRef:
     group: inference.networking.k8s.io
     kind: InferencePool
-    name: gemma4-gpu-pool
+    name: fast-gpu-pool

@@ -15,13 +15,13 @@
 apiVersion: leaderworkerset.x-k8s.io/v1
 kind: LeaderWorkerSet
 metadata:
-  name: deepseek-v4-pro-gpu-fallback
+  name: reasoning-gpu-fallback
   namespace: replaced-by-kustomize
   labels:
-    app.kubernetes.io/name: deepseek-v4-pro-gpu-fallback
+    app.kubernetes.io/name: reasoning-gpu-fallback
     app.kubernetes.io/part-of: llmd-tiered-torchtpu-fallback
-    llm-d.ai/model: deepseek-v4-pro
-    llm-d.ai/tier: frontier
+    llm-d.ai/model: reasoning
+    llm-d.ai/tier: reasoning
     llm-d.ai/accelerator: gpu
 spec:
   replicas: 1
@@ -41,9 +41,9 @@ spec:
           gke-gcsfuse/memory-limit: "0"
           gke-gcsfuse/ephemeral-storage-limit: "0"
         labels:
-          app: deepseek-v4-pro-gpu-fallback
-          llm-d.ai/model: deepseek-v4-pro
-          llm-d.ai/tier: frontier
+          app: reasoning-gpu-fallback
+          llm-d.ai/model: reasoning
+          llm-d.ai/tier: reasoning
           llm-d.ai/accelerator: gpu
           llm-d.ai/role: decode
           llm-d.ai/lws-role: leader
@@ -65,8 +65,8 @@ spec:
                 set -euo pipefail
                 export HF_TOKEN="$(cat /var/secrets/hf-token/HF_TOKEN 2>/dev/null || true)"
                 ray start --head --port=6379 --disable-usage-stats
-                vllm serve "/gcs/${DEEPSEEK_MODEL_ID}" \
-                  --served-model-name="${DEEPSEEK_MODEL_ID}" \
+                vllm serve "/gcs/${REASONING_MODEL,,}" \
+                  --served-model-name="${REASONING_MODEL}" \
                   --host=0.0.0.0 \
                   --port=8000 \
                   --tensor-parallel-size=8 \
@@ -183,9 +183,9 @@ spec:
           gke-gcsfuse/memory-limit: "0"
           gke-gcsfuse/ephemeral-storage-limit: "0"
         labels:
-          app: deepseek-v4-pro-gpu-fallback
-          llm-d.ai/model: deepseek-v4-pro
-          llm-d.ai/tier: frontier
+          app: reasoning-gpu-fallback
+          llm-d.ai/model: reasoning
+          llm-d.ai/tier: reasoning
           llm-d.ai/accelerator: gpu
           llm-d.ai/lws-role: worker
       spec:

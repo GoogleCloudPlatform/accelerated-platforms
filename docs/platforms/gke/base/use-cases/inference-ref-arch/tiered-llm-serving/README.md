@@ -11,10 +11,20 @@ This example is built on top of the
 
 ## Architecture overview
 
-| Tier                               | Model                         | Primary Hardware                                                                 | Fallback Hardware                                                                          | Routing Pool                              |
-| ---------------------------------- | ----------------------------- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ | ----------------------------------------- |
-| **Tier 1 (Deep Reasoning / Plan)** | `deepseek-ai/DeepSeek-V4-Pro` | Multi-host Cloud TPU v6e `2x4` LWS (`size: 2`, TP=8, PP=2, `tpu-v6e-2x4-strict`) | Multi-node 8× NVIDIA H100/A100 LWS (`size: 2`, TP=8, PP=2, `gpu-h100-80gb-high-x8-strict`) | `deepseek-tpu-pool` → `deepseek-gpu-pool` |
-| **Tier 2 (Fast / Tool-Call)**      | `google/gemma-4-31b-it`       | Single-host Cloud TPU v6e `2x2` LWS (`size: 1`, TP=4, `tpu-v6e-2x2-strict`)      | Single-node 4× NVIDIA L4/A100 Deployment (`gpu-l4-24gb-x4-strict`)                         | `gemma4-tpu-pool` → `gemma4-gpu-pool`     |
+| Tier                               | Variable          | Default Model                 | Primary Hardware                                                                 | Fallback Hardware                                                                          | Routing Pool                                |
+| ---------------------------------- | ----------------- | ----------------------------- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ | ------------------------------------------- |
+| **Tier 1 (Deep Reasoning / Plan)** | `REASONING_MODEL` | `deepseek-ai/DeepSeek-V4-Pro` | Multi-host Cloud TPU v6e `2x4` LWS (`size: 2`, TP=8, PP=2, `tpu-v6e-2x4-strict`) | Multi-node 8× NVIDIA H100/A100 LWS (`size: 2`, TP=8, PP=2, `gpu-h100-80gb-high-x8-strict`) | `reasoning-tpu-pool` → `reasoning-gpu-pool` |
+| **Tier 2 (Fast / Tool-Call)**      | `FAST_MODEL`      | `google/gemma-4-31b-it`       | Single-host Cloud TPU v6e `2x2` LWS (`size: 1`, TP=4, `tpu-v6e-2x2-strict`)      | Single-node 4× NVIDIA L4/A100 Deployment (`gpu-l4-24gb-x4-strict`)                         | `fast-tpu-pool` → `fast-gpu-pool`           |
+
+### Supported configurable models
+
+Select any model per tier via `TF_VAR_reasoning_model` and `TF_VAR_fast_model`:
+
+- **`REASONING_MODEL` (Tier 1):** `deepseek-ai/DeepSeek-V4-Pro` (default),
+  `moonshotai/Kimi-K3.1-Pro`, `Qwen/Qwen4-Max`, `zai-org/GLM-5.4`,
+  `mistralai/Mistral-Large-4`.
+- **`FAST_MODEL` (Tier 2):** `google/gemma-4-31b-it` (default),
+  `Qwen/Qwen4-35B`, `mistralai/Mistral-Small-4`.
 
 ```mermaid
 flowchart TD
@@ -23,10 +33,10 @@ flowchart TD
     Router["Adaptive Model Router (Rules / Optional Gemini Decisions API)"]
     InfGW["GKE Inference Gateway (gke-l7-rilb Internal VIP)"]
     EPP["llm-d Endpoint Pickers (v1.1.0 Prefix-Cache & KV-Cache Aware)"]
-    Tier2TPU["Tier 2 Fast Primary: Gemma 4 31B on TPU v6e-4 (TorchTPU)"]
-    Tier2GPU["Tier 2 Fast Fallback: Gemma 4 31B on 4x L4/A100 GPU (Pod Snapshots)"]
-    Tier1TPU["Tier 1 Deep Primary: DeepSeek-V4-Pro on TPU v6e-16 LWS (TorchTPU)"]
-    Tier1GPU["Tier 1 Deep Fallback: DeepSeek-V4-Pro on 2x8 H100/A100 LWS (Pod Snapshots)"]
+    Tier2TPU["Tier 2 Fast Primary: FAST_MODEL on TPU v6e-4 (TorchTPU)"]
+    Tier2GPU["Tier 2 Fast Fallback: FAST_MODEL on 4x L4/A100 GPU (Pod Snapshots)"]
+    Tier1TPU["Tier 1 Reasoning Primary: REASONING_MODEL on TPU v6e-16 LWS (TorchTPU)"]
+    Tier1GPU["Tier 1 Reasoning Fallback: REASONING_MODEL on 2x8 H100/A100 LWS (Pod Snapshots)"]
     Agents["Agent Substrate Sandbox Fleet (gVisor + Pod Snapshots + PVC + Headless Chrome + MCP)"]
 
     Surface -->|"HTTPS + IAP"| ExtGW
@@ -59,14 +69,11 @@ flowchart TD
   export TF_VAR_cluster_addons_pod_snapshot_enabled="true"
   ```
 
-- Get access to both models by accepting their license terms on Hugging Face:
-
-  - **Gemma 4 (Tier 2 — Fast / Tool-Call):**
-    - [**google/gemma-4-31b-it**](https://huggingface.co/google/gemma-4-31b-it)
-      (accept the Gemma Terms of Use)
-  - **DeepSeek V4 Pro (Tier 1 — Deep Reasoning / Plan):**
-    - [**deepseek-ai/DeepSeek-V4-Pro**](https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro)
-      (accept the DeepSeek Model License)
+- Accept the license terms on Hugging Face for your chosen `REASONING_MODEL` and
+  `FAST_MODEL` (defaults:
+  [**deepseek-ai/DeepSeek-V4-Pro**](https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro)
+  and
+  [**google/gemma-4-31b-it**](https://huggingface.co/google/gemma-4-31b-it)).
 
 - Ensure your
   [Hugging Face Hub **Read** access token](/platforms/gke/base/core/huggingface/initialize/README.md)
@@ -103,6 +110,17 @@ The use-case Terraform terraservice declaratively provisions:
   export TF_PLUGIN_CACHE_DIR="${ACP_REPO_DIR}/.terraform.d/plugin-cache"
   ```
 
+- (Optional) Override the default `REASONING_MODEL` and `FAST_MODEL` before
+  running Terraform.
+
+  ```shell
+  export TF_VAR_reasoning_model="${TF_VAR_reasoning_model:-deepseek-ai/DeepSeek-V4-Pro}"
+  ```
+
+  ```shell
+  export TF_VAR_fast_model="${TF_VAR_fast_model:-google/gemma-4-31b-it}"
+  ```
+
 - Set the IAP domain.
 
   ```shell
@@ -123,12 +141,12 @@ The use-case Terraform terraservice declaratively provisions:
 Run the Hugging Face model download job for each tier so weights are cached in
 your Cloud Storage bucket and mounted via GCS FUSE.
 
-### Tier 2: Download `google/gemma-4-31b-it`
+### Tier 2: Download `FAST_MODEL`
 
-- Set the model ID.
+- Set the model ID from Terraform output.
 
   ```shell
-  export HF_MODEL_ID="google/gemma-4-31b-it"
+  export HF_MODEL_ID="$(terraform -chdir="${ACP_REPO_DIR}/platforms/gke/base/use-cases/inference-ref-arch/examples/llmd-tiered-torchtpu-fallback/terraform" output -raw fast_model)"
   ```
 
 - Source the environment configuration.
@@ -161,12 +179,12 @@ your Cloud Storage bucket and mounted via GCS FUSE.
   kubectl delete --ignore-not-found --kustomize "${ACP_REPO_DIR}/platforms/gke/base/use-cases/inference-ref-arch/kubernetes-manifests/model-download/huggingface"
   ```
 
-### Tier 1: Download `deepseek-ai/DeepSeek-V4-Pro`
+### Tier 1: Download `REASONING_MODEL`
 
-- Set the model ID.
+- Set the model ID from Terraform output.
 
   ```shell
-  export HF_MODEL_ID="deepseek-ai/DeepSeek-V4-Pro"
+  export HF_MODEL_ID="$(terraform -chdir="${ACP_REPO_DIR}/platforms/gke/base/use-cases/inference-ref-arch/examples/llmd-tiered-torchtpu-fallback/terraform" output -raw reasoning_model)"
   ```
 
 - Source the environment configuration.
@@ -232,11 +250,11 @@ pre-rendered Kubernetes manifests with Kustomize:
   ```
 
   ```shell
-  export DEEPSEEK_MODEL_ID="$(terraform -chdir="${TF_DIR}" output -raw deepseek_model_id)"
+  export REASONING_MODEL="$(terraform -chdir="${TF_DIR}" output -raw reasoning_model)"
   ```
 
   ```shell
-  export GEMMA4_MODEL_ID="$(terraform -chdir="${TF_DIR}" output -raw gemma4_model_id)"
+  export FAST_MODEL="$(terraform -chdir="${TF_DIR}" output -raw fast_model)"
   ```
 
   ```shell
@@ -277,8 +295,8 @@ pre-rendered Kubernetes manifests with Kustomize:
   "${ACP_REPO_DIR}/platforms/gke/base/use-cases/inference-ref-arch/kubernetes-manifests/tiered-llm-serving/configure_deployment.sh"
   ```
 
-- Apply the Tiered Serving Stack (`DeepSeek-V4-Pro` + `Gemma 4` + Gateway/EPP +
-  Pod Snapshots + GMP).
+- Apply the Tiered Serving Stack (`REASONING_MODEL` + `FAST_MODEL` +
+  Gateway/EPP + Pod Snapshots + GMP).
 
   ```shell
   kubectl apply --kustomize "${ACP_REPO_DIR}/platforms/gke/base/use-cases/inference-ref-arch/examples/llmd-tiered-torchtpu-fallback"
@@ -348,13 +366,13 @@ running (`ACTIVE`, typically 10–15 minutes after DNS propagation).
   kubectl exec -n agent-substrate "${ACTOR_POD}" -c antigravity-actor -- python3 -c 'import urllib.request; print(urllib.request.urlopen("http://adaptive-model-router.llm-inference.svc.cluster.local:8080/v1/models", timeout=5).read().decode())'
   ```
 
-- Verify Fast / Tool-Call Tier routing (`google/gemma-4-31b-it`).
+- Verify Fast / Tool-Call Tier routing (`FAST_MODEL`).
 
   ```shell
   kubectl exec -n agent-substrate "${ACTOR_POD}" -c antigravity-actor -- python3 -c 'import json, urllib.request; req = urllib.request.Request("http://adaptive-model-router.llm-inference.svc.cluster.local:8080/v1/chat/completions", data=json.dumps({"model": "auto", "messages": [{"role": "user", "content": "Say hello"}]}).encode(), headers={"Content-Type": "application/json", "X-Model-Tier": "fast"}); r = urllib.request.urlopen(req, timeout=60); print(r.headers.get("X-Routed-Model"), r.read().decode())'
   ```
 
-- Verify Deep Reasoning Tier routing (`deepseek-ai/DeepSeek-V4-Pro`).
+- Verify Deep Reasoning Tier routing (`REASONING_MODEL`).
 
   ```shell
   kubectl exec -n agent-substrate "${ACTOR_POD}" -c antigravity-actor -- python3 -c 'import json, urllib.request; req = urllib.request.Request("http://adaptive-model-router.llm-inference.svc.cluster.local:8080/v1/chat/completions", data=json.dumps({"model": "auto", "messages": [{"role": "user", "content": "Design a multi-region failover architecture step by step"}]}).encode(), headers={"Content-Type": "application/json"}); r = urllib.request.urlopen(req, timeout=60); print(r.headers.get("X-Routed-Model"), r.read().decode())'

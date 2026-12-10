@@ -30,9 +30,9 @@ variable "antigravity_worktree_storage_size" {
   type        = string
 }
 
-variable "deepseek_model_id" {
+variable "reasoning_model" {
   default     = "deepseek-ai/DeepSeek-V4-Pro"
-  description = "Tier 1 deep reasoning model identifier."
+  description = "Tier 1 deep reasoning Hugging Face model ID (e.g., deepseek-ai/DeepSeek-V4-Pro, moonshotai/Kimi-K3.1-Pro, Qwen/Qwen4-Max, zai-org/GLM-5.4, mistralai/Mistral-Large-4)."
   type        = string
 }
 
@@ -42,15 +42,15 @@ variable "external_endpoint_subdomain" {
   type        = string
 }
 
-variable "gemini_decisions_api_url" {
-  default     = ""
-  description = "Optional Gemini Decisions API endpoint URL for dynamic tier classification in the Adaptive Model Router."
+variable "fast_model" {
+  default     = "google/gemma-4-31b-it"
+  description = "Tier 2 fast / tool-call Hugging Face model ID (e.g., google/gemma-4-31b-it, Qwen/Qwen4-35B, mistralai/Mistral-Small-4)."
   type        = string
 }
 
-variable "gemma4_model_id" {
-  default     = "google/gemma-4-31b-it"
-  description = "Tier 2 fast / tool-call model identifier."
+variable "gemini_decisions_api_url" {
+  default     = ""
+  description = "Optional Gemini Decisions API endpoint URL for dynamic tier classification in the Adaptive Model Router."
   type        = string
 }
 

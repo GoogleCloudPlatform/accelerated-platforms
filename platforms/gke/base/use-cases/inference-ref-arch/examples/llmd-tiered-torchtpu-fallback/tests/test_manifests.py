@@ -199,10 +199,10 @@ class TestTieredLlmServingManifests(unittest.TestCase):
         self.assertEqual(
             set(inference_pools.keys()),
             {
-                "deepseek-tpu-pool",
-                "deepseek-gpu-pool",
-                "gemma4-tpu-pool",
-                "gemma4-gpu-pool",
+                "reasoning-tpu-pool",
+                "reasoning-gpu-pool",
+                "fast-tpu-pool",
+                "fast-gpu-pool",
             },
         )
         for pool_name, spec in inference_pools.items():
@@ -277,8 +277,8 @@ class TestTieredLlmServingManifests(unittest.TestCase):
         # Verify GPU fallback vLLM workloads are gVisor PodSnapshot-ready
         vllm_selector = vllm_policy["spec"]["selector"]["matchLabels"]
         for rel in (
-            "manifests/deepseek/lws-gpu-fallback.yaml",
-            "manifests/gemma4/deployment-gpu-fallback.yaml",
+            "manifests/reasoning/lws-gpu-fallback.yaml",
+            "manifests/fast/deployment-gpu-fallback.yaml",
         ):
             doc = yaml.safe_load((SERVING_DIR / rel).read_text(encoding="utf-8"))
             if doc["kind"] == "LeaderWorkerSet":

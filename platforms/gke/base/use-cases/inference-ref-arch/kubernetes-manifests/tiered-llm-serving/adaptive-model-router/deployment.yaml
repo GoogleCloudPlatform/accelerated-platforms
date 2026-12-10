@@ -50,16 +50,16 @@ spec:
                 configMapKeyRef:
                   name: tiered-deployment
                   key: INFERENCE_GATEWAY_URL
-            - name: DEEPSEEK_MODEL_ID
+            - name: REASONING_MODEL
               valueFrom:
                 configMapKeyRef:
                   name: tiered-deployment
-                  key: DEEPSEEK_MODEL_ID
-            - name: GEMMA4_MODEL_ID
+                  key: REASONING_MODEL
+            - name: FAST_MODEL
               valueFrom:
                 configMapKeyRef:
                   name: tiered-deployment
-                  key: GEMMA4_MODEL_ID
+                  key: FAST_MODEL
             - name: GEMINI_DECISIONS_API_URL
               valueFrom:
                 configMapKeyRef:

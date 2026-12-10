@@ -22,9 +22,9 @@ output "agent_substrate_namespace" {
   value       = var.agent_substrate_namespace
 }
 
-output "deepseek_model_id" {
+output "reasoning_model" {
   description = "Tier 1 Deep Reasoning Hugging Face model ID."
-  value       = var.deepseek_model_id
+  value       = var.reasoning_model
 }
 
 output "external_gateway_address_name" {
@@ -52,14 +52,14 @@ output "external_router_url" {
   value       = "https://${local.external_endpoint}"
 }
 
+output "fast_model" {
+  description = "Tier 2 Fast / Tool-Call Hugging Face model ID."
+  value       = var.fast_model
+}
+
 output "gemini_decisions_api_url" {
   description = "Optional Gemini Decisions API endpoint for Adaptive Model Router tiering."
   value       = var.gemini_decisions_api_url
-}
-
-output "gemma4_model_id" {
-  description = "Tier 2 Fast / Tool-Call Hugging Face model ID."
-  value       = var.gemma4_model_id
 }
 
 output "iap_domain" {

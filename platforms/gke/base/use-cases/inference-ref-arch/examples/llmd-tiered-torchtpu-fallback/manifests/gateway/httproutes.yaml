@@ -15,11 +15,11 @@
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
-  name: deepseek-frontier-route
+  name: reasoning-tier-route
   namespace: replaced-by-kustomize
   labels:
     app.kubernetes.io/part-of: llmd-tiered-torchtpu-fallback
-    llm-d.ai/tier: frontier
+    llm-d.ai/tier: reasoning
 spec:
   parentRefs:
     - group: gateway.networking.k8s.io
@@ -33,13 +33,13 @@ spec:
             value: /v1/chat/completions
           headers:
             - name: X-Model-Tier
-              value: frontier
+              value: reasoning
             - name: X-Accelerator-Override
               value: gpu
       backendRefs:
         - group: inference.networking.k8s.io
           kind: InferencePool
-          name: deepseek-gpu-pool
+          name: reasoning-gpu-pool
           weight: 100
     # Primary Frontier Tier: warm TPU v6e pool with automatic GPU spillover/failover
     - matches:
@@ -48,7 +48,7 @@ spec:
             value: /v1/chat/completions
           headers:
             - name: X-Model-Tier
-              value: frontier
+              value: reasoning
         - path:
             type: PathPrefix
             value: /v1/chat/completions
@@ -60,27 +60,27 @@ spec:
             value: /v1/completions
           headers:
             - name: X-Model-Tier
-              value: frontier
+              value: reasoning
         - path:
             type: PathPrefix
             value: /v1/models
           headers:
             - name: X-Model-Tier
-              value: frontier
+              value: reasoning
       backendRefs:
         - group: inference.networking.k8s.io
           kind: InferencePool
-          name: deepseek-tpu-pool
+          name: reasoning-tpu-pool
           weight: 95
         - group: inference.networking.k8s.io
           kind: InferencePool
-          name: deepseek-gpu-pool
+          name: reasoning-gpu-pool
           weight: 5
 ---
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
-  name: gemma4-fast-route
+  name: fast-tier-route
   namespace: replaced-by-kustomize
   labels:
     app.kubernetes.io/part-of: llmd-tiered-torchtpu-fallback
@@ -104,7 +104,7 @@ spec:
       backendRefs:
         - group: inference.networking.k8s.io
           kind: InferencePool
-          name: gemma4-gpu-pool
+          name: fast-gpu-pool
           weight: 100
     # Primary Fast Triage Tier: warm TPU v6e-4 pool with automatic GPU spillover/failover
     - matches:
@@ -135,9 +135,9 @@ spec:
       backendRefs:
         - group: inference.networking.k8s.io
           kind: InferencePool
-          name: gemma4-tpu-pool
+          name: fast-tpu-pool
           weight: 95
         - group: inference.networking.k8s.io
           kind: InferencePool
-          name: gemma4-gpu-pool
+          name: fast-gpu-pool
           weight: 5

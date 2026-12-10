@@ -117,7 +117,8 @@ export INFERENCE_KUBERNETES_SERVICE_ACCOUNT="llm-inference-sa"
 export AGENT_SUBSTRATE_NAMESPACE="agent-substrate"
 export REASONING_MODEL="deepseek-ai/DeepSeek-V4-Pro"
 export FAST_MODEL="google/gemma-4-31b-it"
-export INFERENCE_GATEWAY_URL="http://10.128.0.16"
+export INTERNAL_GATEWAY_IP="10.128.0.16"
+export INFERENCE_GATEWAY_URL="http://${INTERNAL_GATEWAY_IP}"
 export GEMINI_DECISIONS_API_URL=""
 export EXTERNAL_GATEWAY_ADDRESS_NAME="${cluster_name}-router-ip"
 export EXTERNAL_GATEWAY_SSL_CERT_NAME="${cluster_name}-router-cert"
@@ -128,13 +129,9 @@ export AGENT_SNAPSHOTS_BUCKET="${cluster_project_id}-${cluster_name}-agent-snaps
 "${ACP_REPO_DIR}/platforms/gke/base/use-cases/inference-ref-arch/kubernetes-manifests/tiered-llm-serving/configure_deployment.sh"
 
 
-find "${ACP_PLATFORM_BASE_DIR}/use-cases/inference-ref-arch/kubernetes-manifests" -name "kustomization.yaml" -print0 | while read -d $'\0' file; do
-  # Components only render as part of the overlays that include them.
-  if grep -q '^kind:[[:space:]]*Component' "${file}"; then
-    continue
-  fi
-  kustomize_directory_path="$(dirname "${file}")"
-  rendered_kubernetes_manifests_file_path="/tmp/rendered-kustomize.yaml"
+validate_kustomize_dir() {
+  local kustomize_directory_path="${1}"
+  local rendered_kubernetes_manifests_file_path="/tmp/rendered-kustomize.yaml"
 
   # Basic validation:
   # - Render manifests with Kustomize
@@ -143,4 +140,16 @@ find "${ACP_PLATFORM_BASE_DIR}/use-cases/inference-ref-arch/kubernetes-manifests
   kubectl validate \
     --local-crds="${ACP_REPO_DIR}/platforms/gke/base/use-cases/inference-ref-arch/kubernetes-manifests/online-inference-gpu/vllm-podsnapshot-fast-restore/crds" \
     "${rendered_kubernetes_manifests_file_path}"
+}
+
+find "${ACP_PLATFORM_BASE_DIR}/use-cases/inference-ref-arch/kubernetes-manifests" -name "kustomization.yaml" -print0 | while read -d $'\0' file; do
+  # Components only render as part of the overlays that include them.
+  if grep -q '^kind:[[:space:]]*Component' "${file}"; then
+    continue
+  fi
+  validate_kustomize_dir "$(dirname "${file}")"
 done
+
+# Validate tiered-llm-serving example and agent-substrate-isolation kustomizations
+validate_kustomize_dir "${ACP_PLATFORM_BASE_DIR}/use-cases/inference-ref-arch/examples/llmd-tiered-torchtpu-fallback"
+validate_kustomize_dir "${ACP_PLATFORM_BASE_DIR}/use-cases/agentic-ref-arch/kubernetes-manifests/agent-substrate-isolation"

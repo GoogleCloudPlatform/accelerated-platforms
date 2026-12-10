@@ -26,31 +26,9 @@ spec:
     requests:
       storage: 20Gi
 ---
-apiVersion: v1
-kind: ConfigMap
-metadata:
-  name: antigravity-mcp-config
-  namespace: replaced-by-kustomize
-  labels:
-    app.kubernetes.io/part-of: agent-substrate-isolation
-data:
-  mcp-config.json: |
-    {
-      "openai_base_url": "http://adaptive-model-router.llm-inference.svc.cluster.local:8080/v1",
-      "inference_gateway_url": "http://10.128.0.16/v1",
-      "headless_chrome_cdp_url": "http://127.0.0.1:9222",
-      "mcpServers": {
-        "gke": {
-          "transport": "stdio",
-          "description": "GKE cluster inspection MCP client"
-        },
-        "google-developer-knowledge": {
-          "transport": "stdio",
-          "description": "Google Cloud Developer Docs MCP client"
-        }
-      }
-    }
----
+# Placeholder single-replica agent actor running inside a gVisor sandbox.
+# This workload runs `sleep infinity` for connectivity and isolation testing;
+# it is not a multi-replica fleet and does not trigger a Pod Snapshot checkpoint.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -85,13 +63,13 @@ spec:
           type: RuntimeDefault
       containers:
         - name: antigravity-actor
-          image: python:3.12-slim
+          image: python:3.12.10-slim
           command: ["sh", "-c", "sleep infinity"]
           env:
             - name: OPENAI_BASE_URL
-              value: "http://adaptive-model-router.llm-inference.svc.cluster.local:8080/v1"
+              value: "replaced-by-kustomize"
             - name: INFERENCE_GATEWAY_URL
-              value: "http://10.128.0.16/v1"
+              value: "replaced-by-kustomize"
             - name: CHROME_CDP_URL
               value: "http://127.0.0.1:9222"
             - name: MCP_CONFIG_PATH
@@ -114,7 +92,7 @@ spec:
               mountPath: /etc/antigravity
               readOnly: true
         - name: headless-chrome
-          image: chromedp/headless-shell:stable
+          image: chromedp/headless-shell:134.0.6998.165
           args:
             - "--remote-debugging-address=127.0.0.1"
             - "--remote-debugging-port=9222"
@@ -173,7 +151,7 @@ spec:
     - to:
         - namespaceSelector:
             matchLabels:
-              kubernetes.io/metadata.name: llm-inference
+              kubernetes.io/metadata.name: replaced-by-kustomize
           podSelector:
             matchLabels:
               app.kubernetes.io/name: adaptive-model-router
@@ -182,7 +160,7 @@ spec:
           port: 8080
     - to:
         - ipBlock:
-            cidr: 10.128.0.16/32
+            cidr: replaced-by-kustomize
       ports:
         - protocol: TCP
           port: 80

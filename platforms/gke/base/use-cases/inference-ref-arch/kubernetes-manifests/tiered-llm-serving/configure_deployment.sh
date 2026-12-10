@@ -28,3 +28,4 @@ envsubst <"${MY_PATH}/base/templates/deployment.tpl.env" | sponge "${MY_PATH}/ba
 envsubst <"${MY_PATH}/../../examples/llmd-tiered-torchtpu-fallback/templates/runtime.tpl.env" | sponge "${MY_PATH}/../../examples/llmd-tiered-torchtpu-fallback/runtime.env"
 envsubst <"${MY_PATH}/../../examples/llmd-tiered-torchtpu-fallback/templates/hf-token-secrets.tpl.yaml" | sponge "${MY_PATH}/../../examples/llmd-tiered-torchtpu-fallback/hf-token-secrets.yaml"
 envsubst <"${MY_PATH}/../../../agentic-ref-arch/kubernetes-manifests/agent-substrate-isolation/templates/namespace.tpl.env" | sponge "${MY_PATH}/../../../agentic-ref-arch/kubernetes-manifests/agent-substrate-isolation/namespace.env"
+envsubst <"${MY_PATH}/../../../agentic-ref-arch/kubernetes-manifests/agent-substrate-isolation/templates/mcp-config.tpl.json" | sponge "${MY_PATH}/../../../agentic-ref-arch/kubernetes-manifests/agent-substrate-isolation/mcp-config.json"

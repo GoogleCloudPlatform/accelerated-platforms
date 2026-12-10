@@ -1,32 +1,54 @@
 # Agent Substrate Zero-Trust Isolation
 
-Dataplane V2 (`CiliumNetworkPolicy`) network isolation manifests for Agent
-Substrate coding agents running in gVisor (`runsc`) sandboxes.
+Standard Kubernetes `NetworkPolicy` isolation manifests and a placeholder
+single-replica gVisor (`runsc`) actor (`antigravity-actor`) for validating
+egress isolation and in-cluster routing to the tiered LLM serving stack.
 
-## Policy Summary
+## Deployed Workload (Placeholder)
 
-- **Selector**: Pods in `agent-substrate` with `workload: substrate-agent` and
-  `sandbox.gke.io/runtime: gvisor`.
-- **Allowed Egress**:
-  - `kube-dns` in `kube-system` (UDP/TCP 53).
-  - Private GKE Inference Gateway internal VIP (`gke-l7-rilb`) on TCP 80/443
-    (update `10.0.0.10/32` to the reserved `llm-tiered-inference-gateway-ip`
-    address).
-- **Explicitly Denied Egress**:
-  - GCP Metadata Server (`169.254.169.254/32` and `169.254.0.0/16`).
-  - Kubernetes control plane (`kube-apiserver` entity).
-- **GKE Pod Snapshots (Fast Suspend/Resume)**:
-  - `PodSnapshotStorageConfig` (`agent-substrate-pod-snapshots`) and
-    `PodSnapshotPolicy` (`agent-substrate-gvisor-snapshot-policy`) enable
-    whole-pod cooperative checkpoint/restore for gVisor (`runsc`) agent
-    sandboxes.
+- **Deployment**: `antigravity-actor` (1 replica, `runtimeClassName: gvisor`,
+  `automountServiceAccountToken: false`, `ReadWriteOnce` PVC).
+- **Placeholder scope**: The container runs `sleep infinity` on a pinned
+  `python:3.12.10-slim` image alongside a pinned `chromedp/headless-shell`
+  sidecar for connectivity and isolation testing. It is not a multi-replica
+  fleet and does not write to `/proc/gvisor/checkpoint` to trigger a Pod
+  Snapshot automatically.
+
+## Policy Summary (`NetworkPolicy/agent-substrate-sandbox-zero-trust`)
+
+- **Selector**: Pods in the configured `AGENT_SUBSTRATE_NAMESPACE` with label
+  `app.kubernetes.io/component: agent-sandbox`.
+- **Policy Type**: Default-deny egress (`policyTypes: [Egress]`) with three
+  explicit allow rules:
+  - DNS resolution to `kube-dns` in `kube-system` and GKE NodeLocal DNSCache
+    (`169.254.20.10/32`) on UDP/TCP 53.
+  - `adaptive-model-router` in the configured `INFERENCE_KUBERNETES_NAMESPACE`
+    on TCP 8080 (gets automatic TPU-to-GPU failover and circuit breaking).
+  - Private GKE Inference Gateway internal VIP (`INTERNAL_GATEWAY_IP/32`) on
+    TCP 80/443 (direct gateway path; bypasses `adaptive-model-router` and
+    receives no automatic TPU-to-GPU failover).
+- **Implicitly Denied Egress**:
+  - GCP Metadata Server (`169.254.169.254/32`).
+  - Kubernetes API server and all other cluster or internet destinations.
+
+## Pod Snapshot Policy
+
+`PodSnapshotStorageConfig` (`agent-substrate-pod-snapshots`) and
+`PodSnapshotPolicy` (`agent-substrate-gvisor-snapshot-policy`) are included as
+policy scaffolding for gVisor workloads. Because the placeholder actor does not
+trigger `/proc/gvisor/checkpoint`, no snapshot is created until a real actor
+process writes to `/proc/gvisor/checkpoint`.
 
 ## Validation & Deployment
 
-Configure the target namespace in `namespace.env` (`AGENT_SUBSTRATE_NAMESPACE`,
-default `agent-substrate`), then validate and apply:
+Generate `namespace.env` and `mcp-config.json` via
+`configure_deployment.sh` (from `platforms/gke/base/use-cases/inference-ref-arch/kubernetes-manifests/tiered-llm-serving/configure_deployment.sh`),
+then validate and apply:
 
 ```bash
-kubectl apply --dry-run=client --validate=false -k .
+kubectl kustomize .
+```
+
+```bash
 kubectl apply -k .
 ```

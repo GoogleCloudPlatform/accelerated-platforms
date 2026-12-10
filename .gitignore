@@ -16,6 +16,7 @@ platforms/gke/base/use-cases/inference-ref-arch/kubernetes-manifests/tiered-llm-
 platforms/gke/base/use-cases/inference-ref-arch/examples/llmd-tiered-torchtpu-fallback/**/runtime.env
 platforms/gke/base/use-cases/inference-ref-arch/examples/llmd-tiered-torchtpu-fallback/**/hf-token-secrets.yaml
 platforms/gke/base/use-cases/agentic-ref-arch/kubernetes-manifests/agent-substrate-isolation/**/namespace.env
+platforms/gke/base/use-cases/agentic-ref-arch/kubernetes-manifests/agent-substrate-isolation/**/mcp-config.json
 
 # IDEs
 .vscode/

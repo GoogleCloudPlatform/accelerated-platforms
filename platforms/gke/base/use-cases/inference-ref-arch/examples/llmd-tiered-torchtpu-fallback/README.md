@@ -1,15 +1,18 @@
 # Tiered LLM Serving Recipe (TorchTPU v6e + NVIDIA GPU Fallback)
 
-Production-grade, two-tier LLM serving stack optimized for coding agents using
-`llm-d`, `LeaderWorkerSet` (LWS), and GKE Inference Gateway (`gke-l7-rilb`) with
-Endpoint Picker (EPP) prefix-cache-aware routing.
+Two-role LLM serving stack for coding agents using `llm-d`, `LeaderWorkerSet`
+(LWS), GKE Inference Gateway (`gke-l7-rilb`), and a streaming
+`adaptive-model-router` with TPU-to-GPU failover and per-tier circuit breaking.
 
 ## Architecture
 
-| Tier                | Model                                             | Primary Hardware (TorchTPU)                                                | Fallback Hardware (CUDA vLLM)                                                              | InferencePools                               |
+| Model Role          | Model                                             | Primary Hardware (TorchTPU)                                                | Fallback Hardware (CUDA vLLM)                                                              | InferencePools                               |
 | ------------------- | ------------------------------------------------- | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ | -------------------------------------------- |
 | **Reasoning model** | `REASONING_MODEL` (`deepseek-ai/DeepSeek-V4-Pro`) | Multi-host TPU v6e `2x4` LWS (`size: 2`, TP=8, PP=2, `tpu-v6e-2x4-strict`) | Multi-node 8× NVIDIA H100/A100 LWS (`size: 2`, TP=8, PP=2, `gpu-h100-80gb-high-x8-strict`) | `reasoning-tpu-pool` -> `reasoning-gpu-pool` |
-| **Fast model**      | `FAST_MODEL` (`google/gemma-4-31b-it`)            | Single-host TPU v6e `2x2` LWS (`size: 1`, TP=4, `tpu-v6e-2x2-strict`)      | Single-node 4× NVIDIA L4/A100 Deployment (TP=4, `gpu-l4-24gb-x4-strict`)                   | `fast-tpu-pool` -> `fast-gpu-pool`           |
+| **Fast model**      | `FAST_MODEL` (`google/gemma-4-31b-it`)            | Single-host TPU v6e `2x2` LWS (`size: 1`, TP=4, `tpu-v6e-2x2-strict`)      | Single-node 4× NVIDIA L4/A100 Deployment (TP=4, FP8, `gpu-l4-24gb-x4-strict`)              | `fast-tpu-pool` -> `fast-gpu-pool`           |
+
+Both fast-tier pools enforce `--max-model-len=16384` so requests are accepted
+identically on TPU and the 4× L4 GPU fallback.
 
 ### ComputeClass & Failover Separation
 
@@ -20,74 +23,89 @@ Endpoint Picker (EPP) prefix-cache-aware routing.
   `gpu-l4-24gb-x4-strict`), each configured with
   `nodePoolAutoCreation.enabled: true` and `whenUnsatisfiable: DoNotScaleUp`
   (Reservation -> On-Demand -> DWS FlexStart -> Spot).
-- **Cross-accelerator TPU -> GPU fallback** is handled at the GKE Inference
-  Gateway layer via `HTTPRoute` weighted `backendRefs` (`95%` primary warm TPU
-  pool, `5%` warm GPU spillover pool, plus `X-Accelerator-Override: gpu` for
-  deterministic drain/failover) and per-pool EPP ext-proc schedulers
-  (`prefix-cache-scorer`, `kv-cache-utilization-scorer`, `queue-scorer`).
+- **Cross-accelerator TPU -> GPU failover** lives in `adaptive-model-router`:
+  - The primary `HTTPRoute` rule sends 100% of traffic to the TPU pool.
+  - A deterministic `X-Accelerator-Override: gpu` rule matches both
+    `/v1/chat/completions` and `/v1/completions` and routes 100% to the GPU
+    pool.
+  - On HTTP `502`, `503`, `504`, or upstream connection failure (before any
+    response bytes are sent), the router retries once with
+    `X-Accelerator-Override: gpu`, tracks a per-tier circuit breaker (default: 3
+    consecutive failures, 30 s cool-down), exposes `X-Served-Accelerator` and
+    `X-Fallback-Used` response headers, and increments
+    `adaptive_router_fallbacks_total` in `/metrics`.
+  - Requests that bypass `adaptive-model-router` and call the internal Gateway
+    VIP directly receive no automatic TPU-to-GPU failover.
+  - Each `InferencePool` is fronted by a 2-replica `llm-d` Endpoint Picker
+    (`v1.1.0`, protected by a `PodDisruptionBudget`) using `prefix-cache-scorer`,
+    `kv-cache-utilization-scorer`, and `queue-scorer`.
 
 ### Enterprise Security & Storage
 
-- **Workload Identity Federation**: `llm-inference-sa` binds to a GCP IAM
-  service account for GCS and Secret Manager access (zero static keys).
+- **Direct Workload Identity Federation**: `llm-inference-sa` uses direct
+  `principal://` IAM bindings (no GCP IAM service account) with
+  `roles/storage.objectViewer` on the read-only model weights bucket,
+  `roles/storage.objectUser` on the Pallas cache and vLLM snapshot buckets, and
+  `roles/secretmanager.secretAccessor` on the model token secret.
 - **Secret Manager CSI**: `hf-token-spc` (`SecretProviderClass`) mounts the
-  Hugging Face token from Secret Manager.
-- **GCS FUSE**: Read-only model weights (`/gcs`) and read-write persistent
-  Pallas compilation cache (`PALLAS_CACHE_DIR=/mnt/pallas-cache`).
-- **GKE Pod Snapshots**: `manifests/podsnapshot/` defines
-  `PodSnapshotStorageConfig` (`vllm-serving-pod-snapshots`) and
-  `PodSnapshotPolicy` (`vllm-gpu-fallback-snapshot-policy`) for cooperative
-  `/proc/gvisor/checkpoint` suspend/resume of GPU fallback vLLM pods
-  (`runtimeClassName: gvisor`).
-- **Agent Substrate Isolation**: Pair with
+  model access token from Secret Manager.
+- **Storage & Streaming**: TPU v6e pods mount model weights (`/gcs`) and the
+  persistent Pallas compilation cache (`/mnt/pallas-cache`) via GCS FUSE. GPU
+  fallback pods stream weights directly from GCS using Run:ai Model Streamer.
+- **GKE Pod Snapshots**: `manifests/podsnapshot/` enables cooperative
+  `/proc/gvisor/checkpoint` suspend/resume on the single-node `fast-gpu-fallback`
+  Deployment only (multi-node Ray LWS snapshots are not enabled). Apply the
+  `vllm-podsnapshot-fast-restore/node-setup` prerequisite before relying on GPU
+  Pod Snapshots.
+- **Network Isolation**: `NetworkPolicy` manifests restrict ingress to
+  `adaptive-model-router` and model servers in the inference namespace, and
   `platforms/gke/base/use-cases/agentic-ref-arch/kubernetes-manifests/agent-substrate-isolation/`
-  to restrict gVisor (`runsc`) sandboxes strictly to the internal Gateway VIP.
+  provides a default-deny egress `NetworkPolicy` alongside a single-replica
+  gVisor placeholder actor (`antigravity-actor`, not a fleet, does not trigger a
+  checkpoint).
 
 ### Observability & Hardware Telemetry
 
-- **vLLM & EPP Metrics (GMP)**: `manifests/monitoring/pod-monitoring.yaml`
-  scrapes `/metrics` on port `8000` (vLLM TTFT, TPOT, prompt/generation tokens,
-  prefix-cache hit ratio, KV-cache utilization, queue depth) and port `9090`
-  (EPP scheduler metrics) into Google Cloud Managed Service for Prometheus,
-  preserving `llm_model`, `llm_tier`, and `llm_accelerator` labels.
-- **NVIDIA DCGM & Cloud TPU System Metrics**: Collected natively by GKE managed
-  monitoring (`--monitoring=SYSTEM,DCGM,TPU`) into Cloud Monitoring without an
-  extra DaemonSet, providing GPU utilization/VRAM/tensor-pipe metrics
-  (`DCGM_FI_DEV_*`) and TPU duty cycle/HBM metrics alongside vLLM telemetry.
+- **vLLM, EPP, and Router Metrics (GMP)**: `manifests/monitoring/pod-monitoring.yaml`
+  and `adaptive-model-router/pod-monitoring.yaml` scrape `/metrics` from vLLM
+  (`:8000`), EPP (`:9090`), and `adaptive-model-router` (`:8080`).
+- **Cloud Monitoring Dashboard & Alerts**: `terraform/dashboard.tf` and
+  `terraform/alerts.tf` provision a dashboard (vLLM latency/throughput, KV-cache,
+  router decisions, TPU vs GPU traffic split, EPP readiness/latency, DCGM GPU
+  utilization, TPU duty cycle, and placeholder actor pods) and alert policies
+  for open TPU circuit breakers, high GPU fallback rate, and high vLLM waiting
+  queues.
 
 ## Validation & Deployment
 
-### Option A: End-to-End Declarative Terraform (Recommended)
+See the full end-to-end guide in
+[docs/platforms/gke/base/use-cases/inference-ref-arch/tiered-llm-serving/README.md](/docs/platforms/gke/base/use-cases/inference-ref-arch/tiered-llm-serving/README.md).
 
-After provisioning the base GKE platform
-(`inference-ref-arch/terraform/deploy-ap.sh` or `deploy-standard.sh`), apply
-`terraform/` to declaratively provision the internal Gateway static IP, Pallas
-cache and Pod Snapshot GCS buckets, direct Workload Identity Federation
-(`principal://`, no GSA) IAM bindings, tiered serving stack, Adaptive Model
-Router, gVisor Antigravity Actor Sandbox Fleet, and IAP-protected external HTTPS
-Gateway (`https://llm-router.<cluster>.endpoints.<project>.cloud.goog`):
+### Option A: Automated Script (`deploy-tiered-llm.sh`)
+
+After setting `TF_VAR_iap_domain` (and optional `TF_VAR_reasoning_model` /
+`TF_VAR_fast_model`), run:
 
 ```bash
-cd terraform
-terraform init
-terraform apply \
-  -var="platform_default_project_id=<PROJECT_ID>" \
-  -var="platform_default_region=<REGION>" \
-  -var="platform_name=<PLATFORM_NAME>" \
-  -var="resource_name_prefix=inf" \
-  -var="iap_domain=<IAP_DOMAIN>"
+./deploy-tiered-llm.sh
 ```
 
-### Option B: Standalone Kustomize Manifests
+### Option B: Step-by-Step Terraform + Kustomize
 
-1. Configure the target namespace in `manifests/base/configmap-runtime.yaml`
-   (`data.INFERENCE_NAMESPACE`, default `llm-inference`) and replace
-   `PROJECT_ID` placeholders with your target GCP project and GCS buckets.
-2. Apply core Custom ComputeClasses via
-   `platforms/gke/base/core/custom_compute_class/`.
-3. Validate and deploy the serving stack:
+1. Apply `terraform/` to provision **GCP infrastructure only** (internal and
+   external static IPs, Pallas cache and Pod Snapshot GCS buckets, direct
+   `principal://` IAM bindings, Google-managed SSL certificate, Cloud Endpoints
+   DNS, host-scoped IAP access, Cloud Monitoring dashboard, and alert policies).
+2. Export the Terraform outputs and run
+   `platforms/gke/base/use-cases/inference-ref-arch/kubernetes-manifests/tiered-llm-serving/configure_deployment.sh`
+   to generate `runtime.env`, `hf-token-secrets.yaml`, `deployment.env`,
+   `namespace.env`, and `mcp-config.json`.
+3. Validate and deploy the Kustomize overlays:
 
 ```bash
-kubectl apply --dry-run=client --validate=false -k .
+kubectl kustomize .
+```
+
+```bash
 kubectl apply -k .
 ```

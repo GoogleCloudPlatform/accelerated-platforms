@@ -1,10 +1,12 @@
 # Tiered LLM serving with TorchTPU v6e, GPU fallback, llm-d, and gVisor Agent Substrate on Google Kubernetes Engine (GKE)
 
-This guide deploys a production-grade, two-tier LLM serving stack powered by
-**GKE Inference Gateway**, **`llm-d` Endpoint Picker (EPP)**, **LeaderWorkerSet
-(LWS)**, **GKE Pod Snapshots**, **Adaptive Model Router**, and a **gVisor Agent
-Substrate Sandbox Fleet**, exposed through an **IAP-protected HTTPS Cloud
-Endpoints URL** (`https://llm-router.<cluster>.endpoints.<project>.cloud.goog`).
+This guide deploys a two-role LLM serving stack powered by **GKE Inference
+Gateway**, **`llm-d` Endpoint Picker (EPP)**, **LeaderWorkerSet (LWS)**, **GKE
+Pod Snapshots** (on the single-node fast GPU fallback), a streaming **Adaptive
+Model Router** with TPU-to-GPU failover and circuit breaking, and a single-replica
+**gVisor Agent Substrate placeholder actor**, exposed through an **IAP-protected
+HTTPS Cloud Endpoints URL**
+(`https://llm-router.<cluster>.endpoints.<project>.cloud.goog`).
 
 This example is built on top of the
 [GKE Inference reference architecture](/docs/platforms/gke/base/use-cases/inference-ref-arch/README.md).
@@ -14,7 +16,32 @@ This example is built on top of the
 | Model Role          | Variable          | Default Model                 | Primary Hardware                                                                 | Fallback Hardware                                                                          | Routing Pool                                |
 | ------------------- | ----------------- | ----------------------------- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ | ------------------------------------------- |
 | **Reasoning model** | `REASONING_MODEL` | `deepseek-ai/DeepSeek-V4-Pro` | Multi-host Cloud TPU v6e `2x4` LWS (`size: 2`, TP=8, PP=2, `tpu-v6e-2x4-strict`) | Multi-node 8× NVIDIA H100/A100 LWS (`size: 2`, TP=8, PP=2, `gpu-h100-80gb-high-x8-strict`) | `reasoning-tpu-pool` → `reasoning-gpu-pool` |
-| **Fast model**      | `FAST_MODEL`      | `google/gemma-4-31b-it`       | Single-host Cloud TPU v6e `2x2` LWS (`size: 1`, TP=4, `tpu-v6e-2x2-strict`)      | Single-node 4× NVIDIA L4/A100 Deployment (`gpu-l4-24gb-x4-strict`)                         | `fast-tpu-pool` → `fast-gpu-pool`           |
+| **Fast model**      | `FAST_MODEL`      | `google/gemma-4-31b-it`       | Single-host Cloud TPU v6e `2x2` LWS (`size: 1`, TP=4, `tpu-v6e-2x2-strict`, `--max-model-len=16384`) | Single-node 4× NVIDIA L4/A100 Deployment (TP=4, FP8, `gpu-l4-24gb-x4-strict`, `--max-model-len=16384`) | `fast-tpu-pool` → `fast-gpu-pool`           |
+
+Both fast-tier pools enforce `--max-model-len=16384` so prompts behave
+identically across the TPU primary and the 4× L4 GPU fallback.
+
+### Failover and streaming behavior
+
+- **Primary traffic (100% TPU):** The primary `HTTPRoute` rule sends 100% of
+  traffic to the TPU `InferencePool`.
+- **Router-driven GPU failover:** When the TPU upstream returns HTTP `502`,
+  `503`, `504`, or fails to connect before any response bytes are sent,
+  `adaptive-model-router` retries once with `X-Accelerator-Override: gpu`
+  (matching both `/v1/chat/completions` and `/v1/completions`).
+- **Per-tier circuit breaker:** After 3 consecutive TPU failures on a tier, the
+  router opens that tier's circuit breaker and routes requests directly to GPU
+  for a 30-second cool-down before probing TPU again. Every response includes
+  `X-Served-Accelerator` (`tpu` or `gpu`) and `X-Fallback-Used` (`true` or
+  `false`), and `/metrics` exposes `adaptive_router_fallbacks_total` and
+  `adaptive_router_circuit_breaker_open`.
+- **Incremental streaming:** `adaptive-model-router` streams upstream chunks
+  directly to the client (`stream: true`) with a 3600-second upstream timeout
+  matching the `GCPBackendPolicy`.
+- **Direct Gateway path:** The placeholder agent actor also allows egress to
+  the internal Gateway VIP (`INTERNAL_GATEWAY_IP`) for direct testing; requests
+  sent directly to the Gateway bypass `adaptive-model-router` and do not receive
+  automatic TPU-to-GPU failover.
 
 ### Supported configurable models
 
@@ -30,28 +57,42 @@ Select any model per role via `TF_VAR_reasoning_model` and `TF_VAR_fast_model`:
 flowchart TD
     Surface["Antigravity Surface (IDE / agy CLI / App)"]
     ExtGW["External HTTPS Gateway + IAP (gke-l7-global-external-managed)"]
-    Router["Adaptive Model Router (Rules / Optional Gemini Decisions API)"]
+    Router["Adaptive Model Router (Streaming + TPU->GPU Failover + Circuit Breaker)"]
     InfGW["GKE Inference Gateway (gke-l7-rilb Internal VIP)"]
-    EPP["llm-d Endpoint Pickers (v1.1.0 Prefix-Cache & KV-Cache Aware)"]
-    FastTPU["Fast Model Primary: FAST_MODEL on TPU v6e-4 (TorchTPU)"]
-    FastGPU["Fast Model Fallback: FAST_MODEL on 4x L4/A100 GPU (Pod Snapshots)"]
+    EPP["llm-d Endpoint Pickers (2x HA v1.1.0 Prefix-Cache & KV-Cache Aware)"]
+    FastTPU["Fast Model Primary: FAST_MODEL on TPU v6e-4 (TorchTPU, max-len 16384)"]
+    FastGPU["Fast Model Fallback: FAST_MODEL on 4x L4/A100 GPU (Pod Snapshots, max-len 16384)"]
     ReasoningTPU["Reasoning Model Primary: REASONING_MODEL on TPU v6e-16 LWS (TorchTPU)"]
-    ReasoningGPU["Reasoning Model Fallback: REASONING_MODEL on 2x8 H100/A100 LWS (Pod Snapshots)"]
-    Agents["Agent Substrate Sandbox Fleet (gVisor + Pod Snapshots + PVC + Headless Chrome + MCP)"]
+    ReasoningGPU["Reasoning Model Fallback: REASONING_MODEL on 2x8 H100/A100 LWS"]
+    Agents["Placeholder Agent Actor (1x gVisor + NetworkPolicy + Headless Chrome)"]
 
     Surface -->|"HTTPS + IAP"| ExtGW
     ExtGW --> Router
-    Agents -->|"Zero-Trust NetworkPolicy"| Router
-    Agents -->|"Zero-Trust NetworkPolicy"| InfGW
-    Router -->|"Fast / Tool-Call & Deep Reasoning"| InfGW
+    Agents -->|"Zero-Trust NetworkPolicy (Failover)"| Router
+    Agents -.->|"Direct VIP (No Failover)"| InfGW
+    Router -->|"X-Model-Tier + X-Model-Id"| InfGW
     InfGW <-->|"ext-proc :9002"| EPP
-    InfGW -->|"95% Primary"| FastTPU
-    InfGW -.->|"5% / Spillover"| FastGPU
-    InfGW -->|"95% Primary"| ReasoningTPU
-    InfGW -.->|"5% / Spillover"| ReasoningGPU
+    InfGW -->|"100% Primary"| FastTPU
+    InfGW -.->|"X-Accelerator-Override: gpu"| FastGPU
+    InfGW -->|"100% Primary"| ReasoningTPU
+    InfGW -.->|"X-Accelerator-Override: gpu"| ReasoningGPU
 ```
 
 ## Before you begin
+
+- **Quota and cost prerequisites:** With the default replica counts enabled, the
+  serving stack requests **24 Cloud TPU v6e chips** (2× `2x4` slices for the
+  reasoning model + 2× `2x2` slices for the fast model), **16 NVIDIA H100 80GB
+  GPUs** (2×8 LWS for reasoning GPU fallback), and **4 NVIDIA L4 24GB GPUs**
+  (1×4 Deployment for fast GPU fallback) in your cluster region. Verify regional
+  quota and budget before applying all pools simultaneously, or scale down
+  unused pools after deployment.
+
+- **Single-node GPU Pod Snapshots prerequisite:** Cooperative Pod Snapshots are
+  configured only on the single-node `fast-gpu-fallback` Deployment (multi-node
+  Ray LWS snapshots on `reasoning-gpu-fallback` are not enabled). Before relying
+  on GPU Pod Snapshots, apply the node-setup DaemonSet from
+  [vllm-podsnapshot-fast-restore/node-setup](/platforms/gke/base/use-cases/inference-ref-arch/kubernetes-manifests/online-inference-gpu/vllm-podsnapshot-fast-restore/node-setup).
 
 - Deploy and configure the
   [GKE Inference reference implementation](/platforms/gke/base/use-cases/inference-ref-arch/terraform/README.md)
@@ -88,15 +129,20 @@ The use-case Terraform terraservice declaratively provisions:
 - Dedicated GCS buckets for the TorchTPU Pallas compilation cache and GKE Pod
   Snapshots (`--soft-delete-duration=0` for vLLM and Agent Substrate).
 - Direct Workload Identity Federation (`principal://`, zero GSA) IAM bindings
-  for `llm-inference-sa` on the model weights bucket, Pallas cache bucket, vLLM
-  snapshots bucket, and Hugging Face Secret Manager secret, plus GKE service
-  agent IAM for the Pod Snapshot controller.
+  for `llm-inference-sa` (`roles/storage.objectViewer` on the read-only model
+  weights bucket, `roles/storage.objectUser` on the Pallas cache and vLLM
+  snapshots buckets, and `roles/secretmanager.secretAccessor` on the Hugging
+  Face Secret Manager secret), plus GKE service agent IAM for the Pod Snapshot
+  controller.
 - Global external static IP, Cloud Endpoints DNS
   (`llm-router.<cluster>.endpoints.<project>.cloud.goog`), Google-managed SSL
-  certificate, and `roles/iap.httpsResourceAccessor` for `domain:<iap_domain>`.
-- Cloud Monitoring dashboard for vLLM latency/throughput, Adaptive Model Router
-  decisions, NVIDIA DCGM, Cloud TPU duty cycle, and gVisor Agent Substrate
-  sandboxes.
+  certificate, and host-scoped `roles/iap.httpsResourceAccessor`
+  (`request.host == "<external_endpoint>"`) for `domain:<iap_domain>`.
+- Cloud Monitoring dashboard (vLLM latency/throughput, KV-cache, Adaptive Model
+  Router decisions, TPU vs GPU traffic split, EPP readiness/latency, NVIDIA
+  DCGM, Cloud TPU duty cycle, and placeholder gVisor actor pods) and alert
+  policies (TPU circuit breaker open, high GPU fallback rate, high vLLM waiting
+  queue).
 
 - Source the shared environment configuration.
 
@@ -262,7 +308,11 @@ pre-rendered Kubernetes manifests with Kustomize:
   ```
 
   ```shell
-  export INFERENCE_GATEWAY_URL="http://$(terraform -chdir="${TF_DIR}" output -raw internal_gateway_ip)"
+  export INTERNAL_GATEWAY_IP="$(terraform -chdir="${TF_DIR}" output -raw internal_gateway_ip)"
+  ```
+
+  ```shell
+  export INFERENCE_GATEWAY_URL="http://${INTERNAL_GATEWAY_IP}"
   ```
 
   ```shell
@@ -314,22 +364,24 @@ pre-rendered Kubernetes manifests with Kustomize:
   kubectl apply --kustomize "${ACP_REPO_DIR}/platforms/gke/base/use-cases/inference-ref-arch/kubernetes-manifests/tiered-llm-serving/external-gateway"
   ```
 
-- Apply the Agent Substrate gVisor Sandbox Fleet and Zero-Trust `NetworkPolicy`.
+- Apply the placeholder gVisor agent actor (`antigravity-actor`, 1 replica,
+  `sleep infinity`, does not trigger a Pod Snapshot checkpoint) and Zero-Trust
+  `NetworkPolicy`.
 
   ```shell
   kubectl apply --kustomize "${ACP_REPO_DIR}/platforms/gke/base/use-cases/agentic-ref-arch/kubernetes-manifests/agent-substrate-isolation"
   ```
 
-- Check the `llm-inference` namespace resources.
+- Check the inference namespace resources.
 
   ```shell
-  kubectl get gateway,inferencepool,httproute,gcpbackendpolicy,podmonitoring,podsnapshotpolicy,lws,deploy,pods -n llm-inference
+  kubectl get gateway,inferencepool,httproute,gcpbackendpolicy,podmonitoring,podsnapshotpolicy,pdb,networkpolicy,lws,deploy,pods -n "${INFERENCE_KUBERNETES_NAMESPACE}"
   ```
 
-- Check the `agent-substrate` namespace resources.
+- Check the agent namespace resources.
 
   ```shell
-  kubectl get pods,pvc,networkpolicy,podsnapshotpolicy -n agent-substrate
+  kubectl get pods,pvc,networkpolicy,podsnapshotpolicy -n "${AGENT_SUBSTRATE_NAMESPACE}"
   ```
 
 ## Test the deployment
@@ -352,47 +404,68 @@ running (`ACTIVE`, typically 10–15 minutes after DNS propagation).
   curl -sI "${ROUTER_URL}/v1/models"
   ```
 
-### 2. Verify Adaptive Model Router tiering & GPU fallback (in-cluster)
-
-- Get the `antigravity-actor` pod name.
+- **Programmatic access through IAP (non-browser IDEs and CLIs):** For
+  non-browser clients such as an IDE or CLI, authenticate by sending an IAP OIDC
+  ID token whose audience is the OAuth 2.0 Client ID bound to your IAP-enabled
+  backend service in the `Proxy-Authorization: Bearer <IAP_ID_TOKEN>` header
+  (keeping `Authorization: Bearer <API_KEY>` free for OpenAI SDK clients). See
+  the [IAP programmatic authentication documentation](https://cloud.google.com/iap/docs/authentication-howto)
+  for minting OIDC tokens from a service account or workforce identity.
 
   ```shell
-  export ACTOR_POD="$(kubectl get pod -n agent-substrate -l app.kubernetes.io/name=antigravity-actor -o jsonpath='{.items[0].metadata.name}')"
+  curl -sS -H "Proxy-Authorization: Bearer ${IAP_ID_TOKEN}" "${ROUTER_URL}/v1/models"
+  ```
+
+### 2. Verify Adaptive Model Router tiering & GPU fallback (in-cluster)
+
+- Get the placeholder `antigravity-actor` pod name.
+
+  ```shell
+  export ACTOR_POD="$(kubectl get pod -n "${AGENT_SUBSTRATE_NAMESPACE}" -l app.kubernetes.io/name=antigravity-actor -o jsonpath='{.items[0].metadata.name}')"
   ```
 
 - Verify the Adaptive Model Router `/v1/models` endpoint.
 
   ```shell
-  kubectl exec -n agent-substrate "${ACTOR_POD}" -c antigravity-actor -- python3 -c 'import urllib.request; print(urllib.request.urlopen("http://adaptive-model-router.llm-inference.svc.cluster.local:8080/v1/models", timeout=5).read().decode())'
+  kubectl exec -n "${AGENT_SUBSTRATE_NAMESPACE}" "${ACTOR_POD}" -c antigravity-actor -- python3 -c 'import os, urllib.request; print(urllib.request.urlopen(os.environ["OPENAI_BASE_URL"] + "/models", timeout=5).read().decode())'
   ```
 
-- Verify Fast / Tool-Call Tier routing (`FAST_MODEL`).
+- Verify Fast model routing (`FAST_MODEL`).
 
   ```shell
-  kubectl exec -n agent-substrate "${ACTOR_POD}" -c antigravity-actor -- python3 -c 'import json, urllib.request; req = urllib.request.Request("http://adaptive-model-router.llm-inference.svc.cluster.local:8080/v1/chat/completions", data=json.dumps({"model": "auto", "messages": [{"role": "user", "content": "Say hello"}]}).encode(), headers={"Content-Type": "application/json", "X-Model-Tier": "fast"}); r = urllib.request.urlopen(req, timeout=60); print(r.headers.get("X-Routed-Model"), r.read().decode())'
+  kubectl exec -n "${AGENT_SUBSTRATE_NAMESPACE}" "${ACTOR_POD}" -c antigravity-actor -- python3 -c 'import json, os, urllib.request; req = urllib.request.Request(os.environ["OPENAI_BASE_URL"] + "/chat/completions", data=json.dumps({"model": "auto", "messages": [{"role": "user", "content": "Say hello"}]}).encode(), headers={"Content-Type": "application/json", "X-Model-Tier": "fast"}); r = urllib.request.urlopen(req, timeout=60); print(r.headers.get("X-Routed-Model"), r.headers.get("X-Served-Accelerator"), r.read().decode())'
   ```
 
-- Verify Deep Reasoning Tier routing (`REASONING_MODEL`).
+- Verify explicit GPU fallback routing (`X-Accelerator-Override: gpu`) and
+  confirm `X-Served-Accelerator: gpu`.
 
   ```shell
-  kubectl exec -n agent-substrate "${ACTOR_POD}" -c antigravity-actor -- python3 -c 'import json, urllib.request; req = urllib.request.Request("http://adaptive-model-router.llm-inference.svc.cluster.local:8080/v1/chat/completions", data=json.dumps({"model": "auto", "messages": [{"role": "user", "content": "Design a multi-region failover architecture step by step"}]}).encode(), headers={"Content-Type": "application/json"}); r = urllib.request.urlopen(req, timeout=60); print(r.headers.get("X-Routed-Model"), r.read().decode())'
+  kubectl exec -n "${AGENT_SUBSTRATE_NAMESPACE}" "${ACTOR_POD}" -c antigravity-actor -- python3 -c 'import json, os, urllib.request; req = urllib.request.Request(os.environ["OPENAI_BASE_URL"] + "/chat/completions", data=json.dumps({"model": "auto", "messages": [{"role": "user", "content": "Say hello from GPU fallback"}]}).encode(), headers={"Content-Type": "application/json", "X-Model-Tier": "fast", "X-Accelerator-Override": "gpu"}); r = urllib.request.urlopen(req, timeout=60); print(r.headers.get("X-Routed-Model"), r.headers.get("X-Served-Accelerator"), r.read().decode())'
+  ```
+
+- Verify Reasoning model routing (`REASONING_MODEL`).
+
+  ```shell
+  kubectl exec -n "${AGENT_SUBSTRATE_NAMESPACE}" "${ACTOR_POD}" -c antigravity-actor -- python3 -c 'import json, os, urllib.request; req = urllib.request.Request(os.environ["OPENAI_BASE_URL"] + "/chat/completions", data=json.dumps({"model": "auto", "messages": [{"role": "user", "content": "Design a multi-region failover architecture step by step"}]}).encode(), headers={"Content-Type": "application/json"}); r = urllib.request.urlopen(req, timeout=60); print(r.headers.get("X-Routed-Model"), r.headers.get("X-Served-Accelerator"), r.read().decode())'
   ```
 
 ### 3. Verify zero-trust isolation from the gVisor sandbox
 
-- Confirm the GCP Metadata Server (`169.254.169.254`) is blocked by Dataplane V2
-  `NetworkPolicy`.
+- Confirm the GCP Metadata Server (`169.254.169.254`) is blocked by the
+  Kubernetes `NetworkPolicy`.
 
   ```shell
-  kubectl exec -n agent-substrate "${ACTOR_POD}" -c antigravity-actor -- python3 -c 'import urllib.request; urllib.request.urlopen("http://169.254.169.254/computeMetadata/v1/", timeout=3)'
+  kubectl exec -n "${AGENT_SUBSTRATE_NAMESPACE}" "${ACTOR_POD}" -c antigravity-actor -- python3 -c 'import urllib.request; urllib.request.urlopen("http://169.254.169.254/computeMetadata/v1/", timeout=3)'
   ```
 
 ### 4. Open the Cloud Monitoring dashboard
 
 Terraform provisions the **Tiered LLM Serving & Agent Substrate** Cloud
-Monitoring dashboard with vLLM TTFT/TPOT/token throughput/KV-cache, Adaptive
-Model Router decisions, NVIDIA DCGM GPU utilization, Cloud TPU duty cycle, and
-running gVisor Agent Substrate sandboxes.
+Monitoring dashboard (vLLM TTFT/TPOT/token throughput/KV-cache, Adaptive Model
+Router decisions, TPU vs GPU traffic split and fallbacks, EPP ready pods and
+scheduling latency, NVIDIA DCGM GPU utilization, Cloud TPU duty cycle, and
+running placeholder gVisor actor pods) plus alert policies for open TPU circuit
+breakers, high GPU fallback rate, and high vLLM waiting queues.
 
 - Get the Cloud Monitoring dashboard URL from Terraform outputs.
 
@@ -401,6 +474,34 @@ running gVisor Agent Substrate sandboxes.
   ```
 
 ## Clean up (Teardown everything)
+
+Delete the Kubernetes resources first so the GKE Gateways release the reserved
+internal/external static IPs and Google-managed SSL certificate before running
+`terraform destroy`.
+
+- Delete the placeholder agent actor and Zero-Trust `NetworkPolicy`.
+
+  ```shell
+  kubectl delete --ignore-not-found --kustomize "${ACP_REPO_DIR}/platforms/gke/base/use-cases/agentic-ref-arch/kubernetes-manifests/agent-substrate-isolation"
+  ```
+
+- Delete the External IAP HTTPS Gateway.
+
+  ```shell
+  kubectl delete --ignore-not-found --kustomize "${ACP_REPO_DIR}/platforms/gke/base/use-cases/inference-ref-arch/kubernetes-manifests/tiered-llm-serving/external-gateway"
+  ```
+
+- Delete the Adaptive Model Router.
+
+  ```shell
+  kubectl delete --ignore-not-found --kustomize "${ACP_REPO_DIR}/platforms/gke/base/use-cases/inference-ref-arch/kubernetes-manifests/tiered-llm-serving/adaptive-model-router"
+  ```
+
+- Delete the Tiered Serving Stack.
+
+  ```shell
+  kubectl delete --ignore-not-found --kustomize "${ACP_REPO_DIR}/platforms/gke/base/use-cases/inference-ref-arch/examples/llmd-tiered-torchtpu-fallback"
+  ```
 
 - Source the shared environment configuration.
 

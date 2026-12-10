@@ -26,8 +26,7 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[8]
 ROUTER_PATH = (
-    REPO_ROOT
-    / "platforms/gke/base/use-cases/inference-ref-arch/kubernetes-manifests/"
+    REPO_ROOT / "platforms/gke/base/use-cases/inference-ref-arch/kubernetes-manifests/"
     "tiered-llm-serving/adaptive-model-router/router.py"
 )
 
@@ -128,7 +127,7 @@ class TestAdaptiveModelRouter(unittest.TestCase):
 
                 resp = json.dumps(
                     {
-                        "id": "cmpl-test",
+                        "id": "completion-test",
                         "accelerator": "gpu" if is_gpu else "tpu",
                         "model": payload.get("model"),
                     }

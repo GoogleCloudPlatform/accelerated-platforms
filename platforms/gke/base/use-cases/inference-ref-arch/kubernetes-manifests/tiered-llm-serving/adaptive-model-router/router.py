@@ -85,8 +85,7 @@ class TierCircuitBreaker:
             tiers = set(self._failures.keys()) | set(self._open_until.keys())
             tiers |= {"reasoning", "fast"}
             return {
-                t: 1 if now < self._open_until.get(t, 0.0) else 0
-                for t in sorted(tiers)
+                t: 1 if now < self._open_until.get(t, 0.0) else 0 for t in sorted(tiers)
             }
 
     def reset(self) -> None:

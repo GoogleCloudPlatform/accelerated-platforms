@@ -479,11 +479,17 @@ class TestTieredLlmServingManifests(unittest.TestCase):
                     lwt = doc["spec"]["leaderWorkerTemplate"]
                     if "leaderTemplate" in lwt:
                         model_templates.append(
-                            (f"{name}/leader", lwt["leaderTemplate"]["metadata"]["labels"])
+                            (
+                                f"{name}/leader",
+                                lwt["leaderTemplate"]["metadata"]["labels"],
+                            )
                         )
                     if "workerTemplate" in lwt:
                         model_templates.append(
-                            (f"{name}/worker", lwt["workerTemplate"]["metadata"]["labels"])
+                            (
+                                f"{name}/worker",
+                                lwt["workerTemplate"]["metadata"]["labels"],
+                            )
                         )
                 elif kind == "Deployment" and "epp" not in name:
                     model_templates.append(
@@ -552,7 +558,8 @@ class TestTieredLlmServingManifests(unittest.TestCase):
             # Assert placeholder actor env vars and pinned images
             actor_dep = next(d for d in agentic_docs if d["kind"] == "Deployment")
             containers = {
-                c["name"]: c for c in actor_dep["spec"]["template"]["spec"]["containers"]
+                c["name"]: c
+                for c in actor_dep["spec"]["template"]["spec"]["containers"]
             }
             self.assertNotEqual(
                 containers["antigravity-actor"]["image"], "python:3.12-slim"
@@ -562,8 +569,7 @@ class TestTieredLlmServingManifests(unittest.TestCase):
                 "chromedp/headless-shell:stable",
             )
             env_map = {
-                e["name"]: e["value"]
-                for e in containers["antigravity-actor"]["env"]
+                e["name"]: e["value"] for e in containers["antigravity-actor"]["env"]
             }
             self.assertEqual(
                 env_map["OPENAI_BASE_URL"],
@@ -620,11 +626,12 @@ class TestTieredLlmServingManifests(unittest.TestCase):
             SERVING_DIR / "deploy-tiered-llm.sh",
             SERVING_DIR / "teardown-tiered-llm.sh",
             SERVING_DIR / "deployment_test.sh",
-            REPO_ROOT
-            / "docs/platforms/gke/base/use-cases/inference-ref-arch/"
+            REPO_ROOT / "docs/platforms/gke/base/use-cases/inference-ref-arch/"
             "tiered-llm-serving/README.md",
         ]
-        output_ref_re = re.compile(r"terraform(?:\s+-chdir=[^\s]+)?\s+output\s+-raw\s+([a-zA-Z0-9_]+)")
+        output_ref_re = re.compile(
+            r"terraform(?:\s+-chdir=[^\s]+)?\s+output\s+-raw\s+([a-zA-Z0-9_]+)"
+        )
         found_refs = 0
         for src in sources:
             text = src.read_text(encoding="utf-8")

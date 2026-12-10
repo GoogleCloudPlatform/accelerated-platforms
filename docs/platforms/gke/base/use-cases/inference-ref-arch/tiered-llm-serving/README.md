@@ -3,9 +3,9 @@
 This guide deploys a two-role LLM serving stack powered by **GKE Inference
 Gateway**, **`llm-d` Endpoint Picker (EPP)**, **LeaderWorkerSet (LWS)**, **GKE
 Pod Snapshots** (on the single-node fast GPU fallback), a streaming **Adaptive
-Model Router** with TPU-to-GPU failover and circuit breaking, and a single-replica
-**gVisor Agent Substrate placeholder actor**, exposed through an **IAP-protected
-HTTPS Cloud Endpoints URL**
+Model Router** with TPU-to-GPU failover and circuit breaking, and a
+single-replica **gVisor Agent Substrate placeholder actor**, exposed through an
+**IAP-protected HTTPS Cloud Endpoints URL**
 (`https://llm-router.<cluster>.endpoints.<project>.cloud.goog`).
 
 This example is built on top of the
@@ -13,9 +13,9 @@ This example is built on top of the
 
 ## Architecture overview
 
-| Model Role          | Variable          | Default Model                 | Primary Hardware                                                                 | Fallback Hardware                                                                          | Routing Pool                                |
-| ------------------- | ----------------- | ----------------------------- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ | ------------------------------------------- |
-| **Reasoning model** | `REASONING_MODEL` | `deepseek-ai/DeepSeek-V4-Pro` | Multi-host Cloud TPU v6e `2x4` LWS (`size: 2`, TP=8, PP=2, `tpu-v6e-2x4-strict`)                     | Multi-node 8× NVIDIA RTX PRO 6000 96GB LWS (`size: 2`, TP=8, PP=2, `gpu-rtx-pro-6000-96gb-x8`)      | `reasoning-tpu-pool` → `reasoning-gpu-pool` |
+| Model Role          | Variable          | Default Model                 | Primary Hardware                                                                                     | Fallback Hardware                                                                                                   | Routing Pool                                |
+| ------------------- | ----------------- | ----------------------------- | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
+| **Reasoning model** | `REASONING_MODEL` | `deepseek-ai/DeepSeek-V4-Pro` | Multi-host Cloud TPU v6e `2x4` LWS (`size: 2`, TP=8, PP=2, `tpu-v6e-2x4-strict`)                     | Multi-node 8× NVIDIA RTX PRO 6000 96GB LWS (`size: 2`, TP=8, PP=2, `gpu-rtx-pro-6000-96gb-x8`)                      | `reasoning-tpu-pool` → `reasoning-gpu-pool` |
 | **Fast model**      | `FAST_MODEL`      | `google/gemma-4-31b-it`       | Single-host Cloud TPU v6e `2x2` LWS (`size: 1`, TP=4, `tpu-v6e-2x2-strict`, `--max-model-len=16384`) | Single-node 1× NVIDIA RTX PRO 6000 96GB Deployment (TP=1, FP8, `gpu-rtx-pro-6000-96gb-x1`, `--max-model-len=16384`) | `fast-tpu-pool` → `fast-gpu-pool`           |
 
 Both fast-tier pools enforce `--max-model-len=16384` so prompts behave
@@ -38,9 +38,9 @@ identically across the TPU primary and the RTX PRO 6000 GPU fallback.
 - **Incremental streaming:** `adaptive-model-router` streams upstream chunks
   directly to the client (`stream: true`) with a 3600-second upstream timeout
   matching the `GCPBackendPolicy`.
-- **Direct Gateway path:** The placeholder agent actor also allows egress to
-  the internal Gateway VIP (`INTERNAL_GATEWAY_IP`) for direct testing; requests
-  sent directly to the Gateway bypass `adaptive-model-router` and do not receive
+- **Direct Gateway path:** The placeholder agent actor also allows egress to the
+  internal Gateway VIP (`INTERNAL_GATEWAY_IP`) for direct testing; requests sent
+  directly to the Gateway bypass `adaptive-model-router` and do not receive
   automatic TPU-to-GPU failover.
 
 ### Supported configurable models
@@ -413,7 +413,8 @@ running (`ACTIVE`, typically 10–15 minutes after DNS propagation).
   ID token whose audience is the OAuth 2.0 Client ID bound to your IAP-enabled
   backend service in the `Proxy-Authorization: Bearer <IAP_ID_TOKEN>` header
   (keeping `Authorization: Bearer <API_KEY>` free for OpenAI SDK clients). See
-  the [IAP programmatic authentication documentation](https://cloud.google.com/iap/docs/authentication-howto)
+  the
+  [IAP programmatic authentication documentation](https://cloud.google.com/iap/docs/authentication-howto)
   for minting OIDC tokens from a service account or workforce identity.
 
   ```shell

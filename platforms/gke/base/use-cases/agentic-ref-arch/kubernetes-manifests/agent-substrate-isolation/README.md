@@ -24,9 +24,9 @@ egress isolation and in-cluster routing to the tiered LLM serving stack.
     (`169.254.20.10/32`) on UDP/TCP 53.
   - `adaptive-model-router` in the configured `INFERENCE_KUBERNETES_NAMESPACE`
     on TCP 8080 (gets automatic TPU-to-GPU failover and circuit breaking).
-  - Private GKE Inference Gateway internal VIP (`INTERNAL_GATEWAY_IP/32`) on
-    TCP 80/443 (direct gateway path; bypasses `adaptive-model-router` and
-    receives no automatic TPU-to-GPU failover).
+  - Private GKE Inference Gateway internal VIP (`INTERNAL_GATEWAY_IP/32`) on TCP
+    80/443 (direct gateway path; bypasses `adaptive-model-router` and receives
+    no automatic TPU-to-GPU failover).
 - **Implicitly Denied Egress**:
   - GCP Metadata Server (`169.254.169.254/32`).
   - Kubernetes API server and all other cluster or internet destinations.
@@ -41,8 +41,9 @@ process writes to `/proc/gvisor/checkpoint`.
 
 ## Validation & Deployment
 
-Generate `namespace.env` and `mcp-config.json` via
-`configure_deployment.sh` (from `platforms/gke/base/use-cases/inference-ref-arch/kubernetes-manifests/tiered-llm-serving/configure_deployment.sh`),
+Generate `namespace.env` and `mcp-config.json` via `configure_deployment.sh`
+(from
+`platforms/gke/base/use-cases/inference-ref-arch/kubernetes-manifests/tiered-llm-serving/configure_deployment.sh`),
 then validate and apply:
 
 ```bash

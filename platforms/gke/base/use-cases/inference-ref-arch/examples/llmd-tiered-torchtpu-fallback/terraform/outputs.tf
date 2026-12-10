@@ -17,6 +17,16 @@ output "agent_snapshots_bucket_name" {
   value       = google_storage_bucket.agent_snapshots.name
 }
 
+output "agent_substrate_namespace" {
+  description = "Target Kubernetes namespace for the gVisor Agent Substrate Sandbox Fleet."
+  value       = var.agent_substrate_namespace
+}
+
+output "deepseek_model_id" {
+  description = "Tier 1 Deep Reasoning Hugging Face model ID."
+  value       = var.deepseek_model_id
+}
+
 output "external_gateway_address_name" {
   description = "Named global static IP resource for the external HTTPS Gateway."
   value       = google_compute_global_address.external_router_https.name
@@ -42,9 +52,29 @@ output "external_router_url" {
   value       = "https://${local.external_endpoint}"
 }
 
+output "gemini_decisions_api_url" {
+  description = "Optional Gemini Decisions API endpoint for Adaptive Model Router tiering."
+  value       = var.gemini_decisions_api_url
+}
+
+output "gemma4_model_id" {
+  description = "Tier 2 Fast / Tool-Call Hugging Face model ID."
+  value       = var.gemma4_model_id
+}
+
 output "iap_domain" {
   description = "Domain granted IAP access (roles/iap.httpsResourceAccessor)."
   value       = var.iap_domain
+}
+
+output "inference_namespace" {
+  description = "Target Kubernetes namespace for the tiered LLM serving workloads."
+  value       = var.inference_namespace
+}
+
+output "inference_service_account" {
+  description = "Kubernetes ServiceAccount used by the tiered LLM serving pods."
+  value       = "llm-inference-sa"
 }
 
 output "internal_gateway_ip" {

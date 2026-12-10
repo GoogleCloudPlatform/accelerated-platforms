@@ -50,6 +50,12 @@ spec:
                 configMapKeyRef:
                   name: tiered-deployment
                   key: INFERENCE_GATEWAY_URL
+            - name: INFERENCE_GATEWAY_URLS
+              valueFrom:
+                configMapKeyRef:
+                  name: tiered-deployment
+                  key: INFERENCE_GATEWAY_URLS
+                  optional: true
             - name: REASONING_MODEL
               valueFrom:
                 configMapKeyRef:

@@ -24,7 +24,29 @@ from collections import Counter
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 GATEWAY_URL = os.environ.get("INFERENCE_GATEWAY_URL", "http://127.0.0.1:80").rstrip("/")
+GATEWAY_URLS_RAW = os.environ.get("INFERENCE_GATEWAY_URLS", "").strip()
 REASONING_MODEL = os.environ.get("REASONING_MODEL", "deepseek-ai/DeepSeek-V4-Pro")
+
+
+def parse_gateway_urls(raw: str, fallback_url: str) -> list[tuple[str, str]]:
+    """Parses comma-separated 'region=url' entries or falls back to single gateway."""
+    entries: list[tuple[str, str]] = []
+    if raw:
+        for idx, item in enumerate(raw.split(",")):
+            item = item.strip()
+            if not item:
+                continue
+            if "=" in item:
+                region, url = item.split("=", 1)
+                entries.append((region.strip(), url.strip().rstrip("/")))
+            else:
+                entries.append((f"region-{idx}", item.rstrip("/")))
+    if not entries:
+        entries.append(("primary", fallback_url.rstrip("/")))
+    return entries
+
+
+GATEWAYS: list[tuple[str, str]] = parse_gateway_urls(GATEWAY_URLS_RAW, GATEWAY_URL)
 FAST_MODEL = os.environ.get("FAST_MODEL", "google/gemma-4-31b-it")
 GEMINI_DECISIONS_API_URL = os.environ.get("GEMINI_DECISIONS_API_URL", "").strip()
 LISTEN_PORT = int(os.environ.get("PORT", "8080"))
@@ -148,10 +170,10 @@ DIRECT_OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
 
 def _open_upstream(
-    path: str, body: bytes, headers: dict[str, str], timeout: int
+    gateway_url: str, path: str, body: bytes, headers: dict[str, str], timeout: int
 ) -> http.client.HTTPResponse:
     req = urllib.request.Request(
-        f"{GATEWAY_URL}{path}",
+        f"{gateway_url}{path}",
         data=body,
         headers=headers,
         method="POST",
@@ -187,6 +209,7 @@ class RouterHandler(BaseHTTPRequestHandler):
         tier: str,
         model_id: str,
         accelerator: str,
+        region: str,
         fallback_used: bool,
     ) -> None:
         content_type = resp.headers.get("Content-Type", "application/json")
@@ -198,6 +221,7 @@ class RouterHandler(BaseHTTPRequestHandler):
         self.send_header("X-Routed-Tier", tier)
         self.send_header("X-Routed-Model", model_id)
         self.send_header("X-Served-Accelerator", accelerator)
+        self.send_header("X-Served-Region", region)
         self.send_header("X-Fallback-Used", "true" if fallback_used else "false")
         if use_chunked:
             self.send_header("Transfer-Encoding", "chunked")
@@ -345,89 +369,96 @@ class RouterHandler(BaseHTTPRequestHandler):
         }
 
         explicit_accel = lower_headers.get("x-accelerator-override", "").strip().lower()
-        fallback_used = False
+        gateways = (
+            GATEWAYS
+            if GATEWAY_URLS_RAW or len(GATEWAYS) > 1
+            else [("primary", GATEWAY_URL)]
+        )
+        primary_region = gateways[0][0]
 
         if explicit_accel == "gpu":
-            target_accel = "gpu"
-            attempt_headers = {**base_headers, "X-Accelerator-Override": "gpu"}
-            can_retry_gpu = False
-        elif CIRCUIT_BREAKER.is_open(tier):
-            target_accel = "gpu"
-            fallback_used = True
-            attempt_headers = {**base_headers, "X-Accelerator-Override": "gpu"}
-            can_retry_gpu = False
-            with METRICS_LOCK:
-                FALLBACK_REQUESTS[(tier, model_id, "circuit_open")] += 1
+            candidates = [(r, u, "gpu") for r, u in gateways]
         else:
-            target_accel = "tpu"
-            attempt_headers = dict(base_headers)
-            can_retry_gpu = True
+            candidates = [(r, u, "tpu") for r, u in gateways] + [
+                (r, u, "gpu") for r, u in gateways
+            ]
 
         resp = None
         last_http_error: urllib.error.HTTPError | None = None
         last_exc: Exception | None = None
+        served_region = primary_region
+        served_accel = candidates[0][2]
+        fallback_used = False
+        skipped_open = False
 
-        try:
-            resp = _open_upstream(
-                self.path, forward_bytes, attempt_headers, UPSTREAM_TIMEOUT_SECONDS
+        for idx, (region, gw_url, accel) in enumerate(candidates):
+            cb_key = f"{region}:{tier}:{accel}" if len(gateways) > 1 else tier
+            if accel == "tpu" or len(gateways) > 1:
+                if CIRCUIT_BREAKER.is_open(cb_key):
+                    skipped_open = True
+                    continue
+
+            attempt_headers = dict(base_headers)
+            if accel == "gpu":
+                attempt_headers["X-Accelerator-Override"] = "gpu"
+
+            is_fallback = (explicit_accel != "gpu" and accel == "gpu") or (
+                region != primary_region
             )
-            if target_accel == "tpu":
-                CIRCUIT_BREAKER.record_success(tier)
-        except urllib.error.HTTPError as exc:
-            if can_retry_gpu and exc.code in RETRYABLE_STATUS_CODES:
-                exc.close()
-                CIRCUIT_BREAKER.record_failure(tier)
-                fallback_used = True
-                target_accel = "gpu"
+            if is_fallback and skipped_open and not fallback_used:
                 with METRICS_LOCK:
-                    FALLBACK_REQUESTS[(tier, model_id, "upstream_error")] += 1
-                retry_headers = {**base_headers, "X-Accelerator-Override": "gpu"}
-                try:
-                    resp = _open_upstream(
-                        self.path,
-                        forward_bytes,
-                        retry_headers,
-                        UPSTREAM_TIMEOUT_SECONDS,
-                    )
-                except urllib.error.HTTPError as retry_exc:
-                    last_http_error = retry_exc
-                except Exception as retry_exc:
-                    last_exc = retry_exc
-            else:
+                    FALLBACK_REQUESTS[(tier, model_id, "circuit_open")] += 1
+
+            served_region = region
+            served_accel = accel
+            fallback_used = is_fallback
+
+            try:
+                resp = _open_upstream(
+                    gw_url,
+                    self.path,
+                    forward_bytes,
+                    attempt_headers,
+                    UPSTREAM_TIMEOUT_SECONDS,
+                )
+                if accel == "tpu" or len(gateways) > 1:
+                    CIRCUIT_BREAKER.record_success(cb_key)
+                break
+            except urllib.error.HTTPError as exc:
+                has_more = idx < len(candidates) - 1
+                if exc.code in RETRYABLE_STATUS_CODES and has_more:
+                    exc.close()
+                    if accel == "tpu" or len(gateways) > 1:
+                        CIRCUIT_BREAKER.record_failure(cb_key)
+                    with METRICS_LOCK:
+                        FALLBACK_REQUESTS[(tier, model_id, "upstream_error")] += 1
+                    continue
                 last_http_error = exc
-        except (
-            urllib.error.URLError,
-            OSError,
-            TimeoutError,
-            http.client.HTTPException,
-        ) as exc:
-            if can_retry_gpu:
-                CIRCUIT_BREAKER.record_failure(tier)
-                fallback_used = True
-                target_accel = "gpu"
-                with METRICS_LOCK:
-                    FALLBACK_REQUESTS[(tier, model_id, "upstream_error")] += 1
-                retry_headers = {**base_headers, "X-Accelerator-Override": "gpu"}
-                try:
-                    resp = _open_upstream(
-                        self.path,
-                        forward_bytes,
-                        retry_headers,
-                        UPSTREAM_TIMEOUT_SECONDS,
-                    )
-                except urllib.error.HTTPError as retry_exc:
-                    last_http_error = retry_exc
-                except Exception as retry_exc:
-                    last_exc = retry_exc
-            else:
+                break
+            except (
+                urllib.error.URLError,
+                OSError,
+                TimeoutError,
+                http.client.HTTPException,
+            ) as exc:
+                has_more = idx < len(candidates) - 1
+                if has_more:
+                    if accel == "tpu" or len(gateways) > 1:
+                        CIRCUIT_BREAKER.record_failure(cb_key)
+                    with METRICS_LOCK:
+                        FALLBACK_REQUESTS[(tier, model_id, "upstream_error")] += 1
+                    continue
                 last_exc = exc
+                break
 
         with METRICS_LOCK:
-            ROUTED_REQUESTS[(tier, model_id, reason, target_accel)] += 1
+            ROUTED_REQUESTS[(tier, model_id, reason, served_accel)] += 1
 
         if resp is not None:
             try:
-                self._stream_response(resp, tier, model_id, target_accel, fallback_used)
+                self._stream_response(
+                    resp, tier, model_id, served_accel, served_region, fallback_used
+                )
             finally:
                 resp.close()
             return
@@ -439,7 +470,8 @@ class RouterHandler(BaseHTTPRequestHandler):
                 self.send_header("Content-Type", "application/json")
                 self.send_header("X-Routed-Tier", tier)
                 self.send_header("X-Routed-Model", model_id)
-                self.send_header("X-Served-Accelerator", target_accel)
+                self.send_header("X-Served-Accelerator", served_accel)
+                self.send_header("X-Served-Region", served_region)
                 self.send_header(
                     "X-Fallback-Used", "true" if fallback_used else "false"
                 )
@@ -457,14 +489,16 @@ class RouterHandler(BaseHTTPRequestHandler):
                 "error": "upstream_inference_gateway_unavailable",
                 "routed_tier": tier,
                 "routed_model": model_id,
-                "served_accelerator": target_accel,
+                "served_accelerator": served_accel,
+                "served_region": served_region,
                 "fallback_used": fallback_used,
                 "detail": str(last_exc),
             },
             extra_headers={
                 "X-Routed-Tier": tier,
                 "X-Routed-Model": model_id,
-                "X-Served-Accelerator": target_accel,
+                "X-Served-Accelerator": served_accel,
+                "X-Served-Region": served_region,
                 "X-Fallback-Used": "true" if fallback_used else "false",
             },
         )

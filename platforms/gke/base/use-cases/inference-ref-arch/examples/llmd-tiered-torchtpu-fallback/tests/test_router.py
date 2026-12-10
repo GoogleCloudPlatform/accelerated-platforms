@@ -357,6 +357,63 @@ class TestAdaptiveModelRouter(unittest.TestCase):
         self.assertIn(b"[DONE]", remaining)
         conn.close()
 
+    def test_multi_region_failover_routes_to_healthy_region(self) -> None:
+        # Spin up a second upstream representing europe-west4 where TPU is healthy
+        eu_requests: list[dict] = []
+
+        class EuHandler(BaseHTTPRequestHandler):
+            protocol_version = "HTTP/1.1"
+
+            def log_message(self, format: str, *args) -> None:
+                return
+
+            def do_POST(self) -> None:
+                length = int(self.headers.get("Content-Length", "0"))
+                body = self.rfile.read(length) if length > 0 else b"{}"
+                headers_lower = {k.lower(): v for k, v in self.headers.items()}
+                eu_requests.append({"headers": headers_lower})
+                resp = json.dumps(
+                    {
+                        "id": "cmpl-eu",
+                        "region": "europe-west4",
+                        "model": json.loads(body.decode("utf-8")).get("model"),
+                    }
+                ).encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(resp)))
+                self.end_headers()
+                self.wfile.write(resp)
+                self.wfile.flush()
+
+        eu_server = ThreadingHTTPServer(("127.0.0.1", 0), EuHandler)
+        eu_thread = threading.Thread(target=eu_server.serve_forever, daemon=True)
+        eu_thread.start()
+        try:
+            self.tpu_status = 503
+            self.gpu_status = 503
+            self.router.GATEWAYS = [
+                ("us-central1", f"http://127.0.0.1:{self.upstream.server_port}"),
+                ("europe-west4", f"http://127.0.0.1:{eu_server.server_port}"),
+            ]
+            status, hdrs, body = self._post(
+                "/v1/chat/completions",
+                {"model": "auto", "messages": [{"role": "user", "content": "plan"}]},
+                headers={"X-Model-Tier": "reasoning"},
+            )
+            self.assertEqual(status, 200)
+            self.assertEqual(hdrs["x-served-region"], "europe-west4")
+            self.assertEqual(hdrs["x-served-accelerator"], "tpu")
+            self.assertEqual(hdrs["x-fallback-used"], "true")
+            self.assertEqual(body["region"], "europe-west4")
+            self.assertEqual(len(eu_requests), 1)
+        finally:
+            self.router.GATEWAYS = [
+                ("primary", f"http://127.0.0.1:{self.upstream.server_port}")
+            ]
+            eu_server.shutdown()
+            eu_server.server_close()
+
 
 if __name__ == "__main__":
     unittest.main()

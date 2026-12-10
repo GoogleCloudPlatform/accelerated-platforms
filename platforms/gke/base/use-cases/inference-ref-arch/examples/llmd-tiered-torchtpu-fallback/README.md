@@ -8,11 +8,11 @@ Two-role LLM serving stack for coding agents using `llm-d`, `LeaderWorkerSet`
 
 | Model Role          | Model                                             | Primary Hardware (TorchTPU)                                                | Fallback Hardware (CUDA vLLM)                                                              | InferencePools                               |
 | ------------------- | ------------------------------------------------- | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ | -------------------------------------------- |
-| **Reasoning model** | `REASONING_MODEL` (`deepseek-ai/DeepSeek-V4-Pro`) | Multi-host TPU v6e `2x4` LWS (`size: 2`, TP=8, PP=2, `tpu-v6e-2x4-strict`) | Multi-node 8× NVIDIA H100/A100 LWS (`size: 2`, TP=8, PP=2, `gpu-h100-80gb-high-x8-strict`) | `reasoning-tpu-pool` -> `reasoning-gpu-pool` |
-| **Fast model**      | `FAST_MODEL` (`google/gemma-4-31b-it`)            | Single-host TPU v6e `2x2` LWS (`size: 1`, TP=4, `tpu-v6e-2x2-strict`)      | Single-node 4× NVIDIA L4/A100 Deployment (TP=4, FP8, `gpu-l4-24gb-x4-strict`)              | `fast-tpu-pool` -> `fast-gpu-pool`           |
+| **Reasoning model** | `REASONING_MODEL` (`deepseek-ai/DeepSeek-V4-Pro`) | Multi-host TPU v6e `2x4` LWS (`size: 2`, TP=8, PP=2, `tpu-v6e-2x4-strict`) | Multi-node 8× NVIDIA RTX PRO 6000 96GB LWS (`size: 2`, TP=8, PP=2, `gpu-rtx-pro-6000-96gb-x8`) | `reasoning-tpu-pool` -> `reasoning-gpu-pool` |
+| **Fast model**      | `FAST_MODEL` (`google/gemma-4-31b-it`)            | Single-host TPU v6e `2x2` LWS (`size: 1`, TP=4, `tpu-v6e-2x2-strict`)      | Single-node 1× NVIDIA RTX PRO 6000 96GB Deployment (TP=1, FP8, `gpu-rtx-pro-6000-96gb-x1`)      | `fast-tpu-pool` -> `fast-gpu-pool`           |
 
 Both fast-tier pools enforce `--max-model-len=16384` so requests are accepted
-identically on TPU and the 4× L4 GPU fallback.
+identically on TPU and the RTX PRO 6000 GPU fallback.
 
 ### ComputeClass & Failover Separation
 

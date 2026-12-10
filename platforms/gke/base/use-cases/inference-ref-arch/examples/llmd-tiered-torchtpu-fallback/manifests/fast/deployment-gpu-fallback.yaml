@@ -44,7 +44,7 @@ spec:
       runtimeClassName: gvisor
       serviceAccountName: llm-inference-sa
       nodeSelector:
-        cloud.google.com/compute-class: gpu-l4-24gb-x4-strict
+        cloud.google.com/compute-class: gpu-rtx-pro-6000-96gb-x1
       containers:
         - name: inference-server
           image: docker.io/vllm/vllm-openai:v0.35.0
@@ -59,10 +59,9 @@ spec:
               vllm serve "gs://${MODEL_BUCKET_NAME}/${FAST_MODEL,,}" \
                 --served-model-name="${FAST_MODEL}" \
                 --load-format=runai_streamer \
-                --model-loader-extra-config='{"distributed":true}' \
                 --host=0.0.0.0 \
                 --port=8000 \
-                --tensor-parallel-size=4 \
+                --tensor-parallel-size=1 \
                 --quantization=fp8 \
                 --kv-cache-dtype=fp8 \
                 --enable-prefix-caching \
@@ -98,10 +97,10 @@ spec:
               cpu: "24"
               ephemeral-storage: "30Gi"
               memory: 128Gi
-              nvidia.com/gpu: "4"
+              nvidia.com/gpu: "1"
             limits:
               memory: 128Gi
-              nvidia.com/gpu: "4"
+              nvidia.com/gpu: "1"
           startupProbe:
             httpGet:
               path: /health

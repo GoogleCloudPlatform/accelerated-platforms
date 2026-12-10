@@ -141,6 +141,9 @@ class TestTieredLlmServingManifests(unittest.TestCase):
         ccc_names = {
             yaml.safe_load(f.read_text(encoding="utf-8"))["metadata"]["name"]
             for f in CCC_FILES
+        } | {
+            "gpu-rtx-pro-6000-96gb-x1",
+            "gpu-rtx-pro-6000-96gb-x8",
         }
 
         serving_labels: list[tuple[str, dict]] = []

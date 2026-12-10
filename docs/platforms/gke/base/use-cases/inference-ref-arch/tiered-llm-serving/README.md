@@ -15,11 +15,11 @@ This example is built on top of the
 
 | Model Role          | Variable          | Default Model                 | Primary Hardware                                                                 | Fallback Hardware                                                                          | Routing Pool                                |
 | ------------------- | ----------------- | ----------------------------- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ | ------------------------------------------- |
-| **Reasoning model** | `REASONING_MODEL` | `deepseek-ai/DeepSeek-V4-Pro` | Multi-host Cloud TPU v6e `2x4` LWS (`size: 2`, TP=8, PP=2, `tpu-v6e-2x4-strict`) | Multi-node 8× NVIDIA H100/A100 LWS (`size: 2`, TP=8, PP=2, `gpu-h100-80gb-high-x8-strict`) | `reasoning-tpu-pool` → `reasoning-gpu-pool` |
-| **Fast model**      | `FAST_MODEL`      | `google/gemma-4-31b-it`       | Single-host Cloud TPU v6e `2x2` LWS (`size: 1`, TP=4, `tpu-v6e-2x2-strict`, `--max-model-len=16384`) | Single-node 4× NVIDIA L4/A100 Deployment (TP=4, FP8, `gpu-l4-24gb-x4-strict`, `--max-model-len=16384`) | `fast-tpu-pool` → `fast-gpu-pool`           |
+| **Reasoning model** | `REASONING_MODEL` | `deepseek-ai/DeepSeek-V4-Pro` | Multi-host Cloud TPU v6e `2x4` LWS (`size: 2`, TP=8, PP=2, `tpu-v6e-2x4-strict`)                     | Multi-node 8× NVIDIA RTX PRO 6000 96GB LWS (`size: 2`, TP=8, PP=2, `gpu-rtx-pro-6000-96gb-x8`)      | `reasoning-tpu-pool` → `reasoning-gpu-pool` |
+| **Fast model**      | `FAST_MODEL`      | `google/gemma-4-31b-it`       | Single-host Cloud TPU v6e `2x2` LWS (`size: 1`, TP=4, `tpu-v6e-2x2-strict`, `--max-model-len=16384`) | Single-node 1× NVIDIA RTX PRO 6000 96GB Deployment (TP=1, FP8, `gpu-rtx-pro-6000-96gb-x1`, `--max-model-len=16384`) | `fast-tpu-pool` → `fast-gpu-pool`           |
 
 Both fast-tier pools enforce `--max-model-len=16384` so prompts behave
-identically across the TPU primary and the 4× L4 GPU fallback.
+identically across the TPU primary and the RTX PRO 6000 GPU fallback.
 
 ### Failover and streaming behavior
 
@@ -61,9 +61,9 @@ flowchart TD
     InfGW["GKE Inference Gateway (gke-l7-rilb Internal VIP)"]
     EPP["llm-d Endpoint Pickers (2x HA v1.1.0 Prefix-Cache & KV-Cache Aware)"]
     FastTPU["Fast Model Primary: FAST_MODEL on TPU v6e-4 (TorchTPU, max-len 16384)"]
-    FastGPU["Fast Model Fallback: FAST_MODEL on 4x L4/A100 GPU (Pod Snapshots, max-len 16384)"]
+    FastGPU["Fast Model Fallback: FAST_MODEL on 1x RTX PRO 6000 96GB (Pod Snapshots, max-len 16384)"]
     ReasoningTPU["Reasoning Model Primary: REASONING_MODEL on TPU v6e-16 LWS (TorchTPU)"]
-    ReasoningGPU["Reasoning Model Fallback: REASONING_MODEL on 2x8 H100/A100 LWS"]
+    ReasoningGPU["Reasoning Model Fallback: REASONING_MODEL on 2x8 RTX PRO 6000 96GB LWS"]
     Agents["Placeholder Agent Actor (1x gVisor + NetworkPolicy + Headless Chrome)"]
 
     Surface -->|"HTTPS + IAP"| ExtGW
@@ -82,11 +82,11 @@ flowchart TD
 
 - **Quota and cost prerequisites:** With the default replica counts enabled, the
   serving stack requests **24 Cloud TPU v6e chips** (2× `2x4` slices for the
-  reasoning model + 2× `2x2` slices for the fast model), **16 NVIDIA H100 80GB
-  GPUs** (2×8 LWS for reasoning GPU fallback), and **4 NVIDIA L4 24GB GPUs**
-  (1×4 Deployment for fast GPU fallback) in your cluster region. Verify regional
-  quota and budget before applying all pools simultaneously, or scale down
-  unused pools after deployment.
+  reasoning model + 2× `2x2` slices for the fast model) and **17 NVIDIA RTX PRO
+  6000 96GB GPUs** (2×8 LWS for reasoning GPU fallback + 1×1 Deployment for fast
+  GPU fallback) in your cluster region. Verify regional quota and budget before
+  applying all pools simultaneously, or scale down unused pools after
+  deployment.
 
 - **Single-node GPU Pod Snapshots prerequisite:** Cooperative Pod Snapshots are
   configured only on the single-node `fast-gpu-fallback` Deployment (multi-node

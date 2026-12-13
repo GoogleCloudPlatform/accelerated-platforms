@@ -46,7 +46,7 @@ spec:
         enableServiceLinks: false
         serviceAccountName: llm-inference-sa
         nodeSelector:
-          cloud.google.com/compute-class: gpu-a100-80gb-x8
+          cloud.google.com/compute-class: gpu-h100-80gb-high-x8
         containers:
           - name: inference-server
             image: docker.io/vllm/vllm-openai:v0.35.0
@@ -157,7 +157,7 @@ spec:
       spec:
         serviceAccountName: llm-inference-sa
         nodeSelector:
-          cloud.google.com/compute-class: gpu-a100-80gb-x8
+          cloud.google.com/compute-class: gpu-h100-80gb-high-x8
         containers:
           - name: inference-worker
             image: docker.io/vllm/vllm-openai:v0.35.0

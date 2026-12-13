@@ -39,10 +39,10 @@ STRICT_TPU_CCC_FILES = [
     CCC_DIR / "tpu/v6e/custom-compute-tpu-v6e-2x4-strict.yaml",
     CCC_DIR / "tpu/v6e/custom-compute-tpu-v6e-2x2-strict.yaml",
 ]
-# GPU fallback pools: NVIDIA A100 80GB ComputeClasses.
+# GPU fallback pools: NVIDIA RTX PRO 6000 96GB (fast) & H100 80GB (reasoning).
 GPU_FALLBACK_CCC_FILES = [
-    CCC_DIR / "gpu/a100-80gb/custom-compute-gpu-a100-80gb-x1.yaml",
-    CCC_DIR / "gpu/a100-80gb/custom-compute-gpu-a100-80gb-x8.yaml",
+    CCC_DIR / "gpu/rtx-pro-6000-96gb/custom-compute-gpu-rtx-pro-6000-96gb-x1.yaml",
+    CCC_DIR / "gpu/h100-80gb/custom-compute-gpu-h100-80gb-high-x8.yaml",
 ]
 CCC_FILES = STRICT_TPU_CCC_FILES + GPU_FALLBACK_CCC_FILES
 
@@ -135,8 +135,8 @@ class TestTieredLlmServingManifests(unittest.TestCase):
                 "tpu-v6e-4x8-strict",
                 "tpu-v6e-2x4-strict",
                 "tpu-v6e-2x2-strict",
-                "gpu-a100-80gb-x1",
-                "gpu-a100-80gb-x8",
+                "gpu-rtx-pro-6000-96gb-x1",
+                "gpu-h100-80gb-high-x8",
             },
         )
 

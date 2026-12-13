@@ -64,6 +64,12 @@ resource "google_storage_bucket_iam_member" "llm_serving_hf_models" {
   role   = "roles/storage.objectViewer"
 }
 
+resource "google_storage_bucket_iam_member" "llm_serving_hf_models_bucket_reader" {
+  bucket = local.huggingface_hub_models_bucket_name
+  member = local.llm_serving_wi_member
+  role   = "roles/storage.legacyBucketReader"
+}
+
 resource "google_storage_bucket_iam_member" "llm_serving_pallas_cache" {
   bucket = google_storage_bucket.pallas_cache.name
   member = local.llm_serving_wi_member

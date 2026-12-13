@@ -31,10 +31,11 @@ steps:
       - buildx
       - create
       - --driver=docker-container
+      - --driver-opt=image=moby/buildkit:v0.35.2@sha256:806a47f64ca083ba5729962932a9a5221cce2caf09948e20e671161835091f0c
       - --name=builder
       - --use
     id: "Create Buildx builder"
-    name: "gcr.io/cloud-builders/docker"
+    name: "gcr.io/cloud-builders/docker@sha256:4af50b51722e82fc3455448de14935a8d9086d4df84260c51cc9ff98f3b4f72d"
     waitFor: ["-"]
 
   - args:
@@ -42,13 +43,13 @@ steps:
       - build
       - --builder=builder
       - --cache-from=type=registry,ref=${_AR_REPO_LOCATION}-docker.pkg.dev/${PROJECT_ID}/ci-cd/uc-mftp-data-proc-ray-build:build-cache
-      - --cache-to=type=registry,ref=${_AR_REPO_LOCATION}-docker.pkg.dev/${PROJECT_ID}/ci-cd/uc-mftp-data-proc-ray-build:build-cache,mode=max,image-manifest=true,oci-mediatypes=true
+      - --cache-to=type=registry,ref=${_AR_REPO_LOCATION}-docker.pkg.dev/${PROJECT_ID}/ci-cd/uc-mftp-data-proc-ray-build:build-cache,mode=max,image-manifest=true,oci-mediatypes=true,ignore-error=true
       - --push
       - --file=${_DATA_PREPROCESSING_SRC}/Dockerfile
       - --tag=${_AR_REPO_LOCATION}-docker.pkg.dev/${PROJECT_ID}/ci-cd/uc-mftp-data-proc-ray-build:${SHORT_SHA}
       - ${_DATA_PREPROCESSING_SRC}
     id: "Build use-cases/model-fine-tuning-pipeline/data-processing/ray/src image"
-    name: "gcr.io/cloud-builders/docker"
+    name: "gcr.io/cloud-builders/docker@sha256:4af50b51722e82fc3455448de14935a8d9086d4df84260c51cc9ff98f3b4f72d"
     waitFor: ["Copy python modules", "Create Buildx builder"]
 
   - name: "ubuntu"

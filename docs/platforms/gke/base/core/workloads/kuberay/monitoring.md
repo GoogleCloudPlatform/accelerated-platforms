@@ -86,6 +86,13 @@ for `/grafana`:
    rm tfplan
    ```
 
+> [!IMPORTANT]  
+> With `kuberay_monitoring_enabled = true`, the `model_fine_tuning` Terraservice
+> applies Gateway resources for Grafana into the `kuberay_kubernetes_namespace`
+> namespace, so that namespace and the `kuberay-grafana` Service must already
+> exist. On an existing deployment created before KubeRay monitoring was added,
+> re-run `deploy-standard.sh` (step 2) before you re-apply `model_fine_tuning`.
+
 ### Option 2: Deploy `core/workloads/kuberay` on an existing ACP GKE cluster
 
 If you already have an ACP GKE Standard or Autopilot cluster deployed, apply the

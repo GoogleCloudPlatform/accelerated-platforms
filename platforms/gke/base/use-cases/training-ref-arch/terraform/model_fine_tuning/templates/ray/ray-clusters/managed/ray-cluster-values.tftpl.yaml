@@ -18,8 +18,11 @@ image:
   pullPolicy: IfNotPresent
 
 # Ray 2.61+ enables token authentication by default; disable internal Ray token
-# auth because external access is protected by Google IAP and in-cluster access
-# uses GKE Workload Identity and health checks on the Ray Dashboard port.
+# auth to keep the same posture as earlier Ray versions. External access is
+# protected by Google IAP, but in-cluster callers are NOT authenticated: any pod
+# that can reach the Ray Dashboard port (8265) can submit jobs. GKE Workload
+# Identity does not authenticate callers of that port.
+# Follow-up: enable KubeRay Kubernetes token auth (enableK8sTokenAuth).
 authOptions:
   mode: disabled
 

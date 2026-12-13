@@ -353,8 +353,8 @@ To view live Ray cluster and Ray Data metrics alongside the Ray Dashboard:
    ```
 
 2. Open the Ray Dashboard (or forward `svc/ray-cluster-kuberay-head-svc` on port
-   `8265`) and select the **Metrics** tab, or open `http://localhost:3000`
-   directly.
+   `8265`) and select the **Metrics** tab, or open
+   `http://localhost:3000/grafana` directly.
 
 For architecture details and configuration variables, see the
 [KubeRay Prometheus and Grafana Monitoring Guide](/docs/platforms/gke/base/core/workloads/kuberay/monitoring.md).

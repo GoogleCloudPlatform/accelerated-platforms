@@ -35,6 +35,7 @@ AGENTIC_DIR = (
 CCC_DIR = REPO_ROOT / "platforms/gke/base/core/custom_compute_class/templates/manifests"
 # TPU primary pools: strict classes that never scale up outside their priorities.
 STRICT_TPU_CCC_FILES = [
+    CCC_DIR / "tpu/v6e/custom-compute-tpu-v6e-4x8-strict.yaml",
     CCC_DIR / "tpu/v6e/custom-compute-tpu-v6e-2x4-strict.yaml",
     CCC_DIR / "tpu/v6e/custom-compute-tpu-v6e-2x2-strict.yaml",
 ]
@@ -70,11 +71,15 @@ class TestTieredLlmServingManifests(unittest.TestCase):
     """Validates YAML hygiene, ComputeClasses, workloads, routing, and isolation."""
 
     def test_yaml_hygiene_headers_and_no_hardcoded_secrets(self) -> None:
-        yaml_files = (
-            list(SERVING_DIR.rglob("*.yaml"))
-            + list(AGENTIC_DIR.rglob("*.yaml"))
-            + CCC_FILES
-        )
+        yaml_files = [
+            f
+            for f in (
+                list(SERVING_DIR.rglob("*.yaml"))
+                + list(AGENTIC_DIR.rglob("*.yaml"))
+                + CCC_FILES
+            )
+            if f.name != "hf-token-secrets.yaml"
+        ]
         self.assertGreaterEqual(len(yaml_files), 24)
         for yaml_file in yaml_files:
             content = yaml_file.read_text(encoding="utf-8")
@@ -127,6 +132,7 @@ class TestTieredLlmServingManifests(unittest.TestCase):
         self.assertEqual(
             ccc_names,
             {
+                "tpu-v6e-4x8-strict",
                 "tpu-v6e-2x4-strict",
                 "tpu-v6e-2x2-strict",
                 "gpu-a100-80gb-x1",

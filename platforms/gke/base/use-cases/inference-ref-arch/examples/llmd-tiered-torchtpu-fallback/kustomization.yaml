@@ -66,12 +66,6 @@ replacements:
     targets:
       - select:
           kind: LeaderWorkerSet
-          name: reasoning-tpu-v6e
-        fieldPaths:
-          - spec.leaderWorkerTemplate.leaderTemplate.spec.volumes.[name=model-weights].csi.volumeAttributes.bucketName
-          - spec.leaderWorkerTemplate.workerTemplate.spec.volumes.[name=model-weights].csi.volumeAttributes.bucketName
-      - select:
-          kind: LeaderWorkerSet
           name: fast-tpu-v6e
         fieldPaths:
           - spec.leaderWorkerTemplate.workerTemplate.spec.volumes.[name=model-weights].csi.volumeAttributes.bucketName

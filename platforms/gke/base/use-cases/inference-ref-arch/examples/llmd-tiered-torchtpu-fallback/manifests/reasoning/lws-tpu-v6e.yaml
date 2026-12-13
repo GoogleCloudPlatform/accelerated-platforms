@@ -65,8 +65,11 @@ spec:
               - |
                 set -euo pipefail
                 export HF_TOKEN="$(cat /var/secrets/hf-token/HF_TOKEN 2>/dev/null || true)"
-                exec vllm serve "/gcs/${REASONING_MODEL,,}" \
+                python3 -c "import runai_model_streamer" 2>/dev/null || pip install --no-cache-dir "runai-model-streamer[gcs]==0.17.1"
+                exec vllm serve "gs://${MODEL_BUCKET_NAME}/${REASONING_MODEL,,}" \
                   --served-model-name="${REASONING_MODEL}" \
+                  --load-format=runai_streamer \
+                  --model-loader-extra-config='{"distributed":true}' \
                   --host=0.0.0.0 \
                   --port=8000 \
                   --tensor-parallel-size=4 \
@@ -139,9 +142,6 @@ spec:
               timeoutSeconds: 5
               failureThreshold: 3
             volumeMounts:
-              - name: model-weights
-                mountPath: /gcs
-                readOnly: true
               - name: pallas-cache
                 mountPath: /mnt/pallas-cache
               - name: hf-token-csi
@@ -150,13 +150,6 @@ spec:
               - name: dev-shm
                 mountPath: /dev/shm
         volumes:
-          - name: model-weights
-            csi:
-              driver: gcsfuse.csi.storage.gke.io
-              volumeAttributes:
-                bucketName: PROJECT_ID-llm-model-weights
-                mountOptions: metadata-cache:ttl-secs:-1,metadata-cache:stat-cache-max-size-mb:-1,metadata-cache:type-cache-max-size-mb:-1,metadata-cache:negative-ttl-secs:0,file-cache:max-size-mb:16384,file-cache:cache-file-for-range-read:true,file-cache:enable-parallel-downloads:true,implicit-dirs,file-system:kernel-list-cache-ttl-secs:-1
-                skipCSIBucketAccessCheck: "true"
           - name: pallas-cache
             csi:
               driver: gcsfuse.csi.storage.gke.io
@@ -212,8 +205,11 @@ spec:
               - |
                 set -euo pipefail
                 export HF_TOKEN="$(cat /var/secrets/hf-token/HF_TOKEN 2>/dev/null || true)"
-                exec vllm serve "/gcs/${REASONING_MODEL,,}" \
+                python3 -c "import runai_model_streamer" 2>/dev/null || pip install --no-cache-dir "runai-model-streamer[gcs]==0.17.1"
+                exec vllm serve "gs://${MODEL_BUCKET_NAME}/${REASONING_MODEL,,}" \
                   --served-model-name="${REASONING_MODEL}" \
+                  --load-format=runai_streamer \
+                  --model-loader-extra-config='{"distributed":true}' \
                   --host=0.0.0.0 \
                   --port=8000 \
                   --tensor-parallel-size=4 \
@@ -254,9 +250,6 @@ spec:
                 memory: 512Gi
                 google.com/tpu: "4"
             volumeMounts:
-              - name: model-weights
-                mountPath: /gcs
-                readOnly: true
               - name: pallas-cache
                 mountPath: /mnt/pallas-cache
               - name: hf-token-csi
@@ -265,13 +258,6 @@ spec:
               - name: dev-shm
                 mountPath: /dev/shm
         volumes:
-          - name: model-weights
-            csi:
-              driver: gcsfuse.csi.storage.gke.io
-              volumeAttributes:
-                bucketName: PROJECT_ID-llm-model-weights
-                mountOptions: metadata-cache:ttl-secs:-1,metadata-cache:stat-cache-max-size-mb:-1,metadata-cache:type-cache-max-size-mb:-1,metadata-cache:negative-ttl-secs:0,file-cache:max-size-mb:16384,file-cache:cache-file-for-range-read:true,file-cache:enable-parallel-downloads:true,implicit-dirs,file-system:kernel-list-cache-ttl-secs:-1
-                skipCSIBucketAccessCheck: "true"
           - name: pallas-cache
             csi:
               driver: gcsfuse.csi.storage.gke.io

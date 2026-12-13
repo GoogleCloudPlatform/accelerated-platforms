@@ -35,6 +35,7 @@ AGENTIC_DIR = (
 CCC_DIR = REPO_ROOT / "platforms/gke/base/core/custom_compute_class/templates/manifests"
 # TPU primary pools: strict classes that never scale up outside their priorities.
 STRICT_TPU_CCC_FILES = [
+    CCC_DIR / "tpu/v6e/custom-compute-tpu-v6e-8x8-strict.yaml",
     CCC_DIR / "tpu/v6e/custom-compute-tpu-v6e-4x8-strict.yaml",
     CCC_DIR / "tpu/v6e/custom-compute-tpu-v6e-2x4-strict.yaml",
     CCC_DIR / "tpu/v6e/custom-compute-tpu-v6e-2x2-strict.yaml",
@@ -132,6 +133,7 @@ class TestTieredLlmServingManifests(unittest.TestCase):
         self.assertEqual(
             ccc_names,
             {
+                "tpu-v6e-8x8-strict",
                 "tpu-v6e-4x8-strict",
                 "tpu-v6e-2x4-strict",
                 "tpu-v6e-2x2-strict",

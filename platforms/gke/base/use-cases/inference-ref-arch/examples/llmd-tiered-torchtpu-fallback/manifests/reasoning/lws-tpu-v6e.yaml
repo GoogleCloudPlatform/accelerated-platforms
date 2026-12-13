@@ -33,7 +33,7 @@ spec:
       maxUnavailable: 1
       maxSurge: 0
   leaderWorkerTemplate:
-    size: 8
+    size: 16
     restartPolicy: RecreateGroupOnPodRestart
     leaderTemplate:
       metadata:
@@ -52,9 +52,9 @@ spec:
       spec:
         serviceAccountName: llm-inference-sa
         nodeSelector:
-          cloud.google.com/compute-class: tpu-v6e-4x8-strict
+          cloud.google.com/compute-class: tpu-v6e-8x8-strict
           cloud.google.com/gke-tpu-accelerator: tpu-v6e-slice
-          cloud.google.com/gke-tpu-topology: 4x8
+          cloud.google.com/gke-tpu-topology: 8x8
         containers:
           - name: inference-server
             image: docker.io/vllm/vllm-torchtpu:v0.34.0
@@ -73,7 +73,7 @@ spec:
                   --host=0.0.0.0 \
                   --port=8000 \
                   --tensor-parallel-size=4 \
-                  --data-parallel-size=8 \
+                  --data-parallel-size=16 \
                   --data-parallel-size-local=1 \
                   --data-parallel-start-rank=0 \
                   --data-parallel-address="${LWS_LEADER_ADDRESS}" \
@@ -192,9 +192,9 @@ spec:
       spec:
         serviceAccountName: llm-inference-sa
         nodeSelector:
-          cloud.google.com/compute-class: tpu-v6e-4x8-strict
+          cloud.google.com/compute-class: tpu-v6e-8x8-strict
           cloud.google.com/gke-tpu-accelerator: tpu-v6e-slice
-          cloud.google.com/gke-tpu-topology: 4x8
+          cloud.google.com/gke-tpu-topology: 8x8
         containers:
           - name: inference-worker
             image: docker.io/vllm/vllm-torchtpu:v0.34.0
@@ -213,7 +213,7 @@ spec:
                   --host=0.0.0.0 \
                   --port=8000 \
                   --tensor-parallel-size=4 \
-                  --data-parallel-size=8 \
+                  --data-parallel-size=16 \
                   --data-parallel-size-local=1 \
                   --data-parallel-start-rank="${LWS_WORKER_INDEX}" \
                   --data-parallel-address="${LWS_LEADER_ADDRESS}" \

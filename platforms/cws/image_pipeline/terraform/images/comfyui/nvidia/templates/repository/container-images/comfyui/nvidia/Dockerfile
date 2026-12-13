@@ -72,6 +72,7 @@ ENV CUDA_VERSION="13.0"
 ENV PYTORCH_VERSION="2.14.1"
 
 COPY --link --from=builder $${COMFY_DIR} $${COMFY_DIR}
+COPY --link --from=builder /root/.config/comfy-cli /root/.config/comfy-cli
 COPY --chmod=755 --from=my_context ./etc/workstation-startup.d/110_start-comfyui.sh /etc/workstation-startup.d/110_start-comfyui.sh
 
 ENV COMFYUI_DIR_NAME="ComfyUI"

@@ -340,6 +340,14 @@ standalone deployments outside GKE Gateway + IAP, set `GOOGLE_CLIENT_ID` (and
 optionally `ALLOWED_AUTH_DOMAIN`) to validate Google OIDC Bearer ID tokens
 directly.
 
+> [!WARNING]  
+> When `GOOGLE_CLIENT_ID` is set without `ALLOWED_AUTH_DOMAIN`, the Workflow API
+> accepts any Google-signed ID token issued for that audience. This includes
+> tokens for any Google Account and any service account that can request a token
+> for that audience. Set `ALLOWED_AUTH_DOMAIN` to restrict access to one Google
+> Workspace domain. Service account tokens have no `hd` claim, so they are
+> rejected when `ALLOWED_AUTH_DOMAIN` is set.
+
 - Deploy Workflow API resources:
 
   ```shell

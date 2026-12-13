@@ -383,6 +383,20 @@ func TestMiddlewareRejections(t *testing.T) {
 		"aud": testClientID,
 		"exp": now.Add(10 * time.Minute).Unix(),
 	})
+	// Tokens whose claims match the path they are sent on, but that are signed
+	// with the algorithm of the other path.
+	rs256WithIAPClaims := ks.signRS256(t, map[string]any{
+		"iss": "https://cloud.google.com/iap",
+		"sub": "user-1",
+		"aud": testIAPAudience,
+		"exp": now.Add(10 * time.Minute).Unix(),
+	})
+	es256WithOIDCClaims := ks.signES256(t, map[string]any{
+		"iss": "https://accounts.google.com",
+		"sub": "user-1",
+		"aud": testClientID,
+		"exp": now.Add(10 * time.Minute).Unix(),
+	})
 
 	tests := []struct {
 		name       string
@@ -506,6 +520,30 @@ func TestMiddlewareRejections(t *testing.T) {
 			wantStatus: http.StatusUnauthorized,
 		},
 		{
+			name: "rs256_token_with_iap_claims_rejected_on_iap_header",
+			opts: Options{
+				IAPAudience: testIAPAudience,
+				HTTPClient:  ks.httpClient,
+			},
+			headers: map[string]string{
+				IAPAssertionHeader: rs256WithIAPClaims,
+			},
+			leakCheck:  rs256WithIAPClaims,
+			wantStatus: http.StatusUnauthorized,
+		},
+		{
+			name: "es256_token_with_oidc_claims_rejected_as_bearer",
+			opts: Options{
+				GoogleClientID: testClientID,
+				HTTPClient:     ks.httpClient,
+			},
+			headers: map[string]string{
+				"Authorization": "Bearer " + es256WithOIDCClaims,
+			},
+			leakCheck:  es256WithOIDCClaims,
+			wantStatus: http.StatusUnauthorized,
+		},
+		{
 			name: "missing_iap_header_in_iap_only_mode",
 			opts: Options{
 				IAPAudience: testIAPAudience,
@@ -620,5 +658,69 @@ func TestMiddlewareDynamicIAPAudienceFile(t *testing.T) {
 	router.ServeHTTP(recAfter, reqAfter)
 	if recAfter.Code != http.StatusOK {
 		t.Fatalf("GET /protected after audience file populated = %d, want %d; body = %s", recAfter.Code, http.StatusOK, recAfter.Body.String())
+	}
+}
+
+func TestRequireAlgorithm(t *testing.T) {
+	encode := func(header string) string {
+		return base64.RawURLEncoding.EncodeToString([]byte(header))
+	}
+
+	tests := []struct {
+		name    string
+		token   string
+		want    string
+		wantErr bool
+	}{
+		{
+			name:  "matching_algorithm",
+			token: encode(`{"alg":"ES256","typ":"JWT"}`) + ".payload.signature",
+			want:  "ES256",
+		},
+		{
+			name:    "different_algorithm",
+			token:   encode(`{"alg":"RS256","typ":"JWT"}`) + ".payload.signature",
+			want:    "ES256",
+			wantErr: true,
+		},
+		{
+			name:    "unsigned_token",
+			token:   encode(`{"alg":"none"}`) + ".payload.",
+			want:    "RS256",
+			wantErr: true,
+		},
+		{
+			name:    "missing_algorithm",
+			token:   encode(`{"typ":"JWT"}`) + ".payload.signature",
+			want:    "RS256",
+			wantErr: true,
+		},
+		{
+			name:    "no_segments",
+			token:   "not-a-jwt",
+			want:    "RS256",
+			wantErr: true,
+		},
+		{
+			name:    "header_not_base64url",
+			token:   "!!!.payload.signature",
+			want:    "RS256",
+			wantErr: true,
+		},
+		{
+			name:    "header_not_json",
+			token:   encode("not json") + ".payload.signature",
+			want:    "RS256",
+			wantErr: true,
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			err := requireAlgorithm(tc.token, tc.want)
+			if (err != nil) != tc.wantErr {
+				t.Errorf("requireAlgorithm(%q, %q) error = %v, wantErr %t", tc.token, tc.want, err, tc.wantErr)
+			}
+		})
 	}
 }

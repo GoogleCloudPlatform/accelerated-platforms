@@ -57,6 +57,10 @@ func main() {
 		log.Println("WARNING: Neither IAP_AUDIENCE, IAP_AUDIENCE_FILE, nor GOOGLE_CLIENT_ID is set; all /api/v1 requests will fail closed with HTTP 401")
 	}
 
+	if cfg.GoogleClientID != "" && cfg.AllowedAuthDomain == "" {
+		log.Println("WARNING: GOOGLE_CLIENT_ID is set without ALLOWED_AUTH_DOMAIN; Bearer mode accepts any Google-signed ID token issued for this audience, including tokens for service accounts")
+	}
+
 	comfyClient, err := comfyui.NewClient(cfg.ComfyUIBaseURL)
 	if err != nil {
 		log.Fatalf("Failed to create ComfyUI client: %v", err)

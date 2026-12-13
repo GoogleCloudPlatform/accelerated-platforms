@@ -15,7 +15,10 @@
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-  name: ${name}-default-deny-ingress
+  # Default-deny ingress. Keep the name `${name}`: it is the name of the
+  # permissive policy that earlier versions created, so applying this manifest
+  # replaces that policy in place instead of leaving it behind.
+  name: ${name}
   namespace: ${namespace}
 spec:
   podSelector:

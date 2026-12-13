@@ -65,4 +65,5 @@ module "kubectl_apply_workload_manifest" {
   kubeconfig_file             = data.local_file.kubeconfig.filename
   manifest                    = local_file.workload.filename
   manifest_includes_namespace = true
+  source_content_hash         = local_file.workload.content_sha256
 }

@@ -106,6 +106,25 @@ module "kubectl_apply_namespace_setup" {
   manifest_includes_namespace = true
 }
 
+# Re-apply the network policies whenever their content changes, so that existing
+# deployments pick up policy updates. This is a separate module because
+# kubectl_apply_namespace_setup applies the whole namespace manifests directory:
+# re-triggering it would delete and re-create every workload in that directory.
+module "kubectl_apply_network_policy" {
+  depends_on = [
+    module.kubectl_apply_namespace_setup,
+  ]
+
+  source = "../../../../modules/kubectl_apply"
+
+  apply_once                  = false
+  kubeconfig_file             = data.local_file.kubeconfig.filename
+  manifest                    = local_file.comfyui_network_policy.filename
+  manifest_can_be_updated     = true
+  manifest_includes_namespace = true
+  source_content_hash         = local_file.comfyui_network_policy.content_sha256
+}
+
 ###############################################################################
 # GATEWAY
 ###############################################################################

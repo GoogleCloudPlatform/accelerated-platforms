@@ -17,6 +17,8 @@ package auth
 
 import (
 	"context"
+	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -38,6 +40,11 @@ const (
 	googleIssuerHTTPS = "https://accounts.google.com"
 	googleIssuerPlain = "accounts.google.com"
 	maxAudienceBytes  = 4096
+
+	// Signing algorithms. IAP signs its assertions with ES256 and Google signs
+	// OIDC ID tokens with RS256.
+	iapSigningAlgorithm  = "ES256"
+	oidcSigningAlgorithm = "RS256"
 )
 
 // Options configures JWT verification for NewMiddleware.
@@ -144,6 +151,9 @@ func NewMiddleware(ctx context.Context, opts Options) (gin.HandlerFunc, error) {
 }
 
 func validateIAPToken(ctx context.Context, validator *idtoken.Validator, token, audience string) (*idtoken.Payload, error) {
+	if err := requireAlgorithm(token, iapSigningAlgorithm); err != nil {
+		return nil, fmt.Errorf("verifying IAP JWT: %v", err)
+	}
 	payload, err := validator.Validate(ctx, token, audience)
 	if err != nil {
 		return nil, fmt.Errorf("verifying IAP JWT: %v", err)
@@ -155,6 +165,9 @@ func validateIAPToken(ctx context.Context, validator *idtoken.Validator, token, 
 }
 
 func validateOIDCToken(ctx context.Context, validator *idtoken.Validator, token, audience string) (*idtoken.Payload, error) {
+	if err := requireAlgorithm(token, oidcSigningAlgorithm); err != nil {
+		return nil, fmt.Errorf("verifying OIDC JWT: %v", err)
+	}
 	payload, err := validator.Validate(ctx, token, audience)
 	if err != nil {
 		return nil, fmt.Errorf("verifying OIDC JWT: %v", err)
@@ -163,6 +176,31 @@ func validateOIDCToken(ctx context.Context, validator *idtoken.Validator, token,
 		return nil, fmt.Errorf("unexpected OIDC issuer %q", payload.Issuer)
 	}
 	return payload, nil
+}
+
+// requireAlgorithm checks that the header of the compact JWT token declares the
+// signing algorithm want. The validator selects the key set from the declared
+// algorithm, so this pins each authentication path to one key set. It does not
+// verify the signature.
+func requireAlgorithm(token, want string) error {
+	headerSegment, _, ok := strings.Cut(token, ".")
+	if !ok {
+		return errors.New("malformed JWT")
+	}
+	headerJSON, err := base64.RawURLEncoding.DecodeString(headerSegment)
+	if err != nil {
+		return errors.New("malformed JWT header encoding")
+	}
+	var header struct {
+		Algorithm string `json:"alg"`
+	}
+	if err := json.Unmarshal(headerJSON, &header); err != nil {
+		return errors.New("malformed JWT header")
+	}
+	if header.Algorithm != want {
+		return fmt.Errorf("unexpected signing algorithm %q, want %q", header.Algorithm, want)
+	}
+	return nil
 }
 
 func extractBearerToken(authHeader string) (string, error) {

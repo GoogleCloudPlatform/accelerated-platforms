@@ -19,6 +19,7 @@ resource "google_storage_bucket" "ate" {
   location                    = local.ate_bucket_location
   name                        = local.ate_bucket_name
   project                     = local.ate_bucket_project_id
+  public_access_prevention    = "enforced"
   uniform_bucket_level_access = true
 
   hierarchical_namespace {

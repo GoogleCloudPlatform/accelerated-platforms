@@ -48,8 +48,10 @@ resource "google_compute_global_address" "ate_sql_ip_range" {
   purpose       = "VPC_PEERING"
 }
 
+# REMOVE_PEERING removes the VPC peering on destroy so that it does not block
+# the teardown of the cluster VPC.
 resource "google_service_networking_connection" "ate_sql_peering" {
-  deletion_policy = "ABANDON"
+  deletion_policy = "REMOVE_PEERING"
   network         = data.google_compute_network.cluster.id
   reserved_peering_ranges = [
     google_compute_global_address.ate_sql_ip_range.name,
@@ -113,9 +115,13 @@ resource "tls_private_key" "postgres_password" {
   algorithm = "ED25519"
 }
 
+# ABANDON because the postgres user owns grants created by the postgres-role-init
+# init container, which makes the API refuse to drop it. The user is removed
+# together with the instance.
 resource "google_sql_user" "postgres" {
-  instance = google_sql_database_instance.ate.name
-  name     = "postgres"
-  password = local.ate_postgres_password
-  project  = local.ate_cloudsql_project_id
+  deletion_policy = "ABANDON"
+  instance        = google_sql_database_instance.ate.name
+  name            = "postgres"
+  password        = local.ate_postgres_password
+  project         = local.ate_cloudsql_project_id
 }

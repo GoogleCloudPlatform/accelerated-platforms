@@ -198,7 +198,9 @@ spec:
         - "--envoy-cert-path=/run/servicedns.podcert.ate.dev/credential-bundle.pem"
         - "--port-connect-tls=8444"
         - "--ingress-client-ca-file=/run/podidentity.podcert.ate.dev/trust-bundle.pem"
-        - "--ingress-allowed-spiffe-ids=spiffe://cluster.local/ns/ate-e2e-router-client/sa/router-client"
+%{ if ate_ingress_allowed_spiffe_ids != "" ~}
+        - "--ingress-allowed-spiffe-ids=${ate_ingress_allowed_spiffe_ids}"
+%{ endif ~}
         - "--ateapi-address=k8s:///api.${ate_kubernetes_namespace}.svc:443"
         - "--ateapi-ca-file=/run/servicedns-ca/trust-bundle.pem"
         - "--ateapi-client-cert=/run/podidentity.podcert.ate.dev/credential-bundle.pem"

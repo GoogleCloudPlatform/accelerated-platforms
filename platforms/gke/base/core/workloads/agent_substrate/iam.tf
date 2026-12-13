@@ -18,7 +18,6 @@ data "google_project" "cluster" {
 
 locals {
   ate_api_server_wi_member = "serviceAccount:${data.google_project.cluster.project_id}.svc.id.goog[${var.ate_kubernetes_namespace}/ate-api-server]"
-  atelet_wi_principal      = "principal://iam.googleapis.com/projects/${data.google_project.cluster.number}/locations/global/workloadIdentityPools/${data.google_project.cluster.project_id}.svc.id.goog/subject/ns/${var.ate_kubernetes_namespace}/sa/atelet"
 }
 
 resource "google_project_service" "iamcredentials" {
@@ -50,10 +49,30 @@ resource "google_service_account_iam_member" "ate_api_server_workload_identity" 
   service_account_id = data.google_service_account.ate_api_server.name
 }
 
-resource "google_service_account_iam_member" "ate_api_server_token_creator" {
+# Snapshot transfers run on per-actor downscoped tokens that ate-api-server's
+# credential exchange mints by impersonating this dedicated service account.
+# atelet gets no direct access to the snapshot bucket.
+resource "google_service_account" "ate_transfer" {
+  count = var.ate_transfer_service_account_name == null ? 1 : 0
+
+  account_id   = local.ate_transfer_service_account_name
+  display_name = "Agent Substrate Snapshot Transfer Service Account"
+  project      = local.ate_service_account_project_id
+}
+
+data "google_service_account" "ate_transfer" {
+  depends_on = [
+    google_service_account.ate_transfer,
+  ]
+
+  account_id = local.ate_transfer_service_account_name
+  project    = local.ate_service_account_project_id
+}
+
+resource "google_service_account_iam_member" "ate_api_server_transfer_token_creator" {
   member             = data.google_service_account.ate_api_server.member
   role               = "roles/iam.serviceAccountTokenCreator"
-  service_account_id = data.google_service_account.ate_api_server.name
+  service_account_id = data.google_service_account.ate_transfer.name
 }
 
 resource "google_project_iam_member" "ate_api_server_cloudsql_client" {
@@ -80,20 +99,14 @@ resource "google_storage_bucket_iam_member" "ate_api_server_bucket_viewer" {
   role   = "roles/storage.bucketViewer"
 }
 
-resource "google_project_iam_member" "atelet_artifact_registry_reader" {
-  member  = local.atelet_wi_principal
-  project = local.cluster_project_id
-  role    = "roles/artifactregistry.reader"
-}
-
-resource "google_storage_bucket_iam_member" "atelet_object_admin" {
+resource "google_storage_bucket_iam_member" "ate_transfer_object_admin" {
   bucket = data.google_storage_bucket.ate.name
-  member = local.atelet_wi_principal
+  member = data.google_service_account.ate_transfer.member
   role   = "roles/storage.objectAdmin"
 }
 
-resource "google_storage_bucket_iam_member" "atelet_bucket_viewer" {
+resource "google_storage_bucket_iam_member" "ate_transfer_bucket_viewer" {
   bucket = data.google_storage_bucket.ate.name
-  member = local.atelet_wi_principal
+  member = data.google_service_account.ate_transfer.member
   role   = "roles/storage.bucketViewer"
 }

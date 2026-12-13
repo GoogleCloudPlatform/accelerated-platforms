@@ -46,7 +46,7 @@ data:
   ATE_API_POSTGRES_OWNER_ROLE: "substrate_owner"
   ATE_API_POSTGRES_READ_WRITE_ROLE: "substrate_readwrite"
   ATE_API_SNAPSHOT_LOCATION: "gs://${ate_bucket_name}/"
-  ATE_API_SNAPSHOT_TRANSFER_SERVICE_ACCOUNT: "${ate_service_account_email}"
+  ATE_API_SNAPSHOT_TRANSFER_SERVICE_ACCOUNT: "${ate_transfer_service_account_email}"
   CSQL_PROXY_AUTO_IAM_AUTHN: "true"
   CSQL_PROXY_HEALTH_CHECK: "true"
   CSQL_PROXY_HTTP_ADDRESS: "0.0.0.0"
@@ -177,10 +177,19 @@ spec:
           initialDelaySeconds: 10
           periodSeconds: 10
       - name: postgres-role-init
-        image: postgres:18-alpine
+        image: postgres:18-alpine@sha256:160c9d77c84f677c94b26bd4756374f9e5a482a2d225b727776e4d8ad864bf58
         envFrom:
         - secretRef:
             name: ate-api-server-postgres-init
+        securityContext:
+          allowPrivilegeEscalation: false
+          runAsNonRoot: true
+          # The postgres user of the alpine image.
+          runAsUser: 70
+          runAsGroup: 70
+          capabilities:
+            drop:
+            - ALL
         command:
         - sh
         - -c
@@ -287,6 +296,7 @@ spec:
         - --drain-timeout=15s
         - --objectstore-plugin-socket=/run/objectstore-plugin/control.sock
         - --snapshot-location=@env
+        - "--authz-bootstrap-owners=${ate_authz_bootstrap_owners}"
         securityContext:
           allowPrivilegeEscalation: false
           runAsNonRoot: true

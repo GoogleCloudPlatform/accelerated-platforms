@@ -13,18 +13,27 @@
 # limitations under the License.
 
 locals {
-  ate_bucket_location            = var.ate_bucket_location != null ? var.ate_bucket_location : local.cluster_region
-  ate_bucket_name                = var.ate_bucket_name != null ? var.ate_bucket_name : "${local.unique_identifier_prefix}-ate-${local.ate_bucket_project_id}"
-  ate_bucket_project_id          = var.ate_bucket_project_id != null ? var.ate_bucket_project_id : var.platform_default_project_id
-  ate_cloudsql_instance_name     = var.ate_cloudsql_instance_name != null ? var.ate_cloudsql_instance_name : "${local.unique_identifier_prefix}-ate-pg"
-  ate_cloudsql_project_id        = var.ate_cloudsql_project_id != null ? var.ate_cloudsql_project_id : var.platform_default_project_id
-  ate_cloudsql_region            = var.ate_cloudsql_region != null ? var.ate_cloudsql_region : local.cluster_region
-  ate_kubernetes_namespace       = var.ate_kubernetes_namespace != null ? var.ate_kubernetes_namespace : "ate-system"
-  ate_service_account_email      = "${local.ate_service_account_name}@${local.ate_service_account_project_id}.iam.gserviceaccount.com"
-  ate_service_account_name       = var.ate_service_account_name != null ? var.ate_service_account_name : "${local.unique_identifier_prefix}-ate-api"
-  ate_service_account_project_id = var.ate_service_account_project_id != null ? var.ate_service_account_project_id : var.platform_default_project_id
+  ate_bucket_location                = var.ate_bucket_location != null ? var.ate_bucket_location : local.cluster_region
+  ate_bucket_name                    = var.ate_bucket_name != null ? var.ate_bucket_name : "${local.unique_identifier_prefix}-ate-${local.ate_bucket_project_id}"
+  ate_bucket_project_id              = var.ate_bucket_project_id != null ? var.ate_bucket_project_id : var.platform_default_project_id
+  ate_cloudsql_instance_name         = var.ate_cloudsql_instance_name != null ? var.ate_cloudsql_instance_name : "${local.unique_identifier_prefix}-ate-pg"
+  ate_cloudsql_project_id            = var.ate_cloudsql_project_id != null ? var.ate_cloudsql_project_id : var.platform_default_project_id
+  ate_cloudsql_region                = var.ate_cloudsql_region != null ? var.ate_cloudsql_region : local.cluster_region
+  ate_kubernetes_namespace           = var.ate_kubernetes_namespace != null ? var.ate_kubernetes_namespace : "ate-system"
+  ate_service_account_email          = "${local.ate_service_account_name}@${local.ate_service_account_project_id}.iam.gserviceaccount.com"
+  ate_service_account_name           = var.ate_service_account_name != null ? var.ate_service_account_name : "${local.unique_identifier_prefix}-ate-api"
+  ate_service_account_project_id     = var.ate_service_account_project_id != null ? var.ate_service_account_project_id : var.platform_default_project_id
+  ate_transfer_service_account_email = "${local.ate_transfer_service_account_name}@${local.ate_service_account_project_id}.iam.gserviceaccount.com"
+  ate_transfer_service_account_name  = var.ate_transfer_service_account_name != null ? var.ate_transfer_service_account_name : "${local.unique_identifier_prefix}-ate-transfer"
 
   manifests_directory_root = "${path.module}/../../../kubernetes/manifests"
+}
+
+variable "ate_authz_bootstrap_owners" {
+  default     = []
+  description = "Principal IDs that are always global owners of the Agent Substrate API (ate-api-server --authz-bootstrap-owners). At least one is required to deploy the agent_substrate workload, for example 'system:serviceaccount:ate-system:ate-client' for development."
+  nullable    = false
+  type        = list(string)
 }
 
 variable "ate_bucket_location" {
@@ -87,6 +96,13 @@ variable "ate_image_repository" {
   type        = string
 }
 
+variable "ate_ingress_allowed_spiffe_ids" {
+  default     = []
+  description = "SPIFFE IDs (exact match) allowed to connect to actors through the Agent Substrate ingress router (atenet-router --ingress-allowed-spiffe-ids). When empty, the router serves no ingress traffic."
+  nullable    = false
+  type        = list(string)
+}
+
 variable "ate_kubernetes_namespace" {
   default     = "ate-system"
   description = "The Kubernetes namespace where Agent Substrate will be deployed."
@@ -104,6 +120,13 @@ variable "ate_service_account_name" {
 variable "ate_service_account_project_id" {
   default     = null
   description = "The project ID of the Agent Substrate Google Service Account."
+  nullable    = true
+  type        = string
+}
+
+variable "ate_transfer_service_account_name" {
+  default     = null
+  description = "The name of the Google Service Account that Agent Substrate impersonates for snapshot transfers. It is created in the Agent Substrate Google Service Account project."
   nullable    = true
   type        = string
 }

@@ -40,6 +40,10 @@ output "ate_service_account_project_id" {
   value = local.ate_service_account_project_id
 }
 
+output "ate_transfer_service_account_email" {
+  value = local.ate_transfer_service_account_email
+}
+
 output "cloudbuild_ar_image_repository_url" {
   value = local.cloudbuild_ar_image_repository_url
 }

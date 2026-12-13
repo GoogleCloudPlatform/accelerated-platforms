@@ -280,6 +280,7 @@ resource "local_file" "shared_config_workloads_auto_tfvars" {
 
   content = provider::terraform::encode_tfvars(
     {
+      ate_authz_bootstrap_owners             = var.ate_authz_bootstrap_owners
       ate_bucket_location                    = var.ate_bucket_location
       ate_bucket_name                        = var.ate_bucket_name
       ate_bucket_project_id                  = var.ate_bucket_project_id
@@ -289,9 +290,11 @@ resource "local_file" "shared_config_workloads_auto_tfvars" {
       ate_cloudsql_region                    = var.ate_cloudsql_region
       ate_cloudsql_tier                      = var.ate_cloudsql_tier
       ate_image_repository                   = var.ate_image_repository
+      ate_ingress_allowed_spiffe_ids         = var.ate_ingress_allowed_spiffe_ids
       ate_kubernetes_namespace               = var.ate_kubernetes_namespace
       ate_service_account_name               = var.ate_service_account_name
       ate_service_account_project_id         = var.ate_service_account_project_id
+      ate_transfer_service_account_name      = var.ate_transfer_service_account_name
       ate_version                            = var.ate_version
       custom_metrics_adapter_version         = var.custom_metrics_adapter_version
       inference_gateway_kubernetes_namespace = var.inference_gateway_kubernetes_namespace

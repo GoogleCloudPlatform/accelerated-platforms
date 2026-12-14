@@ -72,8 +72,11 @@ resource "google_sql_database_instance" "ate" {
     }
 
     ip_configuration {
-      ipv4_enabled    = false
-      private_network = data.google_compute_network.cluster.id
+      # Without this, Cloud SQL allocates from any range on the connection,
+      # including the ranges reserved for other services.
+      allocated_ip_range = data.google_compute_global_address.cloudsql_ip_range.name
+      ipv4_enabled       = false
+      private_network    = data.google_compute_network.cluster.id
     }
   }
 }

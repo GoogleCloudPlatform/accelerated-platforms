@@ -110,11 +110,9 @@ jobs:
           - name: async-load-generator
             context-directory: container-images/cpu/async-load-generator
             build-contexts: primary=container-images/cpu/async-load-generator/src
-            check-only: true
           - name: async-pubsub-subscriber
             context-directory: container-images/cpu/async-pubsub-subscriber
             build-contexts: primary=container-images/cpu/async-pubsub-subscriber/src
-            check-only: true
           - name: k6-benchmark
             context-directory: container-images/cpu/k6-benchmark
             build-contexts: primary=container-images/cpu/k6-benchmark
@@ -142,15 +140,12 @@ jobs:
           - name: offline-batch-dataset-downloader
             context-directory: container-images/cpu/offline-batch-dataset-downloader
             build-contexts: primary=container-images/cpu/offline-batch-dataset-downloader/src
-            check-only: true
           - name: offline-batch-worker
             context-directory: container-images/cpu/offline-batch-worker
             build-contexts: primary=container-images/cpu/offline-batch-worker/src
-            check-only: true
           - name: diffusers-flux
             context-directory: container-images/gpu/diffusers-flux
             build-contexts: primary=container-images/gpu/diffusers-flux/src
-            check-only: true
           - name: dynamo-trtllm
             context-directory: container-images/gpu/dynamo-trtllm
             check-only: true
@@ -160,4 +155,3 @@ jobs:
           - name: max-diffusion-sdxl
             context-directory: container-images/tpu/max-diffusion-sdxl
             build-contexts: primary=container-images/tpu/max-diffusion-sdxl/src
-            check-only: true

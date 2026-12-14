@@ -24,45 +24,31 @@ resource "google_project_service" "sqladmin" {
   service            = "sqladmin.googleapis.com"
 }
 
-resource "google_project_service" "servicenetworking" {
-  disable_on_destroy = false
-  project            = local.cluster_project_id
-  service            = "servicenetworking.googleapis.com"
-}
-
 data "google_compute_network" "cluster" {
   name    = local.network_cluster_network_name
   project = local.cluster_project_id
 }
 
-resource "google_compute_global_address" "ate_sql_ip_range" {
-  depends_on = [
-    google_project_service.servicenetworking,
-  ]
+# The private services access connection and the Cloud SQL reserved range are
+# managed by the networking terraservice, because a VPC network has a single
+# servicenetworking.googleapis.com connection that is shared with other
+# workloads.
+data "google_compute_global_address" "cloudsql_ip_range" {
+  name    = local.network_cluster_private_services_access_cloudsql_range_name
+  project = local.cluster_project_id
 
-  address_type  = "INTERNAL"
-  name          = "google-managed-services-${local.network_cluster_network_name}"
-  network       = data.google_compute_network.cluster.id
-  prefix_length = 16
-  project       = local.cluster_project_id
-  purpose       = "VPC_PEERING"
-}
-
-# REMOVE_PEERING removes the VPC peering on destroy so that it does not block
-# the teardown of the cluster VPC.
-resource "google_service_networking_connection" "ate_sql_peering" {
-  deletion_policy = "REMOVE_PEERING"
-  network         = data.google_compute_network.cluster.id
-  reserved_peering_ranges = [
-    google_compute_global_address.ate_sql_ip_range.name,
-  ]
-  service = "servicenetworking.googleapis.com"
+  lifecycle {
+    precondition {
+      condition     = var.network_cluster_private_services_access_cloudsql_enabled
+      error_message = "The agent_substrate workload requires private services access for Cloud SQL. Set network_cluster_private_services_access_cloudsql_enabled to true and apply the networking terraservice first."
+    }
+  }
 }
 
 resource "google_sql_database_instance" "ate" {
   depends_on = [
+    data.google_compute_global_address.cloudsql_ip_range,
     google_project_service.sqladmin,
-    google_service_networking_connection.ate_sql_peering,
   ]
 
   database_version    = "POSTGRES_18"

@@ -25,6 +25,13 @@ explicitly.
   export TF_VAR_cluster_enable_k8s_beta_apis='["certificates.k8s.io/v1beta1/clustertrustbundles","certificates.k8s.io/v1beta1/podcertificaterequests"]'
   ```
 
+- The networking terraservice must reserve the private services access range
+  that Cloud SQL uses. Set this before applying `networking`:
+
+  ```shell
+  export TF_VAR_network_cluster_private_services_access_cloudsql_enabled="true"
+  ```
+
 - At least one bootstrap owner must be set, see
   [Bootstrap owners](#bootstrap-owners).
 
@@ -81,11 +88,13 @@ repository that hosts actor images.
   [`use-cases/agent-substrate-security-demo`](/platforms/gke/base/use-cases/agent-substrate-security-demo/README.md)
   both own the `ate-system` namespace and the `*.ate.dev` CRDs. Do not deploy
   both on the same cluster.
-- **Private services access.** This workload and the
-  [`lustre`](/platforms/gke/base/core/workloads/lustre) workload each manage a
-  `servicenetworking.googleapis.com` connection on the cluster VPC, and a VPC
-  has only one. Each one sets its own reserved range on that connection, so do
-  not deploy both on the same cluster.
+- **Private services access.** A VPC network has a single
+  `servicenetworking.googleapis.com` connection. It is managed by the
+  [`networking`](/platforms/gke/base/core/networking/private_services_access.tf)
+  terraservice, which adds a reserved range for each workload that enables one,
+  so this workload can share a cluster with the
+  [`lustre`](/platforms/gke/base/core/workloads/lustre/README.md) workload.
+  Destroy this workload before the `networking` terraservice.
 - **Namespaces and CRDs are kept on destroy.** They are updated in place so that
   a change does not delete live custom resources, and are therefore not removed
   when the terraservice is destroyed.

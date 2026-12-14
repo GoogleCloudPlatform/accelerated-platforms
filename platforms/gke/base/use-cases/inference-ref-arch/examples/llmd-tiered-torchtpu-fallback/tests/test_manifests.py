@@ -201,9 +201,7 @@ class TestTieredLlmServingManifests(unittest.TestCase):
                 # (GKE Pod Snapshots do not support CSI volumes), while non-snapshot
                 # pods use Secret Manager CSI (no hardcoded HF token).
                 volumes = {v["name"]: v for v in tmpl["spec"].get("volumes", [])}
-                volume_mounts = {
-                    m["name"] for m in container.get("volumeMounts", [])
-                }
+                volume_mounts = {m["name"] for m in container.get("volumeMounts", [])}
                 if labels.get("llm-d.ai/pod-snapshot") == "enabled":
                     self.assertNotIn("hf-token-csi", volumes)
                     self.assertNotIn("hf-token-csi", volume_mounts)

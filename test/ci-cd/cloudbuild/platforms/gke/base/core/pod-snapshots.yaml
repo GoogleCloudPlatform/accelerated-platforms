@@ -102,7 +102,7 @@ steps:
           echo "ERROR: Expected addonsConfig.podSnapshotConfig.enabled=True, got '${enabled}'"
           exit 1
         fi
-        export KUBECONFIG="${ACP_PLATFORM_BASE_DIR}/kubernetes/kubeconfig/${cluster_project_id}-${cluster_name}"
+        export KUBECONFIG="$${ACP_PLATFORM_BASE_DIR}/kubernetes/kubeconfig/${cluster_project_id}-${cluster_name}"
         kubectl wait --for=condition=Established --timeout=120s \
           crd/podsnapshots.podsnapshot.gke.io \
           crd/podsnapshotpolicies.podsnapshot.gke.io \

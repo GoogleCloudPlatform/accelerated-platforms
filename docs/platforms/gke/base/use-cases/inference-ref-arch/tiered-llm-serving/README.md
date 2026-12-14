@@ -107,7 +107,7 @@ flowchart TD
   `deploy-standard.sh`.
 
   ```shell
-  export TF_VAR_cluster_addons_pod_snapshot_enabled="true"
+  export TF_VAR_cluster_addons_pod_snapshots_enabled="true"
   ```
 
 - Accept the license terms on Hugging Face for your chosen `REASONING_MODEL` and

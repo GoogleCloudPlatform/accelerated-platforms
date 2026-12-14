@@ -28,7 +28,7 @@ export ACP_REPO_DIR="$(realpath "${MY_PATH}/../../../../../../../")"
 export ACP_PLATFORM_BASE_DIR="${ACP_REPO_DIR}/platforms/gke/base"
 export ACP_PLATFORM_USE_CASE_DIR="${ACP_PLATFORM_BASE_DIR}/use-cases/inference-ref-arch"
 export TF_PLUGIN_CACHE_DIR="${ACP_REPO_DIR}/.terraform.d/plugin-cache"
-export TF_VAR_cluster_addons_pod_snapshot_enabled="true"
+export TF_VAR_cluster_addons_pod_snapshots_enabled="true"
 
 # 1. Deploy Inference Reference Architecture (GKE Autopilot)
 "${ACP_PLATFORM_USE_CASE_DIR}/terraform/deploy-ap.sh"

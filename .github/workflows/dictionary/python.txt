@@ -134,6 +134,7 @@ sampwidth
 scikit
 sentencepiece
 setdefaulttimeout
+settimeout
 shutil
 sitecustomize
 spacy
@@ -148,6 +149,7 @@ unittests
 urllib
 urlopen
 urlretrieve
+urlsplit
 uvicorn
 venv
 wakeup

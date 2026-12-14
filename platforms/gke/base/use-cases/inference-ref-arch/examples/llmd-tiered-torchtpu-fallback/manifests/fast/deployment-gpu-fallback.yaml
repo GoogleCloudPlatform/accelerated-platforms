@@ -54,7 +54,6 @@ spec:
             - -c
             - |
               set -euo pipefail
-              export HF_TOKEN="$(cat /var/secrets/hf-token/HF_TOKEN 2>/dev/null || true)"
               python3 -c "import runai_model_streamer" 2>/dev/null || pip install --no-cache-dir "runai-model-streamer[gcs]==0.17.1"
               vllm serve "gs://${MODEL_BUCKET_NAME}/${FAST_MODEL,,}" \
                 --served-model-name="${FAST_MODEL}" \
@@ -126,18 +125,11 @@ spec:
             timeoutSeconds: 5
             failureThreshold: 30
           volumeMounts:
-            - name: hf-token-csi
-              mountPath: /var/secrets/hf-token
-              readOnly: true
             - name: dev-shm
               mountPath: /dev/shm
       volumes:
-        - name: hf-token-csi
-          csi:
-            driver: secrets-store-gke.csi.k8s.io
-            readOnly: true
-            volumeAttributes:
-              secretProviderClass: hf-token-spc
+        # GKE Pod Snapshots do not support CSI volumes on checkpointed Pods;
+        # weights stream directly from GCS via runai_streamer.
         - name: dev-shm
           emptyDir:
             medium: Memory

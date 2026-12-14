@@ -197,15 +197,29 @@ class TestTieredLlmServingManifests(unittest.TestCase):
                     self.assertEqual(http_get.get("path"), "/health")
                     self.assertEqual(http_get.get("port"), 8000)
 
-                # Verify Secret Manager CSI usage (no hardcoded HF token).
+                # Verify CSI volumes are NOT mounted on Pod-Snapshot-enabled pods
+                # (GKE Pod Snapshots do not support CSI volumes), while non-snapshot
+                # pods use Secret Manager CSI (no hardcoded HF token).
                 volumes = {v["name"]: v for v in tmpl["spec"].get("volumes", [])}
-                self.assertIn("hf-token-csi", volumes)
-                self.assertEqual(
-                    volumes["hf-token-csi"]["csi"]["volumeAttributes"][
-                        "secretProviderClass"
-                    ],
-                    "hf-token-spc",
-                )
+                volume_mounts = {
+                    m["name"] for m in container.get("volumeMounts", [])
+                }
+                if labels.get("llm-d.ai/pod-snapshot") == "enabled":
+                    self.assertNotIn("hf-token-csi", volumes)
+                    self.assertNotIn("hf-token-csi", volume_mounts)
+                    self.assertFalse(
+                        any("csi" in v for v in volumes.values()),
+                        f"Pod-Snapshot-enabled workload {name} must not mount CSI volumes",
+                    )
+                else:
+                    self.assertIn("hf-token-csi", volumes)
+                    self.assertIn("hf-token-csi", volume_mounts)
+                    self.assertEqual(
+                        volumes["hf-token-csi"]["csi"]["volumeAttributes"][
+                            "secretProviderClass"
+                        ],
+                        "hf-token-spc",
+                    )
 
         self.assertEqual(
             set(inference_pools.keys()),
@@ -369,6 +383,10 @@ class TestTieredLlmServingManifests(unittest.TestCase):
         )
         self.assertEqual(agent_storage["apiVersion"], "podsnapshot.gke.io/v1")
         self.assertEqual(agent_storage["kind"], "PodSnapshotStorageConfig")
+        self.assertEqual(
+            agent_storage["spec"]["snapshotStorageConfig"]["gcs"].get("tokenSource"),
+            "federatedP4SA",
+        )
         self.assertEqual(agent_policy["apiVersion"], "podsnapshot.gke.io/v1")
         self.assertEqual(agent_policy["kind"], "PodSnapshotPolicy")
         self.assertEqual(

@@ -95,6 +95,9 @@ resource "google_storage_bucket_iam_member" "gke_agent_vllm_snapshots" {
   role   = "roles/storage.objectAdmin"
 }
 
+# Agent Substrate PodSnapshotStorageConfig uses tokenSource: federatedP4SA, so
+# the GKE service agent handles snapshot storage operations without granting
+# bucket IAM to any workload KSA in var.agent_substrate_namespace.
 resource "google_storage_bucket_iam_member" "gke_agent_agent_snapshots" {
   bucket = google_storage_bucket.agent_snapshots.name
   member = "serviceAccount:service-${data.google_project.cluster.number}@container-engine-robot.iam.gserviceaccount.com"

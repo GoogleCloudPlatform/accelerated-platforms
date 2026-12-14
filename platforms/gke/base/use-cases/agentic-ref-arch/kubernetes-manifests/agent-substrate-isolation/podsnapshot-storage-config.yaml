@@ -22,3 +22,7 @@ spec:
   snapshotStorageConfig:
     gcs:
       bucket: PROJECT_ID-agent-substrate-snapshots
+      # Use federatedP4SA so the GKE Project Service Agent mints downscoped
+      # tokens on demand while the sandboxed pod keeps
+      # automountServiceAccountToken: false and no Workload Identity IAM.
+      tokenSource: federatedP4SA

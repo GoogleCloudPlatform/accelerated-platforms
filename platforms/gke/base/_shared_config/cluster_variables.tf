@@ -57,9 +57,9 @@ variable "cluster_addons_agent_sandbox_enabled" {
   type        = bool
 }
 
-variable "cluster_addons_pod_snapshot_enabled" {
+variable "cluster_addons_pod_snapshots_enabled" {
   default     = false
-  description = "Enable the GKE Pod Snapshots add-on (https://cloud.google.com/kubernetes-engine/docs/concepts/pod-snapshots)"
+  description = "Enable the Pod Snapshots add-on (https://docs.cloud.google.com/kubernetes-engine/docs/how-to/pod-snapshots-prepare). Setting this back to false on an existing cluster does not disable the add-on in place because the dynamic block is omitted when false."
   type        = bool
 }
 

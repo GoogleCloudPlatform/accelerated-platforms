@@ -69,7 +69,7 @@ resource "google_container_cluster" "cluster" {
     }
 
     dynamic "pod_snapshot_config" {
-      for_each = var.cluster_addons_pod_snapshot_enabled ? ["pod_snapshot_config"] : []
+      for_each = var.cluster_addons_pod_snapshots_enabled ? ["pod_snapshot_config"] : []
       content {
         enabled = true
       }

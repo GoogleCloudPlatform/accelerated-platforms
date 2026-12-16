@@ -282,6 +282,7 @@ resource "local_file" "shared_config_workloads_auto_tfvars" {
 
   content = provider::terraform::encode_tfvars(
     {
+      ate_actor_image_repositories           = var.ate_actor_image_repositories
       ate_authz_bootstrap_owners             = var.ate_authz_bootstrap_owners
       ate_bucket_location                    = var.ate_bucket_location
       ate_bucket_name                        = var.ate_bucket_name

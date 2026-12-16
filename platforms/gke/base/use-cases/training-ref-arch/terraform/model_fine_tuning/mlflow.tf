@@ -22,16 +22,23 @@ locals {
   # The hosts that the MLflow tracking server answers requests for: port forwarding to the
   # service, the service from inside the cluster and the endpoint of the gateway
   mlflow_allowed_hosts = [
+    "localhost",
     "localhost:*",
+    "127.0.0.1",
     "127.0.0.1:*",
+    "[::1]:*",
     "${local.mlflow_endpoint.service_name}:${local.mlflow_endpoint.port}",
     "${local.mlflow_endpoint.service_name}.${local.mft_kubernetes_namespace}:${local.mlflow_endpoint.port}",
     "${local.mlflow_endpoint.service_name}.${local.mft_kubernetes_namespace}.svc:${local.mlflow_endpoint.port}",
     "${local.mlflow_endpoint.service_name}.${local.mft_kubernetes_namespace}.svc.cluster.local:${local.mlflow_endpoint.port}",
     local.mlflow_endpoint.host,
+    "${local.mlflow_endpoint.host}:443",
   ]
   mlflow_endpoint = local.mft_endpoints["mlflow-tracking"]
-  mlflow_version  = "3.18.0"
+  # Pinned here to match the mlflow==3.18.0 client in
+  # container-images/cpu/mft-fine-tuning/pytorch/src/requirements.txt (versioned
+  # separately from core/workloads/mlflow and var.mlflow_version).
+  mlflow_version = "3.18.0"
 }
 
 resource "local_file" "mlflow_manifest" {

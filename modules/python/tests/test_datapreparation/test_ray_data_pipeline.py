@@ -18,6 +18,7 @@ import sys
 import unittest
 from unittest.mock import MagicMock, patch
 
+import pyarrow
 from src.datapreparation.qa_generator import DATASET_COLUMNS, QA_COLUMNS, SPLITS
 from src.datapreparation.ray_data_pipeline import (
     CATALOG_COLUMNS,
@@ -29,13 +30,6 @@ from src.datapreparation.ray_data_pipeline import (
     select_products,
     write_dataset_split,
 )
-
-try:
-    import pyarrow
-
-    HAS_PYARROW = True
-except ImportError:
-    HAS_PYARROW = False
 
 
 def _catalog(rows):
@@ -54,7 +48,6 @@ def _products(rows):
     )
 
 
-@unittest.skipUnless(HAS_PYARROW, "pyarrow is not installed")
 class TestBatchFunctions(unittest.TestCase):
     """Unit tests covering the functions that transform PyArrow batches."""
 

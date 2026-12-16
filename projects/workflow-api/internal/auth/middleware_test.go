@@ -820,3 +820,150 @@ func TestRequireES256SignatureLength(t *testing.T) {
 		})
 	}
 }
+
+func TestMiddlewareEmailAllowList(t *testing.T) {
+	ks := newTestKeySet(t)
+	exp := time.Now().Add(10 * time.Minute).Unix()
+
+	oidcToken := func(claims map[string]any) string {
+		base := map[string]any{
+			"iss": "https://accounts.google.com",
+			"sub": "subject-1",
+			"aud": testClientID,
+			"exp": exp,
+		}
+		for k, v := range claims {
+			base[k] = v
+		}
+		return ks.signRS256(t, base)
+	}
+
+	serviceAccount := oidcToken(map[string]any{
+		"email":          "batch@project.iam.gserviceaccount.com",
+		"email_verified": true,
+	})
+	unverifiedServiceAccount := oidcToken(map[string]any{
+		"email":          "batch@project.iam.gserviceaccount.com",
+		"email_verified": false,
+	})
+	otherServiceAccount := oidcToken(map[string]any{
+		"email":          "other@project.iam.gserviceaccount.com",
+		"email_verified": true,
+	})
+	domainUser := oidcToken(map[string]any{
+		"email":          "alice@example.com",
+		"email_verified": true,
+		"hd":             "example.com",
+	})
+	noEmail := oidcToken(nil)
+	iapServiceAccount := ks.signES256(t, map[string]any{
+		"iss":   "https://cloud.google.com/iap",
+		"sub":   "accounts.google.com:998877",
+		"aud":   testIAPAudience,
+		"exp":   exp,
+		"email": "batch@project.iam.gserviceaccount.com",
+	})
+	iapOtherServiceAccount := ks.signES256(t, map[string]any{
+		"iss":   "https://cloud.google.com/iap",
+		"sub":   "accounts.google.com:112233",
+		"aud":   testIAPAudience,
+		"exp":   exp,
+		"email": "other@project.iam.gserviceaccount.com",
+	})
+
+	allowList := []string{" Batch@Project.iam.gserviceaccount.com ", ""}
+
+	tests := []struct {
+		name       string
+		opts       Options
+		headers    map[string]string
+		wantStatus int
+	}{
+		{
+			name:       "bearer_allow_listed_email",
+			opts:       Options{GoogleClientID: testClientID, AllowedEmails: allowList},
+			headers:    map[string]string{"Authorization": "Bearer " + serviceAccount},
+			wantStatus: http.StatusOK,
+		},
+		{
+			name:       "bearer_allow_listed_email_without_hosted_domain_when_domain_is_set",
+			opts:       Options{GoogleClientID: testClientID, AllowedDomain: "example.com", AllowedEmails: allowList},
+			headers:    map[string]string{"Authorization": "Bearer " + serviceAccount},
+			wantStatus: http.StatusOK,
+		},
+		{
+			name:       "bearer_domain_user_not_in_allow_list_when_domain_is_set",
+			opts:       Options{GoogleClientID: testClientID, AllowedDomain: "example.com", AllowedEmails: allowList},
+			headers:    map[string]string{"Authorization": "Bearer " + domainUser},
+			wantStatus: http.StatusOK,
+		},
+		{
+			name:       "iap_allow_listed_email_without_email_verified_claim",
+			opts:       Options{IAPAudience: testIAPAudience, AllowedEmails: allowList},
+			headers:    map[string]string{IAPAssertionHeader: iapServiceAccount},
+			wantStatus: http.StatusOK,
+		},
+		{
+			name:       "empty_allow_list_entries_do_not_restrict",
+			opts:       Options{GoogleClientID: testClientID, AllowedEmails: []string{"", "  "}},
+			headers:    map[string]string{"Authorization": "Bearer " + noEmail},
+			wantStatus: http.StatusOK,
+		},
+		{
+			name:       "bearer_email_not_in_allow_list",
+			opts:       Options{GoogleClientID: testClientID, AllowedEmails: allowList},
+			headers:    map[string]string{"Authorization": "Bearer " + otherServiceAccount},
+			wantStatus: http.StatusForbidden,
+		},
+		{
+			name:       "bearer_domain_user_not_in_allow_list_without_domain",
+			opts:       Options{GoogleClientID: testClientID, AllowedEmails: allowList},
+			headers:    map[string]string{"Authorization": "Bearer " + domainUser},
+			wantStatus: http.StatusForbidden,
+		},
+		{
+			name:       "bearer_allow_listed_email_not_verified",
+			opts:       Options{GoogleClientID: testClientID, AllowedEmails: allowList},
+			headers:    map[string]string{"Authorization": "Bearer " + unverifiedServiceAccount},
+			wantStatus: http.StatusForbidden,
+		},
+		{
+			name:       "bearer_token_without_email",
+			opts:       Options{GoogleClientID: testClientID, AllowedEmails: allowList},
+			headers:    map[string]string{"Authorization": "Bearer " + noEmail},
+			wantStatus: http.StatusForbidden,
+		},
+		{
+			name:       "bearer_other_email_and_other_domain",
+			opts:       Options{GoogleClientID: testClientID, AllowedDomain: "corp.example.com", AllowedEmails: allowList},
+			headers:    map[string]string{"Authorization": "Bearer " + domainUser},
+			wantStatus: http.StatusForbidden,
+		},
+		{
+			name:       "iap_email_not_in_allow_list",
+			opts:       Options{IAPAudience: testIAPAudience, AllowedEmails: allowList},
+			headers:    map[string]string{IAPAssertionHeader: iapOtherServiceAccount},
+			wantStatus: http.StatusForbidden,
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			opts := tc.opts
+			opts.HTTPClient = ks.httpClient
+			opts.Logger = log.New(io.Discard, "", 0)
+			r := newProtectedTestRouter(t, opts)
+
+			req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/protected", nil)
+			for k, v := range tc.headers {
+				req.Header.Set(k, v)
+			}
+			rec := httptest.NewRecorder()
+			r.ServeHTTP(rec, req)
+
+			if rec.Code != tc.wantStatus {
+				t.Errorf("GET /protected status = %d, want %d; body = %s", rec.Code, tc.wantStatus, rec.Body.String())
+			}
+		})
+	}
+}

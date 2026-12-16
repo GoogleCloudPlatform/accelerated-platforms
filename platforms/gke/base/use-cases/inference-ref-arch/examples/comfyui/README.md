@@ -337,16 +337,25 @@ All `/api/v1/*` routes enforce cryptographic JWT authentication at the
 an Identity-Aware Proxy (IAP) signed-header audience
 (`X-Goog-IAP-JWT-Assertion`) via the `workflow-api-iap-config` `ConfigMap`. For
 standalone deployments outside GKE Gateway + IAP, set `GOOGLE_CLIENT_ID` (and
-optionally `ALLOWED_AUTH_DOMAIN`) to validate Google OIDC Bearer ID tokens
-directly.
+optionally `ALLOWED_AUTH_DOMAIN` and `ALLOWED_AUTH_EMAILS`) to validate Google
+OIDC Bearer ID tokens directly.
+
+To restrict who can call the Workflow API, set one or both of these. A caller is
+authorized when it matches at least one of them. They apply to IAP assertions
+and to Bearer ID tokens.
+
+- `ALLOWED_AUTH_DOMAIN` (Terraform: `workflow_api_allowed_auth_domain`): one
+  Google Workspace domain, matched against the `hd` claim.
+- `ALLOWED_AUTH_EMAILS` (Terraform: `workflow_api_allowed_auth_emails`): a
+  comma-separated list of email addresses, for example service accounts. For
+  Bearer ID tokens, the email must be verified (`email_verified`).
 
 > [!WARNING]  
-> When `GOOGLE_CLIENT_ID` is set without `ALLOWED_AUTH_DOMAIN`, the Workflow API
-> accepts any Google-signed ID token issued for that audience. This includes
-> tokens for any Google Account and any service account that can request a token
-> for that audience. Set `ALLOWED_AUTH_DOMAIN` to restrict access to one Google
-> Workspace domain. Service account tokens have no `hd` claim, so they are
-> rejected when `ALLOWED_AUTH_DOMAIN` is set.
+> When `GOOGLE_CLIENT_ID` is set without `ALLOWED_AUTH_DOMAIN` or
+> `ALLOWED_AUTH_EMAILS`, the Workflow API accepts any Google-signed ID token
+> issued for that audience. This includes tokens for any Google Account and any
+> service account that can request a token for that audience. Service account
+> tokens have no `hd` claim, so add service accounts to `ALLOWED_AUTH_EMAILS`.
 
 - Deploy Workflow API resources:
 

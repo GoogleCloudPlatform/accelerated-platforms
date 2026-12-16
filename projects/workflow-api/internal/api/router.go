@@ -62,6 +62,7 @@ func SetupRouterWithOptions(ctx context.Context, cfg *config.Config, comfyClient
 		IAPAudience:     cfg.IAPAudience,
 		IAPAudienceFile: cfg.IAPAudienceFile,
 		AllowedDomain:   cfg.AllowedAuthDomain,
+		AllowedEmails:   cfg.AllowedAuthEmails,
 		HTTPClient:      opts.AuthHTTPClient,
 		Logger:          opts.AuthLogger,
 	})

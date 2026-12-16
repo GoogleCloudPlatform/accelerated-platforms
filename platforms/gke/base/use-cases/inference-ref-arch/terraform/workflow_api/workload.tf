@@ -42,6 +42,7 @@ resource "local_file" "workload" {
     "${path.module}/templates/workflow-api-deployment.tftpl.yaml",
     {
       allowed_auth_domain  = var.workflow_api_allowed_auth_domain
+      allowed_auth_emails  = join(",", var.workflow_api_allowed_auth_emails)
       comfyui_service_name = local.comfyui_service_name
       deployment_name      = local.deployment_name
       google_client_id     = var.workflow_api_google_client_id

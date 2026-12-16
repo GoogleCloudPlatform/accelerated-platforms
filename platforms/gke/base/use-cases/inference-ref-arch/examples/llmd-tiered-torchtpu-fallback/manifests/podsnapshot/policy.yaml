@@ -1,0 +1,35 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+---
+# Checkpoints GPU fallback vLLM pods once weights are loaded into VRAM and CUDA
+# graphs are captured (/proc/gvisor/checkpoint). Subsequent fallback replicas
+# restore from the snapshot instead of cold-starting during TPU stockouts.
+apiVersion: podsnapshot.gke.io/v1
+kind: PodSnapshotPolicy
+metadata:
+  name: vllm-gpu-fallback-snapshot-policy
+  namespace: replaced-by-kustomize
+  labels:
+    app.kubernetes.io/part-of: llmd-tiered-torchtpu-fallback
+spec:
+  selector:
+    matchLabels:
+      llm-d.ai/role: decode
+      llm-d.ai/accelerator: gpu
+      llm-d.ai/pod-snapshot: enabled
+  storageConfigName: vllm-serving-pod-snapshots
+  triggerConfig:
+    type: workload
+    postCheckpoint: resume
+  snapshotScope: whole-pod

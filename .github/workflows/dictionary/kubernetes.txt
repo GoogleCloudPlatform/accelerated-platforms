@@ -30,6 +30,7 @@ kubebuilder
 kubeconfig
 kubeconfigs
 kubelet
+kustomizations
 kustomizeconfig
 limitranges
 maxpods
@@ -39,6 +40,7 @@ mutatingwebhookconfigurations
 nameprefix
 noexec
 notin
+pdbs
 peerauthentication
 persistentvolume
 persistentvolumeclaim

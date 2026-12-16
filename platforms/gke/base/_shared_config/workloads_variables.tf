@@ -29,6 +29,17 @@ locals {
   manifests_directory_root = "${path.module}/../../../kubernetes/manifests"
 }
 
+variable "ate_actor_image_repositories" {
+  default     = []
+  description = "Artifact Registry repositories that host Agent Substrate actor images. atelet pulls actor images as its own Workload Identity principal, and is granted roles/artifactregistry.reader on each of these repositories only. project_id defaults to the cluster project."
+  nullable    = false
+  type = list(object({
+    location   = string
+    project_id = optional(string)
+    repository = string
+  }))
+}
+
 variable "ate_authz_bootstrap_owners" {
   default     = []
   description = "Principal IDs that are always global owners of the Agent Substrate API (ate-api-server --authz-bootstrap-owners). At least one is required to deploy the agent_substrate workload, for example 'system:serviceaccount:ate-system:ate-client' for development."

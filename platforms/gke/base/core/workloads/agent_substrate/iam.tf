@@ -18,6 +18,16 @@ data "google_project" "cluster" {
 
 locals {
   ate_api_server_wi_member = "serviceAccount:${data.google_project.cluster.project_id}.svc.id.goog[${var.ate_kubernetes_namespace}/ate-api-server]"
+  atelet_wi_principal      = "principal://iam.googleapis.com/projects/${data.google_project.cluster.number}/locations/global/workloadIdentityPools/${data.google_project.cluster.project_id}.svc.id.goog/subject/ns/${var.ate_kubernetes_namespace}/sa/atelet"
+
+  ate_actor_image_repositories = {
+    for repository in var.ate_actor_image_repositories :
+    "${coalesce(repository.project_id, local.cluster_project_id)}/${repository.location}/${repository.repository}" => {
+      location   = repository.location
+      project_id = coalesce(repository.project_id, local.cluster_project_id)
+      repository = repository.repository
+    }
+  }
 }
 
 resource "google_project_service" "iamcredentials" {
@@ -109,4 +119,17 @@ resource "google_storage_bucket_iam_member" "ate_transfer_bucket_viewer" {
   bucket = data.google_storage_bucket.ate.name
   member = data.google_service_account.ate_transfer.member
   role   = "roles/storage.bucketViewer"
+}
+
+# atelet pulls actor images as its own Workload Identity principal: the kubelet
+# credential provider plugin runs inside the atelet pod. The role is granted on
+# each actor image repository, never on the project.
+resource "google_artifact_registry_repository_iam_member" "atelet_actor_image_reader" {
+  for_each = local.ate_actor_image_repositories
+
+  location   = each.value.location
+  member     = local.atelet_wi_principal
+  project    = each.value.project_id
+  repository = each.value.repository
+  role       = "roles/artifactregistry.reader"
 }

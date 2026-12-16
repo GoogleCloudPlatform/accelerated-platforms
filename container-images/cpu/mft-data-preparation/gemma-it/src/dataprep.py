@@ -79,18 +79,17 @@ def data_prep():
     ray_runtime_env = {
         # Ship the local module to the Ray workers
         "py_modules": ["./datapreparation"],
-        # The Ray cluster image doesn't contain these packages in these versions:
-        # its pyarrow, for example, is 23.0.1, which is older than datasets
-        # accepts. The Ray workers therefore install them when the job starts, as
-        # for the data processing. Remove the list when the Ray cluster runs an
-        # image that contains them.
-        # pyarrow is the lowest version that datasets accepts. The driver of the
-        # job runs with the pyarrow of the Ray cluster image, and the tasks can't
-        # read what the driver sends them when their version differs more.
+        # The Ray cluster image doesn't contain these packages. The Ray workers
+        # therefore install them when the job starts, as for the data
+        # processing. Remove the list when the Ray cluster runs an image that
+        # contains them.
+        # Don't add pyarrow to the list. The driver of the job runs with the
+        # pyarrow of the Ray cluster image (25.0.1 in rayproject/ray:2.61.0,
+        # which datasets accepts), and the tasks can't read what the driver
+        # sends them when their pyarrow version differs.
         "pip": [
             "datasets==5.2.0",
             "gcsfs==2026.10.1",
-            "pyarrow==24.0.0",
         ],
         "env_vars": {"PIP_NO_CACHE_DIR": "1", "PIP_DISABLE_PIP_VERSION_CHECK": "1"},
     }

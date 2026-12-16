@@ -64,3 +64,10 @@ resource "google_project_service" "build_serviceusage_googleapis_com" {
   project                    = data.google_project.build.project_id
   service                    = "serviceusage.googleapis.com"
 }
+
+resource "google_project_service" "build_sqladmin_googleapis_com" {
+  disable_dependent_services = false
+  disable_on_destroy         = false
+  project                    = data.google_project.build.project_id
+  service                    = "sqladmin.googleapis.com"
+}

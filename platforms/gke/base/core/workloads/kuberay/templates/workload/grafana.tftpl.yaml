@@ -1,0 +1,243 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#      http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  labels:
+    app.kubernetes.io/component: monitoring
+    app.kubernetes.io/name: kuberay-grafana
+  name: kuberay-grafana-config
+  namespace: replaced-by-kustomize
+data:
+  grafana.ini: |
+    [analytics]
+    check_for_updates = false
+    reporting_enabled = false
+
+    [auth]
+    disable_login_form = true
+
+    [auth.anonymous]
+    enabled = true
+    org_role = Viewer
+
+    [dashboards]
+    default_home_dashboard_path = /etc/grafana/dashboards/ray/default_grafana_dashboard.json
+
+    [security]
+    allow_embedding = true
+    disable_initial_admin_creation = true
+
+    [server]
+    root_url = %(protocol)s://%(domain)s:%(http_port)s/grafana/
+    serve_from_sub_path = true
+
+    [users]
+    default_theme = light
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  labels:
+    app.kubernetes.io/component: monitoring
+    app.kubernetes.io/name: kuberay-grafana
+  name: kuberay-grafana-provisioning
+  namespace: replaced-by-kustomize
+data:
+  datasources.yaml: |
+    apiVersion: 1
+    datasources:
+      - name: Prometheus
+        uid: prometheus
+        type: prometheus
+        access: proxy
+        url: http://kuberay-gmp-frontend.${namespace}.svc.cluster.local:9090
+        isDefault: true
+        editable: false
+  dashboards.yaml: |
+    apiVersion: 1
+    providers:
+      - name: Ray
+        orgId: 1
+        folder: Ray
+        type: file
+        disableDeletion: false
+        editable: true
+        options:
+          path: /etc/grafana/dashboards/ray
+          foldersFromFilesStructure: false
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  labels:
+    app.kubernetes.io/component: monitoring
+    app.kubernetes.io/name: kuberay-grafana
+  name: kuberay-grafana
+  namespace: replaced-by-kustomize
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: kuberay-grafana
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/component: monitoring
+        app.kubernetes.io/name: kuberay-grafana
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        fsGroup: 472
+        runAsGroup: 472
+        runAsNonRoot: true
+        runAsUser: 472
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: grafana
+          image: grafana/grafana:${grafana_version}
+          ports:
+            - containerPort: 3000
+              name: http
+              protocol: TCP
+          livenessProbe:
+            httpGet:
+              path: /grafana/api/health
+              port: http
+            initialDelaySeconds: 30
+            periodSeconds: 15
+          readinessProbe:
+            httpGet:
+              path: /grafana/api/health
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          resources:
+            limits:
+              cpu: 500m
+              memory: 512Mi
+            requests:
+              cpu: 100m
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+          volumeMounts:
+            - mountPath: /etc/grafana/grafana.ini
+              name: grafana-config
+              subPath: grafana.ini
+              readOnly: true
+            - mountPath: /etc/grafana/provisioning/datasources/datasources.yaml
+              name: grafana-provisioning
+              subPath: datasources.yaml
+              readOnly: true
+            - mountPath: /etc/grafana/provisioning/dashboards/dashboards.yaml
+              name: grafana-provisioning
+              subPath: dashboards.yaml
+              readOnly: true
+            - mountPath: /etc/grafana/dashboards/ray/default_grafana_dashboard.json
+              name: ray-dashboard-default
+              subPath: default_grafana_dashboard.json
+              readOnly: true
+            - mountPath: /etc/grafana/dashboards/ray/data_grafana_dashboard.json
+              name: ray-dashboard-data
+              subPath: data_grafana_dashboard.json
+              readOnly: true
+            - mountPath: /etc/grafana/dashboards/ray/data_llm_grafana_dashboard.json
+              name: ray-dashboard-data-llm
+              subPath: data_llm_grafana_dashboard.json
+              readOnly: true
+            - mountPath: /etc/grafana/dashboards/ray/serve_grafana_dashboard.json
+              name: ray-dashboard-serve
+              subPath: serve_grafana_dashboard.json
+              readOnly: true
+            - mountPath: /etc/grafana/dashboards/ray/serve_deployment_grafana_dashboard.json
+              name: ray-dashboard-serve-deployment
+              subPath: serve_deployment_grafana_dashboard.json
+              readOnly: true
+            - mountPath: /etc/grafana/dashboards/ray/serve_llm_grafana_dashboard.json
+              name: ray-dashboard-serve-llm
+              subPath: serve_llm_grafana_dashboard.json
+              readOnly: true
+            - mountPath: /etc/grafana/dashboards/ray/serve_llm_sglang_grafana_dashboard.json
+              name: ray-dashboard-serve-llm-sglang
+              subPath: serve_llm_sglang_grafana_dashboard.json
+              readOnly: true
+            - mountPath: /etc/grafana/dashboards/ray/train_grafana_dashboard.json
+              name: ray-dashboard-train
+              subPath: train_grafana_dashboard.json
+              readOnly: true
+            - mountPath: /var/lib/grafana
+              name: grafana-storage
+            - mountPath: /tmp
+              name: grafana-tmp
+      volumes:
+        - name: grafana-config
+          configMap:
+            name: kuberay-grafana-config
+        - name: grafana-provisioning
+          configMap:
+            name: kuberay-grafana-provisioning
+        - name: ray-dashboard-default
+          configMap:
+            name: kuberay-grafana-dashboard-default
+        - name: ray-dashboard-data
+          configMap:
+            name: kuberay-grafana-dashboard-data
+        - name: ray-dashboard-data-llm
+          configMap:
+            name: kuberay-grafana-dashboard-data-llm
+        - name: ray-dashboard-serve
+          configMap:
+            name: kuberay-grafana-dashboard-serve
+        - name: ray-dashboard-serve-deployment
+          configMap:
+            name: kuberay-grafana-dashboard-serve-deployment
+        - name: ray-dashboard-serve-llm
+          configMap:
+            name: kuberay-grafana-dashboard-serve-llm
+        - name: ray-dashboard-serve-llm-sglang
+          configMap:
+            name: kuberay-grafana-dashboard-serve-llm-sglang
+        - name: ray-dashboard-train
+          configMap:
+            name: kuberay-grafana-dashboard-train
+        - name: grafana-storage
+          emptyDir: {}
+        - name: grafana-tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  labels:
+    app.kubernetes.io/component: monitoring
+    app.kubernetes.io/name: kuberay-grafana
+  name: kuberay-grafana
+  namespace: replaced-by-kustomize
+spec:
+  ports:
+    - name: http
+      port: 80
+      protocol: TCP
+      targetPort: http
+  selector:
+    app.kubernetes.io/name: kuberay-grafana
+  type: ClusterIP

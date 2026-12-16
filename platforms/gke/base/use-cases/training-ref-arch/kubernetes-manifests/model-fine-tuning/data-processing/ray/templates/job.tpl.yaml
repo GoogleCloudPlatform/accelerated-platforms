@@ -54,6 +54,10 @@ spec:
             - "python"
             - "preprocessing_finetuning.py"
           env:
+            # Ray 2.61+ defaults RAY_AUTH_MODE to token on the job submission
+            # client; match the RayCluster, which runs with auth disabled.
+            - name: "RAY_AUTH_MODE"
+              value: "disabled"
             - name: "RAY_CLUSTER_HOST"
               value: local
           resources:

@@ -407,7 +407,7 @@ else
   APP_DIGEST="$(gcloud artifacts docker images describe "${CANDIDATE_IMAGE}" --project "${PROJECT_ID}" --format='value(image_summary.digest)' 2>/dev/null || true)"
   if [[ -z "${APP_DIGEST}" ]]; then
     step "Building Google ADK container image (${CANDIDATE_IMAGE}) via Cloud Build"
-    gcloud builds submit "${APP_DIR}" --project "${PROJECT_ID}" --tag "${CANDIDATE_IMAGE}" --quiet
+    gcloud builds submit "${APP_DIR}" --project "${PROJECT_ID}" --config "${APP_DIR}/cloudbuild.yaml" --substitutions "_DESTINATION=${CANDIDATE_IMAGE}" --quiet
     APP_DIGEST="$(gcloud artifacts docker images describe "${CANDIDATE_IMAGE}" --project "${PROJECT_ID}" --format='value(image_summary.digest)')"
     assert_sha256_digest "${CANDIDATE_IMAGE}" "${APP_DIGEST}"
     ok "Built immutable Google ADK image (${CANDIDATE_IMAGE}@${APP_DIGEST})"

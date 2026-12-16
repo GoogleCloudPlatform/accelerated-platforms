@@ -20,15 +20,21 @@
 # kubernetes-sigs/agent-sandbox Python runtime image while preserving non-root
 # execution (UID 1000).
 
-FROM registry.k8s.io/agent-sandbox/python-runtime-sandbox:v0.5.6@sha256:147a6a7f3b382683a065e4519b22088e75472317ce861d57031537a758836ab5
+FROM registry.k8s.io/agent-sandbox/python-runtime-sandbox:v0.5.6@sha256:147a6a7f3b382683a065e4519b22088e75472317ce861d57031537a758836ab5 AS builder
+
+USER root
+COPY requirements.txt /tmp/requirements.txt
+RUN --mount=type=cache,target=/root/.cache/pip \
+    pip download --require-hashes --only-binary=:all: --dest /tmp/wheels -r /tmp/requirements.txt
+
+FROM registry.k8s.io/agent-sandbox/python-runtime-sandbox:v0.5.6@sha256:147a6a7f3b382683a065e4519b22088e75472317ce861d57031537a758836ab5 AS runtime
 
 ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONUNBUFFERED=1
 
 USER root
-COPY requirements.txt /tmp/requirements.txt
-RUN pip install --no-cache-dir --require-hashes --only-binary=:all: --root-user-action=ignore -r /tmp/requirements.txt \
-    && rm -f /tmp/requirements.txt
-COPY gateway.py gemini_agent.py egress_agent.py partner_api.py /app-src/
-RUN chmod 0644 /app-src/*.py
+RUN --mount=type=bind,from=builder,source=/tmp/wheels,target=/tmp/wheels \
+    --mount=type=bind,source=requirements.txt,target=/tmp/requirements.txt \
+    pip install --no-cache-dir --no-index --find-links=/tmp/wheels --require-hashes --only-binary=:all: --root-user-action=ignore -r /tmp/requirements.txt
+COPY --chmod=0644 gateway.py gemini_agent.py egress_agent.py partner_api.py /app-src/
 USER 1000:1000

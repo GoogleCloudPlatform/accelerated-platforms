@@ -111,6 +111,72 @@ resource "google_cloudbuild_trigger" "acp_ci_cd_terraform" {
 
 ###################################################################################################
 
+resource "google_cloudbuild_trigger" "container_image_async_load_generator_build" {
+  filename = "test/ci-cd/cloudbuild/container-images/cpu/async-load-generator/cloudbuild.yaml"
+  included_files = [
+    "container-images/cpu/async-load-generator/**",
+    "test/ci-cd/cloudbuild/container-images/cpu/async-load-generator/cloudbuild.yaml",
+  ]
+  location        = var.build_location
+  name            = "container-image-async-load-generator-build"
+  project         = data.google_project.build.project_id
+  service_account = google_service_account.integration.id
+
+  repository_event_config {
+    repository = google_cloudbuildv2_repository.accelerated_platforms.id
+
+    pull_request {
+      branch          = "^main$|^int-"
+      comment_control = "COMMENTS_ENABLED_FOR_EXTERNAL_CONTRIBUTORS_ONLY"
+      invert_regex    = false
+    }
+  }
+}
+
+resource "google_cloudbuild_trigger" "container_image_async_pubsub_subscriber_build" {
+  filename = "test/ci-cd/cloudbuild/container-images/cpu/async-pubsub-subscriber/cloudbuild.yaml"
+  included_files = [
+    "container-images/cpu/async-pubsub-subscriber/**",
+    "test/ci-cd/cloudbuild/container-images/cpu/async-pubsub-subscriber/cloudbuild.yaml",
+  ]
+  location        = var.build_location
+  name            = "container-image-async-pubsub-subscriber-build"
+  project         = data.google_project.build.project_id
+  service_account = google_service_account.integration.id
+
+  repository_event_config {
+    repository = google_cloudbuildv2_repository.accelerated_platforms.id
+
+    pull_request {
+      branch          = "^main$|^int-"
+      comment_control = "COMMENTS_ENABLED_FOR_EXTERNAL_CONTRIBUTORS_ONLY"
+      invert_regex    = false
+    }
+  }
+}
+
+resource "google_cloudbuild_trigger" "container_image_diffusers_flux_build" {
+  filename = "test/ci-cd/cloudbuild/container-images/gpu/diffusers-flux/cloudbuild.yaml"
+  included_files = [
+    "container-images/gpu/diffusers-flux/**",
+    "test/ci-cd/cloudbuild/container-images/gpu/diffusers-flux/cloudbuild.yaml",
+  ]
+  location        = var.build_location
+  name            = "container-image-diffusers-flux-build"
+  project         = data.google_project.build.project_id
+  service_account = google_service_account.integration.id
+
+  repository_event_config {
+    repository = google_cloudbuildv2_repository.accelerated_platforms.id
+
+    pull_request {
+      branch          = "^main$|^int-"
+      comment_control = "COMMENTS_ENABLED_FOR_EXTERNAL_CONTRIBUTORS_ONLY"
+      invert_regex    = false
+    }
+  }
+}
+
 resource "google_cloudbuild_trigger" "container_image_dynamo_trtllm_build" {
   filename = "test/ci-cd/cloudbuild/container-images/gpu/dynamo-trtllm/cloudbuild.yaml"
   included_files = [
@@ -141,6 +207,28 @@ resource "google_cloudbuild_trigger" "container_image_k6_benchmark_build" {
   ]
   location        = var.build_location
   name            = "container-image-k6-benchmark-build"
+  project         = data.google_project.build.project_id
+  service_account = google_service_account.integration.id
+
+  repository_event_config {
+    repository = google_cloudbuildv2_repository.accelerated_platforms.id
+
+    pull_request {
+      branch          = "^main$|^int-"
+      comment_control = "COMMENTS_ENABLED_FOR_EXTERNAL_CONTRIBUTORS_ONLY"
+      invert_regex    = false
+    }
+  }
+}
+
+resource "google_cloudbuild_trigger" "container_image_max_diffusion_sdxl_build" {
+  filename = "test/ci-cd/cloudbuild/container-images/tpu/max-diffusion-sdxl/cloudbuild.yaml"
+  included_files = [
+    "container-images/tpu/max-diffusion-sdxl/**",
+    "test/ci-cd/cloudbuild/container-images/tpu/max-diffusion-sdxl/cloudbuild.yaml",
+  ]
+  location        = var.build_location
+  name            = "container-image-max-diffusion-sdxl-build"
   project         = data.google_project.build.project_id
   service_account = google_service_account.integration.id
 
@@ -244,6 +332,50 @@ resource "google_cloudbuild_trigger" "container_image_mft_model_evaluation_build
   }
 }
 
+resource "google_cloudbuild_trigger" "container_image_offline_batch_dataset_downloader_build" {
+  filename = "test/ci-cd/cloudbuild/container-images/cpu/offline-batch-dataset-downloader/cloudbuild.yaml"
+  included_files = [
+    "container-images/cpu/offline-batch-dataset-downloader/**",
+    "test/ci-cd/cloudbuild/container-images/cpu/offline-batch-dataset-downloader/cloudbuild.yaml",
+  ]
+  location        = var.build_location
+  name            = "container-image-offline-batch-dataset-downloader-build"
+  project         = data.google_project.build.project_id
+  service_account = google_service_account.integration.id
+
+  repository_event_config {
+    repository = google_cloudbuildv2_repository.accelerated_platforms.id
+
+    pull_request {
+      branch          = "^main$|^int-"
+      comment_control = "COMMENTS_ENABLED_FOR_EXTERNAL_CONTRIBUTORS_ONLY"
+      invert_regex    = false
+    }
+  }
+}
+
+resource "google_cloudbuild_trigger" "container_image_offline_batch_worker_build" {
+  filename = "test/ci-cd/cloudbuild/container-images/cpu/offline-batch-worker/cloudbuild.yaml"
+  included_files = [
+    "container-images/cpu/offline-batch-worker/**",
+    "test/ci-cd/cloudbuild/container-images/cpu/offline-batch-worker/cloudbuild.yaml",
+  ]
+  location        = var.build_location
+  name            = "container-image-offline-batch-worker-build"
+  project         = data.google_project.build.project_id
+  service_account = google_service_account.integration.id
+
+  repository_event_config {
+    repository = google_cloudbuildv2_repository.accelerated_platforms.id
+
+    pull_request {
+      branch          = "^main$|^int-"
+      comment_control = "COMMENTS_ENABLED_FOR_EXTERNAL_CONTRIBUTORS_ONLY"
+      invert_regex    = false
+    }
+  }
+}
+
 resource "google_cloudbuild_trigger" "container_image_sglang_diffusers_build" {
   filename = "test/ci-cd/cloudbuild/container-images/gpu/sglang-diffusers/cloudbuild.yaml"
   included_files = [
@@ -266,6 +398,364 @@ resource "google_cloudbuild_trigger" "container_image_sglang_diffusers_build" {
   }
 }
 
+
+###################################################################################################
+
+# Build-only checks for container images outside container-images/
+
+resource "google_cloudbuild_trigger" "platforms_gke_base_uc_agent_substrate_demo_app_build" {
+  filename = "test/ci-cd/cloudbuild/platforms/gke/base/use-cases/agent-substrate-security-demo/app-build.yaml"
+  included_files = [
+    "platforms/gke/base/use-cases/agent-substrate-security-demo/app/**",
+    "test/ci-cd/cloudbuild/platforms/gke/base/use-cases/agent-substrate-security-demo/app-build.yaml",
+  ]
+  location        = var.build_location
+  name            = "platforms-gke-base-uc-agent-substrate-demo-app-build"
+  project         = data.google_project.build.project_id
+  service_account = google_service_account.integration.id
+
+  repository_event_config {
+    repository = google_cloudbuildv2_repository.accelerated_platforms.id
+
+    pull_request {
+      branch          = "^main$|^int-"
+      comment_control = "COMMENTS_ENABLED_FOR_EXTERNAL_CONTRIBUTORS_ONLY"
+      invert_regex    = false
+    }
+  }
+}
+
+resource "google_cloudbuild_trigger" "platforms_gke_base_uc_federated_learning_nvflare_tff_build" {
+  filename = "test/ci-cd/cloudbuild/platforms/gke/base/use-cases/federated-learning/nvflare-tff-build.yaml"
+  included_files = [
+    "platforms/gke/base/use-cases/federated-learning/examples/nvflare-tff/container-image/**",
+    "test/ci-cd/cloudbuild/platforms/gke/base/use-cases/federated-learning/nvflare-tff-build.yaml",
+  ]
+  location        = var.build_location
+  name            = "platforms-gke-base-uc-federated-learning-nvflare-tff-build"
+  project         = data.google_project.build.project_id
+  service_account = google_service_account.integration.id
+
+  repository_event_config {
+    repository = google_cloudbuildv2_repository.accelerated_platforms.id
+
+    pull_request {
+      branch          = "^main$|^int-"
+      comment_control = "COMMENTS_ENABLED_FOR_EXTERNAL_CONTRIBUTORS_ONLY"
+      invert_regex    = false
+    }
+  }
+}
+
+resource "google_cloudbuild_trigger" "platforms_gke_base_uc_inference_ref_arch_comfyui_nvidia_build" {
+  filename = "test/ci-cd/cloudbuild/platforms/gke/base/use-cases/inference-ref-arch/comfyui-nvidia-build.yaml"
+  included_files = [
+    "platforms/gke/base/use-cases/inference-ref-arch/terraform/comfyui/src/**",
+    "test/ci-cd/cloudbuild/platforms/gke/base/use-cases/inference-ref-arch/comfyui-nvidia-build.yaml",
+  ]
+  location        = var.build_location
+  name            = "platforms-gke-base-uc-inference-ref-arch-comfyui-nvidia-build"
+  project         = data.google_project.build.project_id
+  service_account = google_service_account.integration.id
+
+  repository_event_config {
+    repository = google_cloudbuildv2_repository.accelerated_platforms.id
+
+    pull_request {
+      branch          = "^main$|^int-"
+      comment_control = "COMMENTS_ENABLED_FOR_EXTERNAL_CONTRIBUTORS_ONLY"
+      invert_regex    = false
+    }
+  }
+}
+
+resource "google_cloudbuild_trigger" "platforms_gke_base_uc_inference_ref_arch_llmd_initialize_build" {
+  filename = "test/ci-cd/cloudbuild/platforms/gke/base/use-cases/inference-ref-arch/llmd-initialize-build.yaml"
+  included_files = [
+    "platforms/gke/base/use-cases/inference-ref-arch/examples/llmd/initialize/src/**",
+    "test/ci-cd/cloudbuild/platforms/gke/base/use-cases/inference-ref-arch/llmd-initialize-build.yaml",
+  ]
+  location        = var.build_location
+  name            = "platforms-gke-base-uc-inference-ref-arch-llmd-initialize-build"
+  project         = data.google_project.build.project_id
+  service_account = google_service_account.integration.id
+
+  repository_event_config {
+    repository = google_cloudbuildv2_repository.accelerated_platforms.id
+
+    pull_request {
+      branch          = "^main$|^int-"
+      comment_control = "COMMENTS_ENABLED_FOR_EXTERNAL_CONTRIBUTORS_ONLY"
+      invert_regex    = false
+    }
+  }
+}
+
+resource "google_cloudbuild_trigger" "projects_workflow_api_build" {
+  filename = "test/ci-cd/cloudbuild/projects/workflow-api/cloudbuild.yaml"
+  included_files = [
+    "projects/workflow-api/**",
+    "test/ci-cd/cloudbuild/projects/workflow-api/cloudbuild.yaml",
+  ]
+  location        = var.build_location
+  name            = "projects-workflow-api-build"
+  project         = data.google_project.build.project_id
+  service_account = google_service_account.integration.id
+
+  repository_event_config {
+    repository = google_cloudbuildv2_repository.accelerated_platforms.id
+
+    pull_request {
+      branch          = "^main$|^int-"
+      comment_control = "COMMENTS_ENABLED_FOR_EXTERNAL_CONTRIBUTORS_ONLY"
+      invert_regex    = false
+    }
+  }
+}
+
+resource "google_cloudbuild_trigger" "uc_inf_batch_inference_build" {
+  filename = "test/ci-cd/cloudbuild/uc-inf-batch-inference-build.yaml"
+  included_files = [
+    "test/ci-cd/cloudbuild/uc-inf-batch-inference-build.yaml",
+    "use-cases/inferencing/batch-inference/src/**",
+  ]
+  location        = var.build_location
+  name            = "uc-inf-batch-inference-build"
+  project         = data.google_project.build.project_id
+  service_account = google_service_account.integration.id
+
+  repository_event_config {
+    repository = google_cloudbuildv2_repository.accelerated_platforms.id
+
+    pull_request {
+      branch          = "^main$|^int-"
+      comment_control = "COMMENTS_ENABLED_FOR_EXTERNAL_CONTRIBUTORS_ONLY"
+      invert_regex    = false
+    }
+  }
+}
+
+resource "google_cloudbuild_trigger" "uc_inf_benchmark_build" {
+  filename = "test/ci-cd/cloudbuild/uc-inf-benchmark-build.yaml"
+  included_files = [
+    "test/ci-cd/cloudbuild/uc-inf-benchmark-build.yaml",
+    "use-cases/inferencing/benchmark/src/**",
+  ]
+  location        = var.build_location
+  name            = "uc-inf-benchmark-build"
+  project         = data.google_project.build.project_id
+  service_account = google_service_account.integration.id
+
+  repository_event_config {
+    repository = google_cloudbuildv2_repository.accelerated_platforms.id
+
+    pull_request {
+      branch          = "^main$|^int-"
+      comment_control = "COMMENTS_ENABLED_FOR_EXTERNAL_CONTRIBUTORS_ONLY"
+      invert_regex    = false
+    }
+  }
+}
+
+resource "google_cloudbuild_trigger" "uc_mftp_data_prep_gemma_it_build" {
+  filename = "test/ci-cd/cloudbuild/uc-mftp-data-prep-gemma-it-build.yaml"
+  included_files = [
+    "test/ci-cd/cloudbuild/uc-mftp-data-prep-gemma-it-build.yaml",
+    "use-cases/model-fine-tuning-pipeline/data-preparation/gemma-it/src/**",
+  ]
+  location        = var.build_location
+  name            = "uc-mftp-data-prep-gemma-it-build"
+  project         = data.google_project.build.project_id
+  service_account = google_service_account.integration.id
+
+  repository_event_config {
+    repository = google_cloudbuildv2_repository.accelerated_platforms.id
+
+    pull_request {
+      branch          = "^main$|^int-"
+      comment_control = "COMMENTS_ENABLED_FOR_EXTERNAL_CONTRIBUTORS_ONLY"
+      invert_regex    = false
+    }
+  }
+}
+
+resource "google_cloudbuild_trigger" "uc_mftp_data_proc_ray_build" {
+  filename = "test/ci-cd/cloudbuild/uc-mftp-data-proc-ray-build.yaml"
+  included_files = [
+    "modules/python/src/datapreprocessing/**",
+    "test/ci-cd/cloudbuild/uc-mftp-data-proc-ray-build.yaml",
+    "use-cases/model-fine-tuning-pipeline/data-processing/ray/src/**",
+  ]
+  location        = var.build_location
+  name            = "uc-mftp-data-proc-ray-build"
+  project         = data.google_project.build.project_id
+  service_account = google_service_account.integration.id
+
+  repository_event_config {
+    repository = google_cloudbuildv2_repository.accelerated_platforms.id
+
+    pull_request {
+      branch          = "^main$|^int-"
+      comment_control = "COMMENTS_ENABLED_FOR_EXTERNAL_CONTRIBUTORS_ONLY"
+      invert_regex    = false
+    }
+  }
+}
+
+resource "google_cloudbuild_trigger" "uc_mftp_ft_pytorch_build" {
+  filename = "test/ci-cd/cloudbuild/uc-mftp-ft-pytorch-build.yaml"
+  included_files = [
+    "test/ci-cd/cloudbuild/uc-mftp-ft-pytorch-build.yaml",
+    "use-cases/model-fine-tuning-pipeline/fine-tuning/pytorch/src/**",
+  ]
+  location        = var.build_location
+  name            = "uc-mftp-ft-pytorch-build"
+  project         = data.google_project.build.project_id
+  service_account = google_service_account.integration.id
+
+  repository_event_config {
+    repository = google_cloudbuildv2_repository.accelerated_platforms.id
+
+    pull_request {
+      branch          = "^main$|^int-"
+      comment_control = "COMMENTS_ENABLED_FOR_EXTERNAL_CONTRIBUTORS_ONLY"
+      invert_regex    = false
+    }
+  }
+}
+
+resource "google_cloudbuild_trigger" "uc_mftp_model_eval_build" {
+  filename = "test/ci-cd/cloudbuild/uc-mftp-model-eval-build.yaml"
+  included_files = [
+    "test/ci-cd/cloudbuild/uc-mftp-model-eval-build.yaml",
+    "use-cases/model-fine-tuning-pipeline/model-eval/src/**",
+  ]
+  location        = var.build_location
+  name            = "uc-mftp-model-eval-build"
+  project         = data.google_project.build.project_id
+  service_account = google_service_account.integration.id
+
+  repository_event_config {
+    repository = google_cloudbuildv2_repository.accelerated_platforms.id
+
+    pull_request {
+      branch          = "^main$|^int-"
+      comment_control = "COMMENTS_ENABLED_FOR_EXTERNAL_CONTRIBUTORS_ONLY"
+      invert_regex    = false
+    }
+  }
+}
+
+resource "google_cloudbuild_trigger" "uc_rag_alloy_db_setup_build" {
+  filename = "test/ci-cd/cloudbuild/uc-rag-alloy-db-setup-build.yaml"
+  included_files = [
+    "test/ci-cd/cloudbuild/uc-rag-alloy-db-setup-build.yaml",
+    "use-cases/rag-pipeline/alloy-db-setup/src/**",
+  ]
+  location        = var.build_location
+  name            = "uc-rag-alloy-db-setup-build"
+  project         = data.google_project.build.project_id
+  service_account = google_service_account.integration.id
+
+  repository_event_config {
+    repository = google_cloudbuildv2_repository.accelerated_platforms.id
+
+    pull_request {
+      branch          = "^main$|^int-"
+      comment_control = "COMMENTS_ENABLED_FOR_EXTERNAL_CONTRIBUTORS_ONLY"
+      invert_regex    = false
+    }
+  }
+}
+
+resource "google_cloudbuild_trigger" "uc_rag_backend_build" {
+  filename = "test/ci-cd/cloudbuild/uc-rag-backend-build.yaml"
+  included_files = [
+    "test/ci-cd/cloudbuild/uc-rag-backend-build.yaml",
+    "use-cases/rag-pipeline/backend/src/**",
+  ]
+  location        = var.build_location
+  name            = "uc-rag-backend-build"
+  project         = data.google_project.build.project_id
+  service_account = google_service_account.integration.id
+
+  repository_event_config {
+    repository = google_cloudbuildv2_repository.accelerated_platforms.id
+
+    pull_request {
+      branch          = "^main$|^int-"
+      comment_control = "COMMENTS_ENABLED_FOR_EXTERNAL_CONTRIBUTORS_ONLY"
+      invert_regex    = false
+    }
+  }
+}
+
+resource "google_cloudbuild_trigger" "uc_rag_data_proc_ray_build" {
+  filename = "test/ci-cd/cloudbuild/uc-rag-data-proc-ray-build.yaml"
+  included_files = [
+    "modules/python/src/datapreprocessing/**",
+    "test/ci-cd/cloudbuild/uc-rag-data-proc-ray-build.yaml",
+    "use-cases/rag-pipeline/data-preprocessing/src/**",
+  ]
+  location        = var.build_location
+  name            = "uc-rag-data-proc-ray-build"
+  project         = data.google_project.build.project_id
+  service_account = google_service_account.integration.id
+
+  repository_event_config {
+    repository = google_cloudbuildv2_repository.accelerated_platforms.id
+
+    pull_request {
+      branch          = "^main$|^int-"
+      comment_control = "COMMENTS_ENABLED_FOR_EXTERNAL_CONTRIBUTORS_ONLY"
+      invert_regex    = false
+    }
+  }
+}
+
+resource "google_cloudbuild_trigger" "uc_rag_frontend_build" {
+  filename = "test/ci-cd/cloudbuild/uc-rag-frontend-build.yaml"
+  included_files = [
+    "test/ci-cd/cloudbuild/uc-rag-frontend-build.yaml",
+    "use-cases/rag-pipeline/frontend/src/**",
+  ]
+  location        = var.build_location
+  name            = "uc-rag-frontend-build"
+  project         = data.google_project.build.project_id
+  service_account = google_service_account.integration.id
+
+  repository_event_config {
+    repository = google_cloudbuildv2_repository.accelerated_platforms.id
+
+    pull_request {
+      branch          = "^main$|^int-"
+      comment_control = "COMMENTS_ENABLED_FOR_EXTERNAL_CONTRIBUTORS_ONLY"
+      invert_regex    = false
+    }
+  }
+}
+
+resource "google_cloudbuild_trigger" "uc_rag_multimodal_embedding_build" {
+  filename = "test/ci-cd/cloudbuild/uc-rag-multimodal-embedding-build.yaml"
+  included_files = [
+    "test/ci-cd/cloudbuild/uc-rag-multimodal-embedding-build.yaml",
+    "use-cases/rag-pipeline/embedding-models/multimodal-embedding/src/**",
+  ]
+  location        = var.build_location
+  name            = "uc-rag-multimodal-embedding-build"
+  project         = data.google_project.build.project_id
+  service_account = google_service_account.integration.id
+
+  repository_event_config {
+    repository = google_cloudbuildv2_repository.accelerated_platforms.id
+
+    pull_request {
+      branch          = "^main$|^int-"
+      comment_control = "COMMENTS_ENABLED_FOR_EXTERNAL_CONTRIBUTORS_ONLY"
+      invert_regex    = false
+    }
+  }
+}
 
 ###################################################################################################
 

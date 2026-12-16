@@ -31,6 +31,7 @@ steps:
       - '-c'
       - |
         curl -L -o /workspace/comfyui-models/checkpoints/sd_xl_base_1.0.safetensors "https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0/resolve/main/sd_xl_base_1.0.safetensors?download=true"
+    waitFor: ['Create Directories']
 
   - id: 'Download SDXL Refiner Model'
     name: 'gcr.io/cloud-builders/curl'
@@ -39,6 +40,7 @@ steps:
       - '-c'
       - |
         curl -L -o /workspace/comfyui-models/checkpoints/sd_xl_refiner_1.0.safetensors "https://huggingface.co/stabilityai/stable-diffusion-xl-refiner-1.0/resolve/main/sd_xl_refiner_1.0.safetensors?download=true"
+    waitFor: ['Create Directories']
 
   - id: 'Download LTXV Model'
     name: 'gcr.io/cloud-builders/curl'
@@ -47,6 +49,7 @@ steps:
       - '-c'
       - |
         curl -L -o /workspace/comfyui-models/checkpoints/ltx-video-2b-v0.9.safetensors "https://huggingface.co/Lightricks/LTX-Video/resolve/main/ltx-video-2b-v0.9.1.safetensors?download=true"
+    waitFor: ['Create Directories']
 
   - id: 'Download text encoder'
     name: 'gcr.io/cloud-builders/curl'
@@ -55,6 +58,7 @@ steps:
       - '-c'
       - |
         curl -L -o /workspace/comfyui-models/text_encoders/t5xxl_fp16.safetensors "https://huggingface.co/comfyanonymous/flux_text_encoders/resolve/main/t5xxl_fp16.safetensors?download=true"
+    waitFor: ['Create Directories']
 
   - id: 'Upload Models to GCS'
     name: 'gcr.io/cloud-builders/gcloud'
@@ -64,6 +68,12 @@ steps:
       - "-r"
       - "/workspace/comfyui-models/*"
       - "gs://${_BUCKET_NAME}/"
+    waitFor:
+      - 'Download SDXL Base Model'
+      - 'Download SDXL Refiner Model'
+      - 'Download LTXV Model'
+      - 'Download text encoder'
 
 options:
   logging: CLOUD_LOGGING_ONLY
+  machineType: E2_HIGHCPU_8

@@ -255,7 +255,8 @@ AR_REPO="$(sed -n 's/^AR_REPO=//p' "${STAGED_ENV}")"
 
 gcloud builds submit ./platforms/gke/base/use-cases/agent-substrate-security-demo/app \
   --project "${PROJECT_ID}" \
-  --tag "${REGION}-docker.pkg.dev/${PROJECT_ID}/${AR_REPO}/demo-app:v1.0.0"
+  --config ./platforms/gke/base/use-cases/agent-substrate-security-demo/app/cloudbuild.yaml \
+  --substitutions "_DESTINATION=${REGION}-docker.pkg.dev/${PROJECT_ID}/${AR_REPO}/demo-app:v1.0.0"
 
 # Option A:
 APP_IMAGE="${REGION}-docker.pkg.dev/${PROJECT_ID}/${AR_REPO}/demo-app:v1.0.0" \

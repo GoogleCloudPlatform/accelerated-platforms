@@ -17,6 +17,7 @@ liburing
 libz
 malloc
 nocache
+nologin
 nsenter
 nssdb
 numa

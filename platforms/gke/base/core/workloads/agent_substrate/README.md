@@ -78,9 +78,22 @@ mints them by impersonating a dedicated snapshot transfer Google service account
 (`ate_transfer_service_account_name`). `atelet` has no IAM access to the
 snapshot bucket.
 
-`atelet` pulls actor images with the kubelet credential provider of the node, so
-the node service account needs read access to any private Artifact Registry
-repository that hosts actor images.
+### Actor image pulls
+
+The nodes pull the Agent Substrate images. `atelet` pulls actor images, and it
+does so as its own Workload Identity principal, not as the node service account:
+the kubelet credential provider plugin runs inside the `atelet` pod.
+
+`atelet` has no Artifact Registry access by default. List the Artifact Registry
+repositories that host your actor images in `ate_actor_image_repositories`, and
+`atelet` is granted `roles/artifactregistry.reader` on each of them. The role is
+never granted on the project. `project_id` defaults to the cluster project.
+
+```shell
+export TF_VAR_ate_actor_image_repositories='[{"location":"us-central1","repository":"my-actor-images"}]'
+```
+
+Public images and registries outside Artifact Registry need no grant.
 
 ## Known limitations
 

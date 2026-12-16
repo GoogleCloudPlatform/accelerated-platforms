@@ -13,7 +13,128 @@
 # limitations under the License.
 
 locals {
+  ate_bucket_location                = var.ate_bucket_location != null ? var.ate_bucket_location : local.cluster_region
+  ate_bucket_name                    = var.ate_bucket_name != null ? var.ate_bucket_name : "${local.unique_identifier_prefix}-ate-${local.ate_bucket_project_id}"
+  ate_bucket_project_id              = var.ate_bucket_project_id != null ? var.ate_bucket_project_id : var.platform_default_project_id
+  ate_cloudsql_instance_name         = var.ate_cloudsql_instance_name != null ? var.ate_cloudsql_instance_name : "${local.unique_identifier_prefix}-ate-pg"
+  ate_cloudsql_project_id            = var.ate_cloudsql_project_id != null ? var.ate_cloudsql_project_id : var.platform_default_project_id
+  ate_cloudsql_region                = var.ate_cloudsql_region != null ? var.ate_cloudsql_region : local.cluster_region
+  ate_kubernetes_namespace           = var.ate_kubernetes_namespace != null ? var.ate_kubernetes_namespace : "ate-system"
+  ate_service_account_email          = "${local.ate_service_account_name}@${local.ate_service_account_project_id}.iam.gserviceaccount.com"
+  ate_service_account_name           = var.ate_service_account_name != null ? var.ate_service_account_name : "${local.unique_identifier_prefix}-ate-api"
+  ate_service_account_project_id     = var.ate_service_account_project_id != null ? var.ate_service_account_project_id : var.platform_default_project_id
+  ate_transfer_service_account_email = "${local.ate_transfer_service_account_name}@${local.ate_service_account_project_id}.iam.gserviceaccount.com"
+  ate_transfer_service_account_name  = var.ate_transfer_service_account_name != null ? var.ate_transfer_service_account_name : "${local.unique_identifier_prefix}-ate-transfer"
+
   manifests_directory_root = "${path.module}/../../../kubernetes/manifests"
+}
+
+variable "ate_authz_bootstrap_owners" {
+  default     = []
+  description = "Principal IDs that are always global owners of the Agent Substrate API (ate-api-server --authz-bootstrap-owners). At least one is required to deploy the agent_substrate workload, for example 'system:serviceaccount:ate-system:ate-client' for development."
+  nullable    = false
+  type        = list(string)
+}
+
+variable "ate_bucket_location" {
+  default     = null
+  description = "The location of the Agent Substrate Cloud Storage bucket."
+  nullable    = true
+  type        = string
+}
+
+variable "ate_bucket_name" {
+  default     = null
+  description = "The name of the Cloud Storage bucket used to store Agent Substrate snapshots."
+  nullable    = true
+  type        = string
+}
+
+variable "ate_bucket_project_id" {
+  default     = null
+  description = "The project ID for the Agent Substrate Cloud Storage bucket."
+  nullable    = true
+  type        = string
+}
+
+variable "ate_cloudsql_edition" {
+  default     = "ENTERPRISE"
+  description = "The edition of the Cloud SQL for PostgreSQL instance for Agent Substrate."
+  type        = string
+}
+
+variable "ate_cloudsql_instance_name" {
+  default     = null
+  description = "The name of the Cloud SQL for PostgreSQL instance for Agent Substrate."
+  nullable    = true
+  type        = string
+}
+
+variable "ate_cloudsql_project_id" {
+  default     = null
+  description = "The project ID of the Cloud SQL for PostgreSQL instance for Agent Substrate."
+  nullable    = true
+  type        = string
+}
+
+variable "ate_cloudsql_region" {
+  default     = null
+  description = "The region of the Cloud SQL for PostgreSQL instance for Agent Substrate."
+  nullable    = true
+  type        = string
+}
+
+variable "ate_cloudsql_tier" {
+  default     = "db-custom-2-8192"
+  description = "The machine tier of the Cloud SQL for PostgreSQL instance for Agent Substrate."
+  type        = string
+}
+
+variable "ate_image_repository" {
+  default     = "ghcr.io/agent-substrate/substrate"
+  description = "The container image repository for Agent Substrate."
+  type        = string
+}
+
+variable "ate_ingress_allowed_spiffe_ids" {
+  default     = []
+  description = "SPIFFE IDs (exact match) allowed to connect to actors through the Agent Substrate ingress router (atenet-router --ingress-allowed-spiffe-ids). When empty, the router serves no ingress traffic."
+  nullable    = false
+  type        = list(string)
+}
+
+variable "ate_kubernetes_namespace" {
+  default     = "ate-system"
+  description = "The Kubernetes namespace where Agent Substrate will be deployed."
+  nullable    = true
+  type        = string
+}
+
+variable "ate_service_account_name" {
+  default     = null
+  description = "The name of the Google Service Account for Agent Substrate."
+  nullable    = true
+  type        = string
+}
+
+variable "ate_service_account_project_id" {
+  default     = null
+  description = "The project ID of the Agent Substrate Google Service Account."
+  nullable    = true
+  type        = string
+}
+
+variable "ate_transfer_service_account_name" {
+  default     = null
+  description = "The name of the Google Service Account that Agent Substrate impersonates for snapshot transfers. It is created in the Agent Substrate Google Service Account project."
+  nullable    = true
+  type        = string
+}
+
+variable "ate_version" {
+  default     = "v1.0.1"
+  description = "Version of Agent Substrate (https://github.com/agent-substrate/substrate) to install."
+  type        = string
 }
 
 variable "custom_metrics_adapter_version" {

@@ -397,6 +397,17 @@ func TestMiddlewareRejections(t *testing.T) {
 		"aud": testClientID,
 		"exp": now.Add(10 * time.Minute).Unix(),
 	})
+	// A well-formed IAP assertion whose signature segment is too short to hold
+	// an ES256 signature (64 bytes).
+	validIAP := ks.signES256(t, map[string]any{
+		"iss": "https://cloud.google.com/iap",
+		"sub": "user-1",
+		"aud": testIAPAudience,
+		"exp": now.Add(10 * time.Minute).Unix(),
+	})
+	iapSigningInput := validIAP[:strings.LastIndex(validIAP, ".")]
+	shortSignatureIAP := iapSigningInput + "." + base64.RawURLEncoding.EncodeToString(make([]byte, 10))
+	emptySignatureIAP := iapSigningInput + "."
 
 	tests := []struct {
 		name       string
@@ -544,6 +555,30 @@ func TestMiddlewareRejections(t *testing.T) {
 			wantStatus: http.StatusUnauthorized,
 		},
 		{
+			name: "iap_assertion_with_short_signature_rejected",
+			opts: Options{
+				IAPAudience: testIAPAudience,
+				HTTPClient:  ks.httpClient,
+			},
+			headers: map[string]string{
+				IAPAssertionHeader: shortSignatureIAP,
+			},
+			leakCheck:  shortSignatureIAP,
+			wantStatus: http.StatusUnauthorized,
+		},
+		{
+			name: "iap_assertion_with_empty_signature_rejected",
+			opts: Options{
+				IAPAudience: testIAPAudience,
+				HTTPClient:  ks.httpClient,
+			},
+			headers: map[string]string{
+				IAPAssertionHeader: emptySignatureIAP,
+			},
+			leakCheck:  emptySignatureIAP,
+			wantStatus: http.StatusUnauthorized,
+		},
+		{
 			name: "missing_iap_header_in_iap_only_mode",
 			opts: Options{
 				IAPAudience: testIAPAudience,
@@ -596,6 +631,11 @@ func TestMiddlewareRejections(t *testing.T) {
 			}
 			gin.SetMode(gin.TestMode)
 			r := gin.New()
+			// Same panic handling as the production router (gin.Default), so a
+			// panic in the middleware shows up as a 500 instead of ending the test.
+			r.Use(gin.CustomRecoveryWithWriter(io.Discard, func(c *gin.Context, _ any) {
+				c.AbortWithStatus(http.StatusInternalServerError)
+			}))
 			handlerCalled := false
 			r.GET("/protected", mw, func(c *gin.Context) {
 				handlerCalled = true
@@ -720,6 +760,62 @@ func TestRequireAlgorithm(t *testing.T) {
 			err := requireAlgorithm(tc.token, tc.want)
 			if (err != nil) != tc.wantErr {
 				t.Errorf("requireAlgorithm(%q, %q) error = %v, wantErr %t", tc.token, tc.want, err, tc.wantErr)
+			}
+		})
+	}
+}
+
+func TestRequireES256SignatureLength(t *testing.T) {
+	signature := func(size int) string {
+		return base64.RawURLEncoding.EncodeToString(make([]byte, size))
+	}
+
+	tests := []struct {
+		name    string
+		token   string
+		wantErr bool
+	}{
+		{
+			name:  "exact_length",
+			token: "header.payload." + signature(64),
+		},
+		{
+			name:    "short_signature",
+			token:   "header.payload." + signature(10),
+			wantErr: true,
+		},
+		{
+			name:    "long_signature",
+			token:   "header.payload." + signature(65),
+			wantErr: true,
+		},
+		{
+			name:    "empty_signature",
+			token:   "header.payload.",
+			wantErr: true,
+		},
+		{
+			name:    "signature_not_base64url",
+			token:   "header.payload.!!!",
+			wantErr: true,
+		},
+		{
+			name:    "two_segments",
+			token:   "header.payload",
+			wantErr: true,
+		},
+		{
+			name:    "four_segments",
+			token:   "header.payload." + signature(64) + ".extra",
+			wantErr: true,
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			err := requireES256SignatureLength(tc.token)
+			if (err != nil) != tc.wantErr {
+				t.Errorf("requireES256SignatureLength(%q) error = %v, wantErr %t", tc.token, err, tc.wantErr)
 			}
 		})
 	}

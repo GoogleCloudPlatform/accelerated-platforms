@@ -45,6 +45,10 @@ const (
 	// OIDC ID tokens with RS256.
 	iapSigningAlgorithm  = "ES256"
 	oidcSigningAlgorithm = "RS256"
+
+	// es256SignatureBytes is the size of an ES256 JWS signature: the 32-byte R
+	// and S values, concatenated.
+	es256SignatureBytes = 64
 )
 
 // Options configures JWT verification for NewMiddleware.
@@ -154,6 +158,9 @@ func validateIAPToken(ctx context.Context, validator *idtoken.Validator, token, 
 	if err := requireAlgorithm(token, iapSigningAlgorithm); err != nil {
 		return nil, fmt.Errorf("verifying IAP JWT: %v", err)
 	}
+	if err := requireES256SignatureLength(token); err != nil {
+		return nil, fmt.Errorf("verifying IAP JWT: %v", err)
+	}
 	payload, err := validator.Validate(ctx, token, audience)
 	if err != nil {
 		return nil, fmt.Errorf("verifying IAP JWT: %v", err)
@@ -199,6 +206,26 @@ func requireAlgorithm(token, want string) error {
 	}
 	if header.Algorithm != want {
 		return fmt.Errorf("unexpected signing algorithm %q, want %q", header.Algorithm, want)
+	}
+	return nil
+}
+
+// requireES256SignatureLength checks that the signature segment of the compact
+// JWT token decodes to exactly the size of an ES256 signature. Versions of
+// google.golang.org/api/idtoken before v0.316.0 panic on a shorter signature.
+// This check keeps a malformed assertion a 401 whatever the library version.
+// It does not verify the signature.
+func requireES256SignatureLength(token string) error {
+	segments := strings.Split(token, ".")
+	if len(segments) != 3 {
+		return errors.New("malformed JWT")
+	}
+	signature, err := base64.RawURLEncoding.DecodeString(segments[2])
+	if err != nil {
+		return errors.New("malformed JWT signature encoding")
+	}
+	if len(signature) != es256SignatureBytes {
+		return fmt.Errorf("unexpected ES256 signature length %d, want %d", len(signature), es256SignatureBytes)
 	}
 	return nil
 }

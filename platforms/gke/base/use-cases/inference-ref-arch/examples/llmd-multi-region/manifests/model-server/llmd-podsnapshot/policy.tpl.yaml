@@ -25,7 +25,7 @@ metadata:
 spec:
   selector:
     matchLabels:
-      acp-mr/arm: llmd
+      acp-mr/snapshot-group: llmd-decode
       llm-d.ai/role: decode
   storageConfigName: ${MR_NAMESPACE}-model-servers
   triggerConfig:

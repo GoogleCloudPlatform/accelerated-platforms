@@ -70,7 +70,7 @@ ENV COMFY_VERSION="0.18.5"
 ENV PYTORCH_VERSION="2.15.0"
 
 COPY --link --from=builder $${COMFY_DIR} $${COMFY_DIR}
-COPY --link --from=builder /root/.config/comfy-cli /root/.config/comfy-cli
+COPY --from=builder /root/.config/comfy-cli /root/.config/comfy-cli
 COPY --chmod=755 --from=my_context ./etc/workstation-startup.d/110_start-comfyui.sh /etc/workstation-startup.d/110_start-comfyui.sh
 
 ENV COMFYUI_DIR_NAME="ComfyUI"

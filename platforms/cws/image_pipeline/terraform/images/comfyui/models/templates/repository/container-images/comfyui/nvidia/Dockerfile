@@ -65,7 +65,7 @@ SHELL ["/bin/bash", "-c"]
 
 COPY --chmod=700 --from=my_context ./ /
 COPY --link --from=builder $${COMFY_DIR} $${COMFY_DIR}
-COPY --link --from=builder /root/.config/comfy-cli /root/.config/comfy-cli
+COPY --from=builder /root/.config/comfy-cli /root/.config/comfy-cli
 
 ENV USER_HOME_DIR="/home/$${USER}"
 ENV COMFYUI_DIR="$${COMFY_DIR}/ComfyUI"

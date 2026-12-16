@@ -196,7 +196,6 @@ This example is built on top of the
     | Model                  | l4  | h100 | h200 | RTX Pro 6000 |
     | ---------------------- | --- | ---- | ---- | ------------ |
     | llama-3.3-70b-instruct | ❌  | ✅   | ✅   | ✅           |
-
     - **NVIDIA H100 80GB**:
 
       ```shell

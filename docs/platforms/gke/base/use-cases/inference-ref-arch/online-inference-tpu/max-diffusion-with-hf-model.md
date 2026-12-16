@@ -132,7 +132,6 @@ This example is built on top of the
     | Model                        | v5e | v6e |
     | ---------------------------- | --- | --- |
     | stable-diffusion-xl-base-1.0 | ✅  | ✅  |
-
     - **v5e**:
 
       ```shell

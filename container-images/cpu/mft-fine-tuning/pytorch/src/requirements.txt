@@ -1,4 +1,4 @@
-accelerate==1.15.0
+accelerate==1.16.0
 datasets==5.2.0
 einops==0.8.2
 gcsfs==2026.10.1
@@ -9,5 +9,5 @@ psutil==7.2.2
 rich==15.0.0
 thejsonlogger==0.0.5
 torch==2.15.0
-transformers==5.23.0
-trl==1.18.0
+transformers==5.26.0
+trl==1.19.0

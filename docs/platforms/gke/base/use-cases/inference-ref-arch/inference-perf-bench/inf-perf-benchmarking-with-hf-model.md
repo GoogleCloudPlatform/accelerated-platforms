@@ -231,7 +231,6 @@ export ACCELERATOR="TPU"
   | llama-3.3-70b-instruct         | ❌  | ✅   | ✅   | ✅           |
   | llama-4-scout-17b-16e-instruct | ❌  | ✅   | ✅   | ✅           |
   | qwen3-32b                      | ✅  | ✅   | ✅   | ✅           |
-
   - **NVIDIA Tesla L4 24GB**:
 
     ```shell
@@ -270,7 +269,6 @@ export ACCELERATOR="TPU"
   | gemma-3-4b-it  | ✅  | ❌  |
   | gemma-3-27b-it | ✅  | ✅  |
   | qwen3-32b      | ✅  | ✅  |
-
   - **v5e**:
 
     ```shell

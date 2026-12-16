@@ -38,8 +38,10 @@ RUN npm install --global @google/gemini-cli@latest
 RUN wget -q -O - https://dl.google.com/linux/linux_signing_key.pub | gpg --dearmor -o /usr/share/keyrings/google-chrome-keyring.gpg && \
   echo "deb [arch=amd64 signed-by=/usr/share/keyrings/google-chrome-keyring.gpg] http://dl.google.com/linux/chrome/deb/ stable main" | tee /etc/apt/sources.list.d/google-chrome.list > /dev/null && \
   echo "deb [arch=amd64 signed-by=/usr/share/keyrings/google-chrome-keyring.gpg] https://dl.google.com/linux/chrome-remote-desktop/deb stable main" | tee /etc/apt/sources.list.d/chrome-remote-desktop.list > /dev/null && \
+  wget -q -O /tmp/libxtst6.deb https://deb.debian.org/debian/pool/main/libx/libxtst/libxtst6_1.2.5-1_amd64.deb && \
   apt-get update && \
-  apt-get install -y google-chrome-stable chrome-remote-desktop
+  apt-get install -y /tmp/libxtst6.deb google-chrome-stable chrome-remote-desktop && \
+  rm -f /tmp/libxtst6.deb
 
 RUN dpkg-divert --add --rename --divert /usr/bin/google-chrome-stable.real /usr/bin/google-chrome-stable && \
   echo '#!/bin/bash' > /usr/bin/google-chrome-stable && \

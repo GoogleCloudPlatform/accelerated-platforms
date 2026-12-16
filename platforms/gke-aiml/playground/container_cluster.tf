@@ -55,18 +55,15 @@ resource "google_project_iam_member" "cluster_sa" {
 }
 
 resource "google_container_cluster" "mlp" {
-  provider = google-beta
-
-  datapath_provider        = "ADVANCED_DATAPATH"
-  deletion_protection      = false
-  enable_shielded_nodes    = true
-  location                 = var.region
-  name                     = local.cluster_name
-  network                  = google_compute_network.default.id
-  node_locations           = local.valid_zones
-  project                  = data.google_project.environment.project_id
-  remove_default_node_pool = false
-  subnetwork               = google_compute_subnetwork.default.id
+  datapath_provider     = "ADVANCED_DATAPATH"
+  deletion_protection   = false
+  enable_shielded_nodes = true
+  location              = var.region
+  name                  = local.cluster_name
+  network               = google_compute_network.default.id
+  node_locations        = local.valid_zones
+  project               = data.google_project.environment.project_id
+  subnetwork            = google_compute_subnetwork.default.id
 
   addons_config {
     gcp_filestore_csi_driver_config {

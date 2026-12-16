@@ -224,7 +224,6 @@ This example is built on top of the
     | `llama-3-3-70b-instruct`     | `ngram`, `eagle`              | ✅ (`TP=4`) | ✅ (`TP=4`)         |
     | `llama-3-3-70b-instruct-fp8` | `eagle`                       | ✅ (`TP=2`) | ✅ (`TP=1`)         |
     | `qwen3-6-35b-a3b`            | `mtp`                         | ✅ (`TP=2`) | ✅ (`TP=1`)         |
-
     - **NVIDIA H100 80GB**:
 
       ```shell

@@ -33,18 +33,16 @@ resource "google_container_cluster" "cluster" {
     google_project_iam_member.cluster_sa
   ]
 
-  provider = google-beta
-
-  datapath_provider        = "ADVANCED_DATAPATH"
-  deletion_protection      = false
-  enable_shielded_nodes    = true
-  location                 = local.cluster_region
-  name                     = local.cluster_name
-  network                  = local.network_cluster_network_name
-  node_locations           = local.valid_zones
-  project                  = google_project_service.cluster["container.googleapis.com"].project
-  remove_default_node_pool = true
-  subnetwork               = local.network_cluster_subnet_node_name
+  provider              = google-beta
+  datapath_provider     = "ADVANCED_DATAPATH"
+  deletion_protection   = false
+  enable_shielded_nodes = true
+  location              = local.cluster_region
+  name                  = local.cluster_name
+  network               = local.network_cluster_network_name
+  node_locations        = local.valid_zones
+  project               = google_project_service.cluster["container.googleapis.com"].project
+  subnetwork            = local.network_cluster_subnet_node_name
 
   addons_config {
     dynamic "agent_sandbox_config" {
@@ -240,25 +238,6 @@ resource "google_container_cluster" "cluster" {
 
       auto_monitoring_config {
         scope = var.cluster_auto_monitoring_config_scope
-      }
-    }
-  }
-
-  node_pool {
-    initial_node_count = 0
-    name               = "default-pool"
-
-    node_config {
-      machine_type    = var.cluster_system_node_pool_machine_type
-      service_account = data.google_service_account.cluster.email
-
-      oauth_scopes = [
-        "https://www.googleapis.com/auth/cloud-platform"
-      ]
-
-      shielded_instance_config {
-        enable_integrity_monitoring = true
-        enable_secure_boot          = true
       }
     }
   }

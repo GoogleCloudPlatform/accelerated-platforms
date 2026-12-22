@@ -57,6 +57,12 @@ variable "cluster_addons_agent_sandbox_enabled" {
   type        = bool
 }
 
+variable "cluster_addons_pod_snapshots_enabled" {
+  default     = false
+  description = "Enable the Pod Snapshots add-on (https://docs.cloud.google.com/kubernetes-engine/docs/how-to/pod-snapshots-prepare). Setting this back to false on an existing cluster does not disable the add-on in place because the dynamic block is omitted when false."
+  type        = bool
+}
+
 variable "cluster_addons_ray_operator_enabled" {
   default     = true
   description = "Enable the Ray Operator add-on (https://cloud.google.com/kubernetes-engine/docs/add-on/ray-on-gke/concepts/overview)"
@@ -142,6 +148,12 @@ variable "cluster_database_encryption_key_name" {
   default     = null
   description = "Name of CloudKMS key to use for the encryption of secrets in etcd. Ex. projects/my-project/locations/global/keyRings/my-ring/cryptoKeys/my-key"
   type        = string
+}
+
+variable "cluster_enable_k8s_beta_apis" {
+  default     = []
+  description = "Kubernetes Beta APIs to enable on the cluster."
+  type        = list(string)
 }
 
 variable "cluster_enable_private_endpoint" {

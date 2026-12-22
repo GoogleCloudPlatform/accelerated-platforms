@@ -1,5 +1,22 @@
 # Distributed Data Processing with Ray on GKE
 
+## Overview
+
+This guide demonstrates distributed, Python-native ML data preprocessing for
+model fine-tuning using Ray (KubeRay) on GKE as part of the GKE Training
+reference architecture. Using Ray on GKE lets data and ML teams horizontally
+scale CPU- and I/O-intensive ETL tasks (such as text cleaning, image URL
+validation and downloading, and attribute extraction) across managed Kubernetes
+workers without rewriting pipelines for Spark, while monitoring jobs through the
+Ray Dashboard, Google Cloud Logging, and Prometheus/Grafana. In this
+architecture, a KubeRay cluster reads raw CSV data (the public Flipkart
+eCommerce subset) from Cloud Storage, runs `preprocessing_finetuning.py` across
+distributed workers (~15-20 minutes), downloads validated images back to Cloud
+Storage, and writes the cleaned dataset CSV for downstream fine-tuning.
+Prerequisites: the GKE Training reference implementation (`model_fine_tuning`
+terraservice) plus a Kaggle API token and a Hugging Face Hub Read access token
+in Secret Manager.
+
 ## Dataset
 
 [This](https://www.kaggle.com/datasets/PromptCloudHQ/flipkart-products) is a
@@ -335,3 +352,26 @@ and upload warning events throughout the workload execution:
   high-throughput execution phases where multiple workers concurrently process
   dataset chunks and attempt image fetches across records containing
   inaccessible external URLs.
+
+### Prometheus and Grafana Metrics
+
+The Ray cluster is pre-configured to export Prometheus metrics on port `8080`
+for Google Cloud Managed Service for Prometheus (GMP) and to embed Grafana
+panels in the Ray Dashboard (`RAY_PROMETHEUS_HOST`, `RAY_GRAFANA_HOST`, and
+`RAY_GRAFANA_IFRAME_HOST`).
+
+To view live Ray cluster and Ray Data metrics alongside the Ray Dashboard:
+
+1. Forward the in-cluster Grafana service (replace `<KUBERAY_NAMESPACE>` with
+   `kuberay_kubernetes_namespace`, default `kuberay-operator`):
+
+   ```shell
+   kubectl -n <KUBERAY_NAMESPACE> port-forward svc/kuberay-grafana 3000:80
+   ```
+
+2. Open the Ray Dashboard (or forward `svc/ray-cluster-kuberay-head-svc` on port
+   `8265`) and select the **Metrics** tab, or open
+   `http://localhost:3000/grafana` directly.
+
+For architecture details and configuration variables, see the
+[KubeRay Prometheus and Grafana Monitoring Guide](/docs/platforms/gke/base/core/workloads/kuberay/monitoring.md).

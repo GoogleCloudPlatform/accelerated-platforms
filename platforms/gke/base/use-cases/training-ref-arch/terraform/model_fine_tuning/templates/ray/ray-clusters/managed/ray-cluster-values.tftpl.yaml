@@ -14,15 +14,28 @@
 ---
 image:
   repository: rayproject/ray
-  tag: 2.60.0-py312-gpu
+  tag: 2.61.0-py312-gpu
   pullPolicy: IfNotPresent
+
+# Ray 2.61+ enables token authentication by default; disable internal Ray token
+# auth to keep the same posture as earlier Ray versions. External access is
+# protected by Google IAP, but in-cluster callers are NOT authenticated: any pod
+# that can reach the Ray Dashboard port (8265) can submit jobs. GKE Workload
+# Identity does not authenticate callers of that port.
+# Follow-up: enable KubeRay Kubernetes token auth (enableK8sTokenAuth).
+authOptions:
+  mode: disabled
 
 nameOverride: kuberay
 
 head:
   groupName: headgroup
-  rayVersion: 2.60.0
+  rayVersion: 2.61.0
   enableInTreeAutoscaling: true
+  autoscalerOptions:
+    env:
+      - name: RAY_AUTH_MODE
+        value: "disabled"
   serviceAccountName: ${ray_head_kubernetes_service_account}
   rayStartParams:
     dashboard-host: "0.0.0.0"
@@ -30,11 +43,25 @@ head:
     num-cpus: "0" # Prevent tasks from begins scheduled on the head
   image:
     repository: rayproject/ray
-    tag: 2.60.0-py312
+    tag: 2.61.0-py312
     pullPolicy: IfNotPresent
   containerEnv:
+    - name: RAY_AUTH_MODE
+      value: "disabled"
     - name: RAY_memory_monitor_refresh_ms
       value: "0"
+%{ if kuberay_monitoring_enabled ~}
+    - name: RAY_PROMETHEUS_HOST
+      value: "${ray_prometheus_host}"
+    - name: RAY_PROMETHEUS_NAME
+      value: "Prometheus"
+    - name: RAY_GRAFANA_HOST
+      value: "${ray_grafana_host}"
+    - name: RAY_GRAFANA_IFRAME_HOST
+      value: "${ray_grafana_iframe_host}"
+    - name: RAY_GRAFANA_ORG_ID
+      value: "1"
+%{ endif ~}
   resources:
     limits:
       cpu: "4"
@@ -59,6 +86,9 @@ worker:
     block: "true"
     resources: '"{\"cpu\": 2}"'
   initContainerImage: busybox:1.37.0
+  containerEnv:
+    - name: RAY_AUTH_MODE
+      value: "disabled"
   resources:
     limits:
       cpu: 2
@@ -80,6 +110,9 @@ additionalWorkerGroups:
       block: "true"
       resources: '"{\"l4_gpu\": 2}"'
     initContainerImage: "busybox:1.37.0"
+    containerEnv:
+      - name: RAY_AUTH_MODE
+        value: "disabled"
     resources:
       limits:
         cpu: "22"

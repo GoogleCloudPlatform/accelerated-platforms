@@ -74,6 +74,13 @@ resource "google_container_cluster" "cluster" {
       enabled = true
     }
 
+    dynamic "pod_snapshot_config" {
+      for_each = var.cluster_addons_pod_snapshots_enabled ? ["pod_snapshot_config"] : []
+      content {
+        enabled = true
+      }
+    }
+
     dynamic "ray_operator_config" {
       for_each = var.cluster_addons_ray_operator_enabled ? ["ray_operator_config"] : []
       content {
@@ -158,6 +165,13 @@ resource "google_container_cluster" "cluster" {
   dns_config {
     cluster_dns       = "CLOUD_DNS"
     cluster_dns_scope = "CLUSTER_SCOPE"
+  }
+
+  dynamic "enable_k8s_beta_apis" {
+    for_each = length(var.cluster_enable_k8s_beta_apis) > 0 ? ["enable_k8s_beta_apis"] : []
+    content {
+      enabled_apis = var.cluster_enable_k8s_beta_apis
+    }
   }
 
   gateway_api_config {

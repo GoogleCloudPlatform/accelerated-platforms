@@ -19,7 +19,7 @@
 # delegates to terraform/multi-region/global_lb.sh.
 #
 # Usage:
-#   set-route.sh --backend <baseline|ppcr|ob> [--lb-mode <locality|capacity|zone-spray|preferred>]
+#   set-route.sh --backend <baseline|ppcr|ob|fc> [--lb-mode <locality|capacity|zone-spray|preferred>]
 #                [--preferred-region <region_key>] [--no-wait] [--dry-run]
 #
 # Capacity is measured with MR_LB_BALANCING_MODE: IN_FLIGHT (in-progress
@@ -71,7 +71,7 @@ while [[ $# -gt 0 ]]; do
   *) mr_die "unknown argument: ${1}" ;;
   esac
 done
-[[ "${backend}" =~ ^(baseline|ppcr|ob)$ ]] || mr_die "--backend must be one of: baseline, ppcr, ob"
+[[ "${backend}" =~ ^(baseline|ppcr|ob|fc)$ ]] || mr_die "--backend must be one of: baseline, ppcr, ob, fc"
 
 algorithm="WATERFALL_BY_REGION"
 preferred_region=""
@@ -112,23 +112,25 @@ capacity = float(e["MR_REGION_CAPACITY_QPS"])
 capacity_inflight = float(e["MR_REGION_CAPACITY_INFLIGHT"])
 replicas = int(e["MR_REPLICAS_PER_REGION"])
 hpa_max_replicas = int(e["MR_HPA_MAX_REPLICAS"])
+router_proxy_replicas = int(e["MR_ROUTER_PROXY_REPLICAS"])
 router_port = int(e["MR_ROUTER_REQUEST_PORT"])
 active_backend = e["MR_ROUTE_BACKEND"]
-if replicas < 1 or (hpa_enabled and hpa_max_replicas < replicas):
+if replicas < 1 or router_proxy_replicas < 1 or (hpa_enabled and hpa_max_replicas < replicas):
     sys.exit(
-        f"MR_REPLICAS_PER_REGION={replicas} must be at least 1, and at most "
-        f"MR_HPA_MAX_REPLICAS={hpa_max_replicas} when MR_HPA_ENABLED=true"
+        f"MR_REPLICAS_PER_REGION={replicas} and MR_ROUTER_PROXY_REPLICAS={router_proxy_replicas} "
+        f"must be at least 1, and MR_REPLICAS_PER_REGION <= MR_HPA_MAX_REPLICAS={hpa_max_replicas} "
+        f"when MR_HPA_ENABLED=true"
     )
-# Endpoints per region: the vLLM pods for the baseline, one router (Envoy +
-# endpoint picker) pod for each llm-d router release.
-endpoints = {"baseline": replicas, "ppcr": 1, "ob": 1}
-# With the HPA, the baseline's regional capacity grows with its NEG endpoints,
-# up to hpa_max_replicas times the per-endpoint capacity. The load balancer
-# can't see the vLLM pods behind an llm-d router, so give the router that
-# full-scale-out capacity from the start: both arms then spill over at the same
-# load once scaled out (before that, an llm-d region accepts more).
-router_hpa_scale = hpa_max_replicas / replicas if hpa_enabled else 1.0
-scale_by_backend = {"baseline": 1.0, "ppcr": router_hpa_scale, "ob": router_hpa_scale}
+# Endpoints per region: the vLLM pods for the baseline, and the Envoy proxy
+# Deployment replicas (router.proxy.mode=service) for each llm-d router.
+# Per-endpoint capacity is derived directly from regional capacity / endpoints
+# without inflating the router's initial capacity for HPA headroom.
+endpoints = {
+    "baseline": replicas,
+    "ppcr": router_proxy_replicas,
+    "ob": router_proxy_replicas,
+    "fc": router_proxy_replicas,
+}
 specs = {
     "baseline": {
         "health_check_path": "/health",
@@ -150,16 +152,21 @@ specs = {
         "locality_lb_policy": "LEAST_REQUEST",
     },
 }
-excluded = set({"baseline": ["baseline"], "llmd": ["ppcr", "ob"]}.get(exclude, []))
+if e.get("MR_LLMD_FLOW_CONTROL", "true") == "true" or active_backend == "fc":
+    specs["fc"] = {
+        "health_check_path": "/health",
+        "health_check_port": router_port,
+        "locality_lb_policy": "LEAST_REQUEST",
+    }
+excluded = set({"baseline": ["baseline"], "llmd": ["ppcr", "ob", "fc"]}.get(exclude, []))
 backends = {}
 for b, spec in specs.items():
     if b in excluded:
         continue
-    mult = scale_by_backend[b]
     backends[b] = {
         **spec,
-        "max_rate_per_endpoint": max(0.001, round((capacity * mult) / endpoints[b], 3)),
-        "max_in_flight_requests_per_endpoint": max(1, round((capacity_inflight * mult) / endpoints[b])),
+        "max_rate_per_endpoint": max(0.001, round(capacity / endpoints[b], 3)),
+        "max_in_flight_requests_per_endpoint": max(1, round(capacity_inflight / endpoints[b])),
     }
 if active_backend not in backends:
     sys.exit(f"Active backend '{active_backend}' was excluded by MR_LB_EXCLUDE_ARM='{exclude}'")

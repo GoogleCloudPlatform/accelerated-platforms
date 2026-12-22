@@ -227,7 +227,23 @@ apply_lb() {
       ]
     | join(" ")')"
   if [[ -n "${empty_platforms}" ]]; then
-    mr_log "WARNING: active backend '${active}' currently has 0 endpoints across its NEGs in platform(s): ${empty_platforms}. On GKE Autopilot, zonal NEGs are created only after nodes join each zone; once the frontend Pods are Ready, re-run 'global_lb.sh apply' so any new zonal NEGs are attached."
+    if [[ "${MR_REQUIRE_NEG_ENDPOINTS:-false}" == "true" ]]; then
+      mr_die "active backend '${active}' has 0 endpoints across its NEGs in platform(s): ${empty_platforms} (MR_REQUIRE_NEG_ENDPOINTS=true)"
+    fi
+    mr_log "WARNING: active backend '${active}' currently has 0 endpoints across its NEGs in platform(s): ${empty_platforms}. Zonal NEGs are created only after nodes join each zone; once the frontend Pods are Ready, re-run 'global_lb.sh apply' so any new zonal NEGs are attached."
+  fi
+  local single_zone_platforms
+  single_zone_platforms="$(jq -r '
+    .active_backend as $active
+    | .backends[$active].negs as $active_negs
+    | [
+        .regions | to_entries[] as $p
+        | select(([$active_negs[] | select(.region == $p.value.region)] | length) < 2)
+        | $p.key
+      ]
+    | join(" ")' <<<"${tfvars_json}")"
+  if [[ -n "${single_zone_platforms}" ]]; then
+    mr_log "WARNING: active backend '${active}' has fewer than 2 zonal NEGs attached in platform(s): ${single_zone_platforms}. If a frontend Pod reschedules into an unattached zone, re-run 'global_lb.sh apply' to attach that zone's NEG."
   fi
   mr_log "Backends (NEG count): $(jq -r '[.backends | to_entries[] | "\(.key)=\(.value.negs | length)"] | join(", ")' <<<"${tfvars_json}"); active: ${active}"
   if [[ "${dry_run}" == "true" ]]; then

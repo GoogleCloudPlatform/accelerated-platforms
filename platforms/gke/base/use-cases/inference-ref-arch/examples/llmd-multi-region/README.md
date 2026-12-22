@@ -61,30 +61,29 @@ flowchart LR
     spread traffic across regions.
   - `preferred`: one region's backends are `PREFERRED`, so that region is used
     to capacity first.
-- **Pod choice (llm-d).** In each region, the llm-d router runs in Standalone
-  Mode as a single Envoy + endpoint picker (`EPP`) pod (`replicas: 1`,
-  `cluster-autoscaler.kubernetes.io/safe-to-evict: "false"`) so ZMQ KV-cache
-  state stays unified per region. The EPP selects the vLLM pod using KV cache
-  events (precise prefix cache routing, `ppcr`) or an approximate prefix index
-  (optimized baseline, `ob`), together with load. One router pod per region is a
-  single point of failure for that region's llm-d arm: while it restarts (node
-  upgrade, preemption, crash), the region's NEG has no healthy endpoint, the
-  load balancer health check sends traffic to the other regions, and active
-  streams through that pod are cut (`safe-to-evict: "false"` prevents cluster
-  autoscaler consolidation, not node upgrades). The health check is
-  `GET /health` on the router's request listener (port 8081,
+- **Pod choice (llm-d).** In each region, the llm-d router runs in HA Standalone
+  Mode (`router.proxy.mode: service`): a 2-replica Envoy proxy Deployment
+  (`<release>-proxy`, exposed via standalone zonal NEGs on port 80 -> 8081, with
+  `failOpen: true`, `preStop: sleep 20`, and zone topology spread) backed by a
+  2-replica endpoint picker (`EPP`) StatefulSet (`priorityRouting`: primary
+  `epp-0` + warm standby `epp-1` so ZMQ KV-cache state stays unified while
+  eliminating the single point of failure). Both router workloads run under
+  `PriorityClass/llm-mr-router` (`value: 100000`) with per-release
+  `PodDisruptionBudget` (`minAvailable: 1`). The EPP selects the vLLM pod using
+  KV cache events (precise prefix cache routing, `ppcr`) or an approximate
+  prefix index (optimized baseline, `ob`), together with load. The load balancer
+  health check is `GET /health` on the proxy's request listener (port 8081,
   `MR_ROUTER_REQUEST_PORT`): it goes through the EPP to a ready vLLM pod, so it
-  also fails when the region has no ready model server. (The router's own
-  `/ready` on port 19001 is answered by Envoy and stays healthy in that case.)
-  When `MR_HPA_ENABLED=true`, `set-route.sh` multiplies the router's
-  per-endpoint capacity by `MR_HPA_MAX_REPLICAS / MR_REPLICAS_PER_REGION`: the
-  router is the region's only NEG endpoint, so at full scale-out an llm-d
-  region's capacity equals the baseline's (64 in-progress requests by default),
-  while below full scale-out it accepts up to that factor more in-progress
-  requests before spilling over. The router keeps the upstream chart's Envoy
-  timeouts: 86400 s route timeout and 1000 s `ext_proc` `message_timeout` per
-  endpoint picker exchange, so long streams are bounded by the load balancer's
-  `MR_BACKEND_TIMEOUT_SEC` (3600 s).
+  also fails when the region has no ready model server. Backend services also
+  configure `outlier_detection` (5 consecutive 5xx, 10 s interval, 30 s base
+  ejection, 50% max ejection) to eject degraded endpoints before health-check
+  thresholds trip. Each proxy NEG endpoint advertises its per-endpoint capacity
+  directly (no artificial HPA multiplier), and `global_lb.sh` warns when a
+  region has fewer than two zonal NEGs (`MR_REQUIRE_NEG_ENDPOINTS=true` fails
+  fast if any attached NEG has zero endpoints). The router keeps the upstream
+  chart's Envoy timeouts: 86400 s route timeout and 1000 s `ext_proc`
+  `message_timeout` per endpoint picker exchange, so long streams are bounded by
+  the load balancer's `MR_BACKEND_TIMEOUT_SEC` (3600 s).
 - **Baseline.** The load balancer sends traffic straight to the plain vLLM pods'
   NEGs (`locality_lb_policy = "LEAST_REQUEST"` within each chosen region;
   `MR_BASELINE_LOCALITY_LB_POLICY=ROUND_ROBIN` reproduces the October 2026
@@ -183,7 +182,7 @@ Each step can also be run individually:
   provisioning to `../../terraform/multi-region/provision.sh --parallel` and
   parallel model staging to `stage_hf_model`)
 - `scripts/deploy-arm.sh <baseline|llmd>`
-- `scripts/set-route.sh --backend <baseline|ppcr|ob> --lb-mode <locality|capacity|zone-spray|preferred>`
+- `scripts/set-route.sh --backend <baseline|ppcr|ob|fc> --lb-mode <locality|capacity|zone-spray|preferred>`
 - `scripts/run-benchmark.sh --arm <label> --workload <shared-prefix|chat>`
 - `scripts/delete-arm.sh <arm> [--hold-gpus]`
 - `bench/record_scaling.py`: records HPA, Deployment, pod, and GPU node state
@@ -216,17 +215,25 @@ Results are written under `${MR_WORK_DIR}/results`, outside the repository:
 
 ## Optional: GKE Pod snapshots
 
-With `MR_POD_SNAPSHOTS_ENABLED=true`, the first llm-d model server pod of each
-region is checkpointed once vLLM is healthy. Every later pod, for example the
-ones the HPA adds, is restored from that snapshot instead of loading and
-compiling the model. In the scale-out test, a restored replica was Ready 26–41 s
-after it was scheduled; a cold one took 3:10–5:01.
+With `MR_POD_SNAPSHOTS_ENABLED=true`, `deploy-arm.sh` bootstraps each region
+using a dedicated 1-replica `*-snap-src` Deployment
+(`acp-mr/arm=llmd-snapshot-source`, excluded from EPP routing) that shares
+`acp-mr/snapshot-group: llmd-decode` with the serving Deployment. The source pod
+sends a warm-up completion, triggers `/proc/gvisor/checkpoint`, and only creates
+`/tmp/pod-snapshot-ready` (which gates `startupProbe`) after checkpoint/restore
+returns. Once the `PodSnapshot` reaches `AllSnapshotsAvailable`, `deploy-arm.sh`
+deletes `*-snap-src` and rolls out the serving Deployment in place (never
+deleting an active serving Deployment) with `/health` `livenessProbe` active
+after startup and `memory` request=limit (`140Gi`). Single-GPU pods
+(`MR_GPU_COUNT=1`, `MR_TENSOR_PARALLEL_SIZE=1`) are enforced fail-fast. In the
+scale-out test, a restored replica was Ready 26–41 s after it was scheduled; a
+cold one took 3:10–5:01.
 
 ```bash
 export MR_POD_SNAPSHOTS_ENABLED=true
 # Snapshot bucket and IAM (online_gpu), and the cluster feature, across regions:
 ACP_DEPLOY_CORE_PLATFORM=false scripts/deploy-all.sh --regions-only
-# Bootstrap (one cold replica per region, then the HPA's replicas restored):
+# Zero-downtime bootstrap (1-replica *-snap-src per region, then serving replicas restored):
 scripts/deploy-arm.sh llmd --backend ob
 ```
 
@@ -239,6 +246,33 @@ scripts/deploy-arm.sh llmd --backend ob
   and deletes the old snapshots when the pod spec changes.
 - Snapshots stay in the regional bucket for the next deployment. They're about
   66 GiB per region; `teardown-all.sh` deletes them.
+
+## EPP flow control
+
+The pinned upstream llm-d `flow-control` router release
+(`guides/flow-control/router/flow-control.values.yaml` at `MR_LLMD_GIT_REF`) is
+enabled by default (`MR_LLMD_FLOW_CONTROL=true`) and exposed as backend `fc`
+(`scripts/set-route.sh --backend fc`). Set `MR_LLMD_FC_MAX_CONCURRENCY` to
+override the upstream `concurrency-detector` default (`132`) for your hardware
+and model.
+
+- **Design flexibility on one shared GPU pool**: Upstream `flow-control`
+  configures three priority bands (`priority: 100` for latency-sensitive
+  interactive traffic, `priority: 0` for standard requests, and `priority: -10`
+  for background or batch jobs) with round-robin fairness and FCFS ordering,
+  letting teams co-locate mixed SLAs on the same regional GPU fleet without
+  splitting clusters.
+- **Measured latency gains under burst load**: Holding excess requests in EPP
+  prevents vLLM batch saturation and KV-cache eviction. In a live 140-request
+  burst (`Qwen/Qwen3-32B`), capping Wave 1 admission at 116 requests lowered
+  Wave 1 p50 latency by 0.60 s (7.70 s vs. 8.30 s without flow control).
+- **Seamless end-customer experience**: Overflow requests drain cleanly in Wave
+  2 (`140/140` HTTP 200, zero dropped streams) while `GET /health :8081` probes
+  bypass the queue in 6.5–13.3 ms, so the cross-region load balancer keeps busy
+  regions healthy and spills over smoothly. Because EPP queues overflow upstream
+  (`vllm:num_requests_waiting` stays near `0`), HPA scales on
+  `vllm:num_requests_running` (configured in `hpa.tpl.yaml`) or EPP queue-depth
+  metrics.
 
 See the
 [three-region scale-out guide](/docs/platforms/gke/base/use-cases/inference-ref-arch/llmd/llmd-multi-region-scale-out.md)

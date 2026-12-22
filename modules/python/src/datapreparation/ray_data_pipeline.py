@@ -18,16 +18,9 @@ import logging
 import time
 from typing import Any, Dict, Iterable, List, Optional
 
+import pyarrow
 import ray
-
-try:
-    import pyarrow
-    from pyarrow import csv
-except ImportError:
-    from unittest.mock import MagicMock
-
-    pyarrow = MagicMock()
-    csv = MagicMock()
+from pyarrow import csv
 
 from .qa_generator import (
     DATASET_COLUMNS,

@@ -14,7 +14,7 @@
 
 locals {
   image_destination = local.mft_fine_tuning_image_url
-  image_directory   = "container-images/cpu/mft-fine-tuning/pytorch/"
+  image_directory   = "container-images/cpu/mft-fine-tuning/pytorch"
   source_folder     = "${local.acp_root}/container-images/cpu/mft-fine-tuning/pytorch/src"
 }
 
@@ -33,7 +33,7 @@ resource "terraform_data" "submit_docker_build" {
 gcloud beta builds submit \
 --config="${self.input.image_directory}/cloudbuild.yaml" \
 --gcs-source-staging-dir="gs://${self.input.cloudbuild_source_bucket_name}/source" \
---ignore-file=${self.input.image_directory}/.gcloudignore \
+--ignore-file="${self.input.image_directory}/.gcloudignore" \
 --project="${self.input.cloudbuild_project_id}" \
 --quiet \
 --service-account="${self.input.cloudbuild_service_account_id}" \
@@ -48,6 +48,6 @@ EOT
     cloudbuild_yaml_hash = filebase64sha256("${local.acp_root}/${local.image_directory}/cloudbuild.yaml")
     dockerfile_hash      = filebase64sha256("${local.acp_root}/${local.image_directory}/Dockerfile")
     ignore_file_hash     = filebase64sha256("${local.acp_root}/${local.image_directory}/.gcloudignore")
-    source_hash          = sha256(join("", [for file in fileset("${local.source_folder}", "**") : filesha256("${local.source_folder}/${file}")]))
+    source_hash          = sha256(join("", [for file in sort(setunion(fileset(local.source_folder, "*.py"), fileset(local.source_folder, "*.txt"), fileset(local.source_folder, "*.conf"), fileset(local.source_folder, "*.yaml"))) : filesha256("${local.source_folder}/${file}")]))
   }
 }

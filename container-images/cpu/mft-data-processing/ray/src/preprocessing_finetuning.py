@@ -76,12 +76,8 @@ def preprocess_finetuning():
         "pip": [
             "google-cloud-storage==3.17.1",
             "spacy==3.8.18",
-            "jsonpickle==4.1.4",
-            "pydantic==2.14.3",
             "fsspec==2026.9.0",
             "gcsfs==2026.10.1",
-            "transformers==5.23.0",
-            "diffusers==0.43.0",
         ],
         "env_vars": {"PIP_NO_CACHE_DIR": "1", "PIP_DISABLE_PIP_VERSION_CHECK": "1"},
     }

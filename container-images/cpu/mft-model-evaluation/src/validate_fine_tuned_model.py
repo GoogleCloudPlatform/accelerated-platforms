@@ -13,18 +13,20 @@
 # limitations under the License.
 
 import concurrent.futures
-import json
 import logging
 import logging.config
 import os
 import re
 import signal
 import sys
+import threading
 
 import pandas as pd
 import requests
 from datasets import load_from_disk
 from google.cloud import storage
+from requests.adapters import HTTPAdapter
+from urllib3.util.retry import Retry
 
 # Seconds to wait for the answer of the model to a question
 REQUEST_TIMEOUT_SECONDS = 600
@@ -66,6 +68,25 @@ class ModelEvaluation:
         self.df = pd.concat([self.validation_df, self.test_df], axis=0).reset_index(
             drop=True
         )
+        self._thread_local = threading.local()
+
+    def _get_session(self) -> requests.Session:
+        """Returns a per-thread HTTP session with bounded retries on transient 5xx."""
+        session = getattr(self._thread_local, "session", None)
+        if session is None:
+            session = requests.Session()
+            retry = Retry(
+                total=3,
+                backoff_factor=1.0,
+                status_forcelist=(502, 503, 504),
+                allowed_methods=frozenset({"POST"}),
+                raise_on_status=False,
+            )
+            adapter = HTTPAdapter(max_retries=retry)
+            session.mount("http://", adapter)
+            session.mount("https://", adapter)
+            self._thread_local.session = session
+        return session
 
     def get_prediction(self, user_message: str) -> str:
         """Sends a question to the model and returns the answer of the model."""
@@ -75,27 +96,27 @@ class ModelEvaluation:
             "model": self.model_name,
             "messages": [{"role": "user", "content": user_message}],
             "temperature": 0.5,
-            "top_k": 1.0,
+            "top_k": 1,
             "top_p": 1.0,
             # The longest answers of the test dataset have more than 256 tokens
             "max_tokens": 512,
         }
-        response = requests.post(
+        response = self._get_session().post(
             self.api_endpoint,
             headers=headers,
-            data=json.dumps(request_data),
+            json=request_data,
             timeout=REQUEST_TIMEOUT_SECONDS,
         )
+        response.raise_for_status()
 
-        # Check for Successful Response
-        if response.status_code == 200:
-            response_data = response.json()
-            # Assuming the response structure matches OpenAI's format
-            return response_data["choices"][0]["message"]["content"]
-
-        logger.error(f"Error: {response.status_code} - {response.text}")
-        # An empty prediction keeps the predictions aligned with the questions
-        return ""
+        response_data = response.json()
+        # Assuming the response structure matches OpenAI's format
+        content = response_data["choices"][0]["message"]["content"]
+        if not isinstance(content, str):
+            raise RuntimeError(
+                f"Expected string prediction content from inference server, got {type(content).__name__}"
+            )
+        return content
 
     def predict(self):
         logger.info("Start prediction evaluation")
@@ -167,7 +188,7 @@ class ModelEvaluation:
         return predictions
 
     # Function to split an answer into its lines, product name and product details
-    def parse_answer(self, answer: str) -> (list[str], str, set[str]):
+    def parse_answer(self, answer: str) -> tuple[list[str], str | None, set[str]]:
         lines = [line.strip() for line in answer.splitlines() if line.strip()]
         product_name = None
         product_details = set()
@@ -210,7 +231,7 @@ class ModelEvaluation:
     # Count True Positives and False Positives
     def count_tp_fp(
         self, product_names: list[str], ground_truth: pd.DataFrame
-    ) -> (int, int):
+    ) -> tuple[int, int]:
         true_positives_count = 0
         false_positives_count = 0
         for product_name in product_names:
@@ -242,6 +263,8 @@ class ModelEvaluation:
         ground_truth = pd.DataFrame(self.training_df["Answer"])
         total_test_size = len(self.df)
         logger.info(f"Test dataset size: {total_test_size}")
+        if total_test_size == 0:
+            raise RuntimeError("Test dataset is empty; cannot calculate accuracy")
 
         product_names = self.extract_product_names(self.output_file)
 
@@ -271,11 +294,10 @@ class ModelEvaluation:
         # Compare the predictions with the expected answers of the test dataset
         predictions = self.extract_predictions(self.output_file)
         if len(predictions) != total_test_size:
-            logger.warning(
-                f"Found {len(predictions)} predictions for {total_test_size} questions, "
-                "unable to compare the predictions with the expected answers"
+            raise RuntimeError(
+                f"Found {len(predictions)} predictions for {total_test_size} questions; "
+                "cannot compare the predictions with the expected answers"
             )
-            return
 
         comparison = self.compare_with_expected_answers(
             predictions, self.df["Answer"].tolist()

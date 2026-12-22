@@ -24,6 +24,12 @@ MY_PATH="$(
 
 source "${MY_PATH}/../../../terraform/_shared_config/scripts/set_environment_variables.sh"
 
-envsubst < "${MY_PATH}/templates/deployment-a100.tpl.yaml" | sponge "${MY_PATH}/deployment-a100.yaml"
-envsubst < "${MY_PATH}/templates/job.tpl.yaml" | sponge "${MY_PATH}/job.yaml"
+export ACCELERATOR_TYPE="${ACCELERATOR_TYPE:-a100}"
+if [[ "${ACCELERATOR_TYPE}" != "a100" ]]; then
+  echo "Unsupported ACCELERATOR_TYPE='${ACCELERATOR_TYPE}'. Only 'a100' is supported." >&2
+  exit 1
+fi
+
+envsubst '${mft_model_evaluation_service_account_name} ${mft_bucket_model_name}' < "${MY_PATH}/templates/deployment-a100.tpl.yaml" | sponge "${MY_PATH}/deployment-a100.yaml"
+envsubst '${mft_model_evaluation_image_url} ${mft_data_bucket_name} ${ACCELERATOR_TYPE} ${mft_model_evaluation_service_account_name}' < "${MY_PATH}/templates/job.tpl.yaml" | sponge "${MY_PATH}/job.yaml"
 

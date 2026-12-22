@@ -85,7 +85,7 @@ worker:
   rayStartParams:
     block: "true"
     resources: '"{\"cpu\": 2}"'
-  initContainerImage: busybox:1.28
+  initContainerImage: busybox:1.37.0
   containerEnv:
     - name: RAY_AUTH_MODE
       value: "disabled"
@@ -109,7 +109,7 @@ additionalWorkerGroups:
     rayStartParams:
       block: "true"
       resources: '"{\"l4_gpu\": 2}"'
-    initContainerImage: "busybox:1.28"
+    initContainerImage: "busybox:1.37.0"
     containerEnv:
       - name: RAY_AUTH_MODE
         value: "disabled"

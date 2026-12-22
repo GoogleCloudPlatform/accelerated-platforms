@@ -41,7 +41,8 @@ spec:
             - |
               set -o errexit
               if [ -f /mlruns/mlflow.db ] && [ ! -f /mlruns/mlflow.db.before-v${mlflow_version} ]; then
-                cp /mlruns/mlflow.db /mlruns/mlflow.db.before-v${mlflow_version}
+                cp /mlruns/mlflow.db /mlruns/mlflow.db.before-v${mlflow_version}.tmp
+                mv /mlruns/mlflow.db.before-v${mlflow_version}.tmp /mlruns/mlflow.db.before-v${mlflow_version}
               fi
               mlflow db upgrade sqlite:///mlruns/mlflow.db
               exec mlflow server \
@@ -53,6 +54,13 @@ spec:
           command: ["sh", "-c"]
           image: ghcr.io/mlflow/mlflow:v${mlflow_version}
           name: mlflow
+          readinessProbe:
+            failureThreshold: 3
+            httpGet:
+              path: /health
+              port: ${service_port}
+            periodSeconds: 10
+            timeoutSeconds: 5
           resources:
             limits:
               cpu: "2"
@@ -60,6 +68,13 @@ spec:
             requests:
               cpu: "2"
               memory: 10Gi
+          startupProbe:
+            failureThreshold: 60
+            httpGet:
+              path: /health
+              port: ${service_port}
+            periodSeconds: 10
+            timeoutSeconds: 5
           volumeMounts:
             - mountPath: /mlruns
               name: gcs-fuse-csi-ephemeral

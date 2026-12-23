@@ -168,7 +168,7 @@ variable "kuberay_gmp_frontend_version" {
 }
 
 variable "kuberay_grafana_version" {
-  default     = "13.4.0"
+  default     = "13.4.1"
   description = "Version of Grafana (grafana/grafana) deployed for KubeRay monitoring dashboards."
   type        = string
 }
@@ -192,7 +192,7 @@ variable "kuberay_version" {
 }
 
 variable "kueue_version" {
-  default     = "0.21.0"
+  default     = "0.21.2"
   description = "Version of Kueue (https://github.com/kubernetes-sigs/kueue) to install."
   type        = string
 }
@@ -210,7 +210,7 @@ variable "pathways_version" {
 }
 
 variable "mlflow_version" {
-  default     = "3.18.0"
+  default     = "3.19.0"
   description = "Version of MLflow (https://github.com/mlflow/mlflow) to install."
   type        = string
 }

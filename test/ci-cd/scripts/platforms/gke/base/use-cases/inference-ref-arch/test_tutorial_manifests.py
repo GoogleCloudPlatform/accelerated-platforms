@@ -72,6 +72,9 @@ class TutorialManifestsTest(unittest.TestCase):
 
     def test_hf_model_download_job_pins_cloud_sdk_image(self) -> None:
         """Prevents floating cloud-sdk:slim regressions (issue #613)."""
+        # Note: newer cloud-sdk:*-slim builds dropped pip3 (issue #613), which
+        # install_packages.sh relies on. Before bumping the pinned version,
+        # verify that pip3 is still included in the target image.
         job_yaml = _MANIFESTS_ROOT / "model-download/huggingface/job.yaml"
         content = job_yaml.read_text(encoding="utf-8")
         self.assertRegex(
@@ -119,17 +122,19 @@ class TutorialManifestsTest(unittest.TestCase):
                         "repository org/prefix",
                     )
 
+                if new_names:
+                    self.assertNotRegex(
+                        kustomization,
+                        _CONTAINER_IMAGE_REPLACEMENT_RE,
+                        f"Overlay {label} with an images override must not "
+                        "overwrite it with data.CONTAINER_IMAGE_URL",
+                    )
+
                 if "gemma-4" in name:
                     self.assertGreater(
                         len(new_names),
                         0,
                         f"Gemma 4 overlay {label} must override the vLLM image",
-                    )
-                    self.assertNotRegex(
-                        kustomization,
-                        _CONTAINER_IMAGE_REPLACEMENT_RE,
-                        f"Gemma 4 overlay {label} must not overwrite its "
-                        "images override with data.CONTAINER_IMAGE_URL",
                     )
 
     def test_vllm_overlay_model_ids_consistent_by_model_name(self) -> None:

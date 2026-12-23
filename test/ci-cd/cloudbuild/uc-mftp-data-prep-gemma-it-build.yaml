@@ -14,20 +14,34 @@
 
 options:
   logging: CLOUD_LOGGING_ONLY
+  machineType: E2_HIGHCPU_8
+  workerRelease: rapid
 
 steps:
   - args:
-      - --cache=true
-      - --cache-ttl=48h
-      - --context=dir://use-cases/model-fine-tuning-pipeline/data-preparation/gemma-it/src
-      - --destination=${_AR_REPO_LOCATION}-docker.pkg.dev/${PROJECT_ID}/ci-cd/uc-mftp-data-prep-gemma-it-build:${SHORT_SHA}
-      - --dockerfile=use-cases/model-fine-tuning-pipeline/data-preparation/gemma-it/src/Dockerfile
-      - --log-format=text
-      - --log-timestamp=false
-      - --verbosity=info
-    id: "Build use-cases/model-fine-tuning-pipeline/data-preparation/gemma-it/src image"
-    name: "gcr.io/kaniko-project/executor:latest"
+      - buildx
+      - create
+      - --driver=docker-container
+      - --driver-opt=image=moby/buildkit:v0.35.2@sha256:806a47f64ca083ba5729962932a9a5221cce2caf09948e20e671161835091f0c
+      - --name=builder
+      - --use
+    id: "Create Buildx builder"
+    name: "gcr.io/cloud-builders/docker@sha256:4af50b51722e82fc3455448de14935a8d9086d4df84260c51cc9ff98f3b4f72d"
     waitFor: ["-"]
+
+  - args:
+      - buildx
+      - build
+      - --builder=builder
+      - --cache-from=type=registry,ref=${_AR_REPO_LOCATION}-docker.pkg.dev/${PROJECT_ID}/ci-cd/uc-mftp-data-prep-gemma-it-build:build-cache
+      - --cache-to=type=registry,ref=${_AR_REPO_LOCATION}-docker.pkg.dev/${PROJECT_ID}/ci-cd/uc-mftp-data-prep-gemma-it-build:build-cache,mode=max,image-manifest=true,oci-mediatypes=true,ignore-error=true
+      - --push
+      - --file=use-cases/model-fine-tuning-pipeline/data-preparation/gemma-it/src/Dockerfile
+      - --tag=${_AR_REPO_LOCATION}-docker.pkg.dev/${PROJECT_ID}/ci-cd/uc-mftp-data-prep-gemma-it-build:${SHORT_SHA}
+      - use-cases/model-fine-tuning-pipeline/data-preparation/gemma-it/src
+    id: "Build use-cases/model-fine-tuning-pipeline/data-preparation/gemma-it/src image"
+    name: "gcr.io/cloud-builders/docker@sha256:4af50b51722e82fc3455448de14935a8d9086d4df84260c51cc9ff98f3b4f72d"
+    waitFor: ["Create Buildx builder"]
 
 substitutions:
   _AR_REPO_LOCATION: "us-central1"

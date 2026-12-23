@@ -1,5 +1,10 @@
+appuser
+buildkit
 buildx
 containerd
 dind
 healthcheck
+mediatypes
+moby
+nonroot
 opencontainers

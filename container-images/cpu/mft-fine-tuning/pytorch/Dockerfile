@@ -18,9 +18,6 @@
 # src/requirements.txt. The base images provide the torchvision and torchaudio
 # builds for that PyTorch version, a different torch version breaks them.
 
-# DEVELOPMENT DEVELOPMENT DEVELOPMENT DEVELOPMENT DEVELOPMENT DEVELOPMENT
-# DEVELOPMENT DEVELOPMENT DEVELOPMENT DEVELOPMENT DEVELOPMENT DEVELOPMENT
-# DEVELOPMENT DEVELOPMENT DEVELOPMENT DEVELOPMENT DEVELOPMENT DEVELOPMENT
 FROM pytorch/pytorch:2.15.0-cuda13.2-cudnn9-devel AS devel
 
 ENV PYTHONDONTWRITEBYTECODE=1
@@ -28,40 +25,36 @@ ENV PYTHONUNBUFFERED=1
 
 WORKDIR /workspace/
 
-RUN apt-get update && \
-  apt-get install -y \
-  git && \
-  rm -rf /var/lib/apt/lists/* && \
+RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
+  --mount=type=cache,target=/var/lib/apt,sharing=locked \
+  rm -f /etc/apt/apt.conf.d/docker-clean && \
+  apt-get update && \
+  apt-get install -y --no-install-recommends git && \
   mkdir -p /workspace/wheels
 
 COPY --from=primary requirements.txt /workspace/
 
-RUN pip wheel --no-cache-dir --no-deps --wheel-dir /workspace/wheels -r /workspace/requirements.txt
+RUN --mount=type=cache,target=/root/.cache/pip \
+  pip wheel --no-deps --wheel-dir /workspace/wheels -r /workspace/requirements.txt
 
-
-
-
-
-# FINAL FINAL FINAL FINAL FINAL FINAL FINAL FINAL FINAL FINAL FINAL FINAL
-# FINAL FINAL FINAL FINAL FINAL FINAL FINAL FINAL FINAL FINAL FINAL FINAL
-# FINAL FINAL FINAL FINAL FINAL FINAL FINAL FINAL FINAL FINAL FINAL FINAL
-FROM pytorch/pytorch:2.15.0-cuda13.2-cudnn9-runtime
+FROM pytorch/pytorch:2.15.0-cuda13.2-cudnn9-runtime AS runtime
 
 WORKDIR /workspace/
 
-RUN apt-get update && \
-  apt-get install -y \
-  git && \
-  rm -rf /var/lib/apt/lists/*
+RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
+  --mount=type=cache,target=/var/lib/apt,sharing=locked \
+  rm -f /etc/apt/apt.conf.d/docker-clean && \
+  apt-get update && \
+  apt-get install -y --no-install-recommends git
 
-COPY --from=devel /workspace/wheels /workspace/wheels
 COPY --from=primary requirements.txt /workspace/
 
 # The Python environment of the base image is marked as externally managed
 # (PEP 668). The packages are installed into that environment. pip replaces the
 # torch build of the base image with the wheel of the same version from PyPI,
 # and keeps the torchvision and torchaudio builds of the base image.
-RUN pip install --break-system-packages --no-cache /workspace/wheels/*
+RUN --mount=type=bind,from=devel,source=/workspace/wheels,target=/workspace/wheels \
+  pip install --break-system-packages --no-cache-dir /workspace/wheels/*
 
 # Fail the build if the packages used for fine-tuning can't be imported, for
 # example when the torch version doesn't match the base image.

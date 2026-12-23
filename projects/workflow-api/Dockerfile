@@ -1,3 +1,5 @@
+# syntax=docker.io/docker/dockerfile:1.17.1
+
 # Copyright 2025 Google LLC
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
@@ -12,19 +14,28 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-FROM golang:1.24-alpine
+FROM golang:1.27-alpine AS builder
 
 WORKDIR /app
 
 COPY go.mod go.sum /app/
 
-RUN go mod download && go mod verify
+RUN --mount=type=cache,target=/go/pkg/mod \
+    go mod download && go mod verify
 
 COPY . /app/
 
-RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -ldflags="-w -s" -o go-api-server ./cmd/server/main.go && \
-  chmod +x go-api-server
+RUN --mount=type=cache,target=/go/pkg/mod \
+    --mount=type=cache,target=/root/.cache/go-build \
+    CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -ldflags="-w -s" -o /app/go-api-server ./cmd/server/main.go && \
+    chmod +x /app/go-api-server
+
+FROM gcr.io/distroless/static-debian13:nonroot AS runtime
+
+WORKDIR /app
+
+COPY --link --from=builder /app/go-api-server /app/go-api-server
 
 EXPOSE 8080
 
-CMD ["/app/go-api-server"]
+ENTRYPOINT ["/app/go-api-server"]

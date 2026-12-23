@@ -6,6 +6,24 @@ This example implements online inference using GPUs on Google Kubernetes Engine
 This example is built on top of the
 [GKE Inference reference architecture](/docs/platforms/gke/base/use-cases/inference-ref-arch/README.md).
 
+## Overview
+
+This guide deploys real-time (online) text-to-image and diffusion model serving
+on GKE GPUs using Hugging Face Diffusers (and SGLang-Diffusers for
+`FLUX.2-klein-4B`) on top of the GKE Inference reference implementation
+(`online_gpu` terraservice). Use it for interactive creative, media, marketing,
+and product-image generation workloads running self-hosted open diffusion models
+on GPUs (see the
+[MaxDiffusion TPU guide](/docs/platforms/gke/base/use-cases/inference-ref-arch/online-inference-tpu/max-diffusion-with-hf-model.md)
+when targeting Cloud TPU). Supported sample models are
+`black-forest-labs/FLUX.1-schnell` (gated on Hugging Face; tested on `l4` and
+`h100`) and `black-forest-labs/FLUX.2-klein-4B` (ungated; tested on `l4`,
+`l4-x2`, `l4-x4`, `rtx-pro-6000`, and GKE Standard-only fractional slices
+`rtx-pro-6000-1-2` and `rtx-pro-6000-1-4`), selectable via `ACCELERATOR_TYPE`.
+Prerequisites: the GKE Inference reference implementation deployed and a Hugging
+Face Hub Read access token secret in Secret Manager (a single-newline
+placeholder secret version is still required even for ungated models).
+
 ## Before you begin
 
 1. Deploy and configure the

@@ -21,9 +21,9 @@
 # TestClient drives. Google ADK is not installed: test_app_services.py always
 # replaces it with a stand-in.
 
-fastapi==0.162.4
-google-auth==2.62.2
-httpx==0.28.1
+fastapi==0.165.2
+google-auth==2.63.3
+httpx==0.29.0
 requests==2.34.2
 starlette==1.10.0
-uvicorn==0.54.0
+uvicorn==0.56.0

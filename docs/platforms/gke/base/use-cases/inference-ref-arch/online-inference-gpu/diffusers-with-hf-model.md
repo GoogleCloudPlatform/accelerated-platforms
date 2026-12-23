@@ -182,7 +182,6 @@ placeholder secret version is still required even for ungated models).
    > ignore this warning. It's due to the GPU virtualization layer masking
    > hardware probes from the PyTorch JIT compiler. It does not affect inference
    > performance or stability.
-
    - **NVIDIA Tesla L4 24GB**:
 
      - 1x **NVIDIA Tesla L4**:

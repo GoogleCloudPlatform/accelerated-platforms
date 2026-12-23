@@ -213,7 +213,6 @@ This example is built on top of the
     | llama-4-scout-17b-16e-instruct | ❌  | ✅   | ✅   | ✅           |
     | qwen3-32b                      | ✅  | ✅   | ✅   | ✅           |
     | qwen3-6-35b-a3b                | ❌  | ✅   | ❌   | ✅           |
-
     - **NVIDIA Tesla L4 24GB**:
 
       ```shell

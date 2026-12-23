@@ -18,15 +18,11 @@ terraform {
   required_providers {
     external = {
       source  = "hashicorp/external"
-      version = "2.3.5"
+      version = "2.4.2"
     }
     google = {
       source  = "hashicorp/google"
-      version = "8.8.0"
-    }
-    google-beta = {
-      source  = "hashicorp/google-beta"
-      version = "8.8.0"
+      version = "8.12.0"
     }
   }
 

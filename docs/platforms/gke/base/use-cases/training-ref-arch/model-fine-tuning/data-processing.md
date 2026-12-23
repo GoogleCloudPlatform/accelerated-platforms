@@ -1,5 +1,22 @@
 # Distributed Data Processing with Ray on GKE
 
+## Overview
+
+This guide demonstrates distributed, Python-native ML data preprocessing for
+model fine-tuning using Ray (KubeRay) on GKE as part of the GKE Training
+reference architecture. Using Ray on GKE lets data and ML teams horizontally
+scale CPU- and I/O-intensive ETL tasks (such as text cleaning, image URL
+validation and downloading, and attribute extraction) across managed Kubernetes
+workers without rewriting pipelines for Spark, while monitoring jobs through the
+Ray Dashboard, Google Cloud Logging, and Prometheus/Grafana. In this
+architecture, a KubeRay cluster reads raw CSV data (the public Flipkart
+eCommerce subset) from Cloud Storage, runs `preprocessing_finetuning.py` across
+distributed workers (~15-20 minutes), downloads validated images back to Cloud
+Storage, and writes the cleaned dataset CSV for downstream fine-tuning.
+Prerequisites: the GKE Training reference implementation (`model_fine_tuning`
+terraservice) plus a Kaggle API token and a Hugging Face Hub Read access token
+in Secret Manager.
+
 ## Dataset
 
 [This](https://www.kaggle.com/datasets/PromptCloudHQ/flipkart-products) is a

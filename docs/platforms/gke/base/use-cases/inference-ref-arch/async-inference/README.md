@@ -6,6 +6,19 @@ This example implements async inference using GPUs on Google Kubernetes Engine
 This example is built on top of the
 [GKE Inference reference architecture](/docs/platforms/gke/base/use-cases/inference-ref-arch/README.md).
 
+## When to choose async inference
+
+Use this queue-backed (Pub/Sub) GKE pattern when inference traffic is
+intermittent, spiky, or involves long-running requests where callers do not need
+a synchronous blocking HTTP response, allowing queues to buffer load spikes,
+smooth GPU utilization, and scale workers cleanly without timing out clients.
+Pick online inference for strict real-time interactive latency (chat/APIs), or
+offline batch inference for large scheduled datasets optimized purely for
+throughput and cost. Built on the GKE Inference reference implementation
+(`async_gpu` terraservice), it deploys a vLLM GPU server with a CPU Pub/Sub
+subscriber and load generator, tested with `meta-llama/Llama-3.3-70B-Instruct`
+on NVIDIA H100 and H200 GPUs.
+
 ## Before you begin
 
 - The

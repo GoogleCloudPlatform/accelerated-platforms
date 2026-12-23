@@ -12,6 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import gc
 import glob
 import logging
 import logging.config
@@ -107,6 +108,10 @@ def formatting_prompts_func(example):
         text = f"""{example["prompt"][i]}\n{EOS_TOKEN}"""
         # The model is fine-tuned to generate the text after the delimiter
         prompt, delimiter, completion = text.partition(INPUT_OUTPUT_DELIMITER)
+        if not delimiter:
+            raise ValueError(
+                f"Prompt at index {i} is missing delimiter {INPUT_OUTPUT_DELIMITER!r}"
+            )
         prompts.append(f"{prompt}{delimiter}")
         completions.append(completion)
     return {"prompt": prompts, "completion": completions}
@@ -426,6 +431,7 @@ if __name__ == "__main__":
             os.path.join(checkpoint, ADAPTER_CHECKPOINT_FOLDER),
             adapter_name=trainer.model.active_adapter,
             is_trainable=True,
+            strict_adapter_check="error",
         )
         if load_result.unexpected_keys or not adapter_is_trained(trainer.model):
             raise RuntimeError(
@@ -444,46 +450,51 @@ if __name__ == "__main__":
             logger.info(f"Version: {mv.version}")
 
     logger.info("Saving new model started")
-    trainer.model.save_pretrained(new_model)
+    # Every process must call save_pretrained so FSDP gathers weights across ranks;
+    # only the main process writes the adapter files to disk.
+    trainer.model.save_pretrained(
+        new_model,
+        is_main_process=accelerator.is_main_process,
+    )
+    accelerator.wait_for_everyone()
     logger.info("Saving new model completed")
 
-    logger.info("Merging the new model with base model started")
-    # Reload model in FP16 and merge it with LoRA weights
-    base_model = AutoModelForCausalLM.from_pretrained(
-        dtype=torch.bfloat16,
-        low_cpu_mem_usage=True,
-        pretrained_model_name_or_path=model_name,
-        return_dict=True,
-    )
-    model = PeftModel.from_pretrained(
-        model=base_model,
-        model_id=new_model,
-    )
-    # Without this check, a model without the fine-tuning would be saved
-    if not adapter_is_trained(model):
-        raise RuntimeError(
-            f"The adapter that was saved in '{new_model}' has no fine-tuned weights"
-        )
-    model = model.merge_and_unload()
-    logger.info("Merging the new model with base model completed")
+    # Release the distributed trainer and model before reloading the base model on rank 0
+    del trainer
+    del model
+    gc.collect()
+    torch.cuda.empty_cache()
 
-    logger.info("Accelerate unwrap model started")
-    unwrapped_model = accelerator.unwrap_model(model)
-    logger.info("Accelerate unwrap model completed")
-
-    logger.info("Save unwrapped model started")
-    unwrapped_model.save_pretrained(
-        is_main_process=accelerator.is_main_process,
-        save_directory=save_model_path,
-    )
-    logger.info("Save unwrapped model completed")
-
-    logger.info("Save new tokenizer started")
     if accelerator.is_main_process:
-        tokenizer.save_pretrained(save_model_path)
-    logger.info("Save new tokenizer completed")
+        logger.info("Merging the new model with base model started")
+        # Reload model in BF16 and merge it with LoRA weights
+        base_model = AutoModelForCausalLM.from_pretrained(
+            dtype=torch.bfloat16,
+            low_cpu_mem_usage=True,
+            pretrained_model_name_or_path=model_name,
+            return_dict=True,
+        )
+        merged_model = PeftModel.from_pretrained(
+            model=base_model,
+            model_id=new_model,
+        )
+        # Without this check, a model without the fine-tuning would be saved
+        if not adapter_is_trained(merged_model):
+            raise RuntimeError(
+                f"The adapter that was saved in '{new_model}' has no fine-tuned weights"
+            )
+        merged_model = merged_model.merge_and_unload()
+        logger.info("Merging the new model with base model completed")
 
-    # Barrier to ensure all processes wait until 'unwrapped model save' is completed
+        logger.info("Save merged model started")
+        merged_model.save_pretrained(save_directory=save_model_path)
+        logger.info("Save merged model completed")
+
+        logger.info("Save new tokenizer started")
+        tokenizer.save_pretrained(save_model_path)
+        logger.info("Save new tokenizer completed")
+
+    # Barrier to ensure all processes wait until rank 0 finishes saving the merged model
     accelerator.wait_for_everyone()
 
     logger.info("Script completed")

@@ -34,6 +34,7 @@ endswith
 execvp
 fastapi
 fillna
+finditer
 fromarray
 frombuffer
 fromisoformat
@@ -47,9 +48,11 @@ getattr
 getconn
 getenv
 getframerate
+getheader
 getnchannels
 getnframes
 getpid
+getresponse
 getsampwidth
 gmtime
 groupby
@@ -131,6 +134,7 @@ sampwidth
 scikit
 sentencepiece
 setdefaulttimeout
+settimeout
 shutil
 sitecustomize
 spacy
@@ -145,6 +149,7 @@ unittests
 urllib
 urlopen
 urlretrieve
+urlsplit
 uvicorn
 venv
 wakeup

@@ -54,7 +54,19 @@ spec:
             - -c
             - |
               set -euo pipefail
-              python3 -c "import runai_model_streamer" 2>/dev/null || pip install --no-cache-dir "runai-model-streamer[gcs]==0.17.1"
+              if ! python3 -c "import runai_model_streamer, runai_model_streamer_gcs" 2>/dev/null; then
+                # R-3.4 temporary shim: remove once upstream image bundles runai-model-streamer[gcs].
+                # Uses --no-deps --require-hashes so container torch wheels are never overwritten.
+                printf '%s\n' \
+                  'runai-model-streamer==0.17.1 --hash=sha256:2dd7b4dd5bc6b0c0dd2cfc875a32af40a5dd408db8026374e93ca34f8039321f --hash=sha256:3ffc2fb0edc4738e9bddf8c8606e70aa8bc28b3d1b8f2caf57f494c676735a63' \
+                  'runai-model-streamer-gcs==0.17.1 --hash=sha256:fbfc437d80f2b05e3c40f1f4e1467fa9ca6fafeb8e314b75338ff18ef1b1a614 --hash=sha256:4ce454de7ec8fab6d8f922e01810fdfe37b0a20fcbc77e0411e2c24356b87914' \
+                  > /tmp/runai-reqs.txt
+                python3 -c "import humanize" 2>/dev/null || printf '%s\n' \
+                  'humanize==4.17.0 --hash=sha256:02d0899527760efe18011944f882df4970943b4cdff7b5a0ba7fed43a576ef98' \
+                  >> /tmp/runai-reqs.txt
+                pip install --no-cache-dir --no-deps --require-hashes -r /tmp/runai-reqs.txt
+                rm -f /tmp/runai-reqs.txt
+              fi
               vllm serve "gs://${MODEL_BUCKET_NAME}/${FAST_MODEL,,}" \
                 --served-model-name="${FAST_MODEL}" \
                 --load-format=runai_streamer \
@@ -86,6 +98,10 @@ spec:
           env:
             - name: HF_HOME
               value: /tmp/huggingface
+            # PyTorch TCPStore / NCCL bootstrap record the rendezvous address inside
+            # the checkpointed process image; loopback stays valid across restores.
+            - name: VLLM_HOST_IP
+              value: "127.0.0.1"
           ports:
             - name: http
               containerPort: 8000
@@ -99,31 +115,27 @@ spec:
             limits:
               memory: 120Gi
               nvidia.com/gpu: "1"
+          # Restored replicas serve within seconds; omit livenessProbe so kubelet
+          # does not kill a cold-start pod paused during a checkpoint upload.
           startupProbe:
             httpGet:
               path: /health
               port: 8000
               scheme: HTTP
-            initialDelaySeconds: 45
-            periodSeconds: 10
-            timeoutSeconds: 5
-            failureThreshold: 90
+            initialDelaySeconds: 0
+            periodSeconds: 2
+            timeoutSeconds: 2
+            failureThreshold: 1800
           readinessProbe:
             httpGet:
               path: /health
               port: 8000
               scheme: HTTP
-            periodSeconds: 10
-            timeoutSeconds: 5
+            initialDelaySeconds: 0
+            periodSeconds: 2
+            successThreshold: 1
+            timeoutSeconds: 2
             failureThreshold: 3
-          livenessProbe:
-            httpGet:
-              path: /health
-              port: 8000
-              scheme: HTTP
-            periodSeconds: 30
-            timeoutSeconds: 5
-            failureThreshold: 30
           volumeMounts:
             - name: dev-shm
               mountPath: /dev/shm

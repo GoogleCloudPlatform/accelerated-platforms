@@ -6,10 +6,10 @@ Two-role LLM serving stack for coding agents using `llm-d`, `LeaderWorkerSet`
 
 ## Architecture
 
-| Model Role          | Model                                             | Primary Hardware (TorchTPU)                                                | Fallback Hardware (CUDA vLLM)                                                                  | InferencePools                               |
-| ------------------- | ------------------------------------------------- | -------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- | -------------------------------------------- |
-| **Reasoning model** | `REASONING_MODEL` (`deepseek-ai/DeepSeek-V4-Pro`) | Multi-host TPU v6e `2x4` LWS (`size: 2`, TP=8, PP=2, `tpu-v6e-2x4-strict`) | Multi-node 8× NVIDIA RTX PRO 6000 96GB LWS (`size: 2`, TP=8, PP=2, `gpu-rtx-pro-6000-96gb-x8`) | `reasoning-tpu-pool` -> `reasoning-gpu-pool` |
-| **Fast model**      | `FAST_MODEL` (`google/gemma-4-31b-it`)            | Single-host TPU v6e `2x2` LWS (`size: 1`, TP=4, `tpu-v6e-2x2-strict`)      | Single-node 1× NVIDIA RTX PRO 6000 96GB Deployment (TP=1, FP8, `gpu-rtx-pro-6000-96gb-x1`)     | `fast-tpu-pool` -> `fast-gpu-pool`           |
+| Model Role          | Model                                             | Primary Hardware (TorchTPU)                                                          | Fallback Hardware (CUDA vLLM)                                                                     | InferencePools                               |
+| ------------------- | ------------------------------------------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| **Reasoning model** | `REASONING_MODEL` (`deepseek-ai/DeepSeek-V4-Pro`) | Multi-host TPU v6e `8x8` LWS (`size: 16`, DP=16, TP=4, EP=64, `tpu-v6e-8x8-strict`)  | Multi-node 8× NVIDIA H100 80GB LWS (`size: 2`, TP=8, PP=2, `gpu-h100-80gb-high-x8`)               | `reasoning-tpu-pool` -> `reasoning-gpu-pool` |
+| **Fast model**      | `FAST_MODEL` (`google/gemma-4-31b-it`)            | Single-host TPU v6e `2x2` LWS (`replicas: 2`, `size: 1`, TP=4, `tpu-v6e-2x2-strict`) | Single-node 1× NVIDIA RTX PRO 6000 96GB Deployment (TP=1, `bfloat16`, `gpu-rtx-pro-6000-96gb-x1`) | `fast-tpu-pool` -> `fast-gpu-pool`           |
 
 Both fast-tier pools enforce `--max-model-len=16384` so requests are accepted
 identically on TPU and the RTX PRO 6000 GPU fallback.
@@ -21,9 +21,9 @@ identically on TPU and the RTX PRO 6000 GPU fallback.
   `platforms/gke/base/core/custom_compute_class/templates/manifests/`, each with
   `nodePoolAutoCreation.enabled: true` and a Reservation -> On-Demand -> DWS
   FlexStart -> Spot priority order:
-  - TPU pools use `tpu-v6e-2x4-strict` and `tpu-v6e-2x2-strict`, which set
+  - TPU pools use `tpu-v6e-8x8-strict` and `tpu-v6e-2x2-strict`, which set
     `whenUnsatisfiable: DoNotScaleUp`.
-  - GPU fallback pools use the shared `gpu-rtx-pro-6000-96gb-x8` and
+  - GPU fallback pools use the shared `gpu-h100-80gb-high-x8` and
     `gpu-rtx-pro-6000-96gb-x1` classes, which do not set `whenUnsatisfiable`.
 - **Cross-accelerator TPU -> GPU failover** lives in `adaptive-model-router`:
   - The primary `HTTPRoute` rule sends 100% of traffic to the TPU pool.
@@ -56,7 +56,7 @@ identically on TPU and the RTX PRO 6000 GPU fallback.
   fallback pods stream weights directly from GCS using Run:ai Model Streamer.
 - **GKE Pod Snapshots**: `manifests/podsnapshot/` enables cooperative
   `/proc/gvisor/checkpoint` suspend/resume on the single-node
-  `fast-gpu-fallback` Deployment only (multi-node Ray LWS snapshots are not
+  `fast-gpu-fallback` Deployment only (multi-node LWS snapshots are not
   enabled). Apply the `vllm-podsnapshot-fast-restore/node-setup` prerequisite
   before relying on GPU Pod Snapshots.
 - **Network Isolation**: `NetworkPolicy` manifests restrict ingress to

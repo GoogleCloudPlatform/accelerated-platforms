@@ -13,10 +13,10 @@ This example is built on top of the
 
 ## Architecture overview
 
-| Model Role          | Variable          | Default Model                 | Primary Hardware                                                                                     | Fallback Hardware                                                                                                   | Routing Pool                                |
-| ------------------- | ----------------- | ----------------------------- | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
-| **Reasoning model** | `REASONING_MODEL` | `deepseek-ai/DeepSeek-V4-Pro` | Multi-host Cloud TPU v6e `2x4` LWS (`size: 2`, TP=8, PP=2, `tpu-v6e-2x4-strict`)                     | Multi-node 8× NVIDIA RTX PRO 6000 96GB LWS (`size: 2`, TP=8, PP=2, `gpu-rtx-pro-6000-96gb-x8`)                      | `reasoning-tpu-pool` → `reasoning-gpu-pool` |
-| **Fast model**      | `FAST_MODEL`      | `google/gemma-4-31b-it`       | Single-host Cloud TPU v6e `2x2` LWS (`size: 1`, TP=4, `tpu-v6e-2x2-strict`, `--max-model-len=16384`) | Single-node 1× NVIDIA RTX PRO 6000 96GB Deployment (TP=1, FP8, `gpu-rtx-pro-6000-96gb-x1`, `--max-model-len=16384`) | `fast-tpu-pool` → `fast-gpu-pool`           |
+| Model Role          | Variable          | Default Model                 | Primary Hardware                                                                                                    | Fallback Hardware                                                                                                          | Routing Pool                                |
+| ------------------- | ----------------- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
+| **Reasoning model** | `REASONING_MODEL` | `deepseek-ai/DeepSeek-V4-Pro` | Multi-host Cloud TPU v6e `8x8` LWS (`size: 16`, DP=16, TP=4, EP=64, `tpu-v6e-8x8-strict`)                           | Multi-node 8× NVIDIA H100 80GB LWS (`size: 2`, TP=8, PP=2, `gpu-h100-80gb-high-x8`)                                        | `reasoning-tpu-pool` → `reasoning-gpu-pool` |
+| **Fast model**      | `FAST_MODEL`      | `google/gemma-4-31b-it`       | Single-host Cloud TPU v6e `2x2` LWS (`replicas: 2`, `size: 1`, TP=4, `tpu-v6e-2x2-strict`, `--max-model-len=16384`) | Single-node 1× NVIDIA RTX PRO 6000 96GB Deployment (TP=1, `bfloat16`, `gpu-rtx-pro-6000-96gb-x1`, `--max-model-len=16384`) | `fast-tpu-pool` → `fast-gpu-pool`           |
 
 Both fast-tier pools enforce `--max-model-len=16384` so prompts behave
 identically across the TPU primary and the RTX PRO 6000 GPU fallback.
@@ -60,10 +60,10 @@ flowchart TD
     Router["Adaptive Model Router (Streaming + TPU->GPU Failover + Circuit Breaker)"]
     InfGW["GKE Inference Gateway (gke-l7-rilb Internal VIP)"]
     EPP["llm-d Endpoint Pickers (2x HA v1.1.0 Prefix-Cache & KV-Cache Aware)"]
-    FastTPU["Fast Model Primary: FAST_MODEL on TPU v6e-4 (TorchTPU, max-len 16384)"]
+    FastTPU["Fast Model Primary: FAST_MODEL on 2x TPU v6e-4 LWS (TorchTPU, max-len 16384)"]
     FastGPU["Fast Model Fallback: FAST_MODEL on 1x RTX PRO 6000 96GB (Pod Snapshots, max-len 16384)"]
-    ReasoningTPU["Reasoning Model Primary: REASONING_MODEL on TPU v6e-16 LWS (TorchTPU)"]
-    ReasoningGPU["Reasoning Model Fallback: REASONING_MODEL on 2x8 RTX PRO 6000 96GB LWS"]
+    ReasoningTPU["Reasoning Model Primary: REASONING_MODEL on TPU v6e-64 LWS (TorchTPU, 8x8)"]
+    ReasoningGPU["Reasoning Model Fallback: REASONING_MODEL on 2x8 H100 80GB LWS"]
     Agents["Placeholder Agent Actor (1x gVisor + NetworkPolicy + Headless Chrome)"]
 
     Surface -->|"HTTPS + IAP"| ExtGW
@@ -81,25 +81,25 @@ flowchart TD
 ## Before you begin
 
 - **Quota and cost prerequisites:** With the default replica counts enabled, the
-  serving stack requests **24 Cloud TPU v6e chips** (2× `2x4` slices for the
-  reasoning model + 2× `2x2` slices for the fast model) and **17 NVIDIA RTX PRO
-  6000 96GB GPUs** (2×8 LWS for reasoning GPU fallback + 1×1 Deployment for fast
-  GPU fallback) in your cluster region. Verify regional quota and budget before
-  applying all pools simultaneously, or scale down unused pools after
-  deployment.
+  serving stack requests **72 Cloud TPU v6e chips** (1× `8x8` slice of 64 chips
+  for the reasoning model + 2× `2x2` slices of 4 chips for the fast model) and
+  **16 NVIDIA H100 80GB GPUs + 1 NVIDIA RTX PRO 6000 96GB GPU** (2×8 LWS for
+  reasoning GPU fallback + 1×1 Deployment for fast GPU fallback) in your cluster
+  region. Verify regional quota and budget before applying all pools
+  simultaneously, or scale down unused pools after deployment.
 
 - **Single-node GPU Pod Snapshots prerequisite:** Cooperative Pod Snapshots are
   configured only on the single-node `fast-gpu-fallback` Deployment (multi-node
-  Ray LWS snapshots on `reasoning-gpu-fallback` are not enabled). Before relying
-  on GPU Pod Snapshots, apply the node-setup DaemonSet from
+  LWS snapshots on `reasoning-gpu-fallback` are not enabled). Before relying on
+  GPU Pod Snapshots, apply the node-setup DaemonSet from
   [vllm-podsnapshot-fast-restore/node-setup](/platforms/gke/base/use-cases/inference-ref-arch/kubernetes-manifests/online-inference-gpu/vllm-podsnapshot-fast-restore/node-setup).
 
 - Deploy and configure the
   [GKE Inference reference implementation](/platforms/gke/base/use-cases/inference-ref-arch/terraform/README.md)
   first (either `deploy-ap.sh` for GKE Autopilot or `deploy-standard.sh` for GKE
   Standard). This provisions the VPC, GKE cluster (`ADVANCED_DATAPATH`), core
-  model-agnostic Custom ComputeClasses (`tpu-v6e-2x4-strict` and
-  `tpu-v6e-2x2-strict` for the TPU pools, `gpu-rtx-pro-6000-96gb-x8` and
+  model-agnostic Custom ComputeClasses (`tpu-v6e-8x8-strict` and
+  `tpu-v6e-2x2-strict` for the TPU pools, `gpu-h100-80gb-high-x8` and
   `gpu-rtx-pro-6000-96gb-x1` for the GPU fallback pools), GMP auto-monitoring,
   LWS, and Inference Gateway CRDs.
 

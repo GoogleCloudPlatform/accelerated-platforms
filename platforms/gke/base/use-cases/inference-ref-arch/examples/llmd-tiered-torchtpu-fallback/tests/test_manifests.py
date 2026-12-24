@@ -36,8 +36,6 @@ CCC_DIR = REPO_ROOT / "platforms/gke/base/core/custom_compute_class/templates/ma
 # TPU primary pools: strict classes that never scale up outside their priorities.
 STRICT_TPU_CCC_FILES = [
     CCC_DIR / "tpu/v6e/custom-compute-tpu-v6e-8x8-strict.yaml",
-    CCC_DIR / "tpu/v6e/custom-compute-tpu-v6e-4x8-strict.yaml",
-    CCC_DIR / "tpu/v6e/custom-compute-tpu-v6e-2x4-strict.yaml",
     CCC_DIR / "tpu/v6e/custom-compute-tpu-v6e-2x2-strict.yaml",
 ]
 # GPU fallback pools: NVIDIA RTX PRO 6000 96GB (fast) & H100 80GB (reasoning).
@@ -134,8 +132,6 @@ class TestTieredLlmServingManifests(unittest.TestCase):
             ccc_names,
             {
                 "tpu-v6e-8x8-strict",
-                "tpu-v6e-4x8-strict",
-                "tpu-v6e-2x4-strict",
                 "tpu-v6e-2x2-strict",
                 "gpu-rtx-pro-6000-96gb-x1",
                 "gpu-h100-80gb-high-x8",
@@ -192,17 +188,45 @@ class TestTieredLlmServingManifests(unittest.TestCase):
                 container = tmpl["spec"]["containers"][0]
                 ports = {p["containerPort"] for p in container.get("ports", [])}
                 self.assertIn(8000, ports)
-                for probe in ("startupProbe", "readinessProbe", "livenessProbe"):
+                is_snapshot_pod = labels.get("llm-d.ai/pod-snapshot") == "enabled"
+                required_probes = (
+                    ("startupProbe", "readinessProbe")
+                    if is_snapshot_pod
+                    else ("startupProbe", "readinessProbe", "livenessProbe")
+                )
+                for probe in required_probes:
                     http_get = container.get(probe, {}).get("httpGet", {})
                     self.assertEqual(http_get.get("path"), "/health")
                     self.assertEqual(http_get.get("port"), 8000)
+                if is_snapshot_pod:
+                    self.assertNotIn(
+                        "livenessProbe",
+                        container,
+                        f"Pod-Snapshot workload {name} must omit livenessProbe",
+                    )
+                    env_map = {
+                        e["name"]: e.get("value") for e in container.get("env", [])
+                    }
+                    self.assertEqual(
+                        env_map.get("VLLM_HOST_IP"),
+                        "127.0.0.1",
+                        f"Pod-Snapshot workload {name} must set VLLM_HOST_IP=127.0.0.1",
+                    )
+
+                cmd_text = " ".join(container.get("command", []))
+                if "pip install" in cmd_text:
+                    self.assertIn(
+                        "--require-hashes",
+                        cmd_text,
+                        f"Workload {name} runtime pip install must use --require-hashes",
+                    )
 
                 # Verify CSI volumes are NOT mounted on Pod-Snapshot-enabled pods
                 # (GKE Pod Snapshots do not support CSI volumes), while non-snapshot
                 # pods use Secret Manager CSI (no hardcoded HF token).
                 volumes = {v["name"]: v for v in tmpl["spec"].get("volumes", [])}
                 volume_mounts = {m["name"] for m in container.get("volumeMounts", [])}
-                if labels.get("llm-d.ai/pod-snapshot") == "enabled":
+                if is_snapshot_pod:
                     self.assertNotIn("hf-token-csi", volumes)
                     self.assertNotIn("hf-token-csi", volume_mounts)
                     self.assertFalse(

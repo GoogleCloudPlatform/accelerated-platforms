@@ -17,33 +17,39 @@ data "google_compute_network" "vpc" {
   project = data.google_project.cluster.project_id
 }
 
-# Wait for GCP internal caches to propagate API enablement.
-resource "time_sleep" "wait_for_api_enablement" {
-  depends_on = [
-    google_project_service.servicenetworking_googleapis_com,
-    google_project_service.lustre_googleapis_com
-  ]
+# The private services access connection and the Lustre reserved range are
+# managed by the networking terraservice, because a VPC network has a single
+# servicenetworking.googleapis.com connection that is shared with other
+# workloads.
+data "google_compute_global_address" "lustre_ip_range" {
+  name    = local.network_cluster_private_services_access_lustre_range_name
+  project = data.google_project.cluster.project_id
 
-  create_duration = "60s"
+  lifecycle {
+    precondition {
+      condition     = var.network_cluster_private_services_access_lustre_enabled
+      error_message = "The lustre workload requires private services access for Managed Lustre. Set network_cluster_private_services_access_lustre_enabled to true and apply the networking terraservice first."
+    }
+  }
 }
 
-# Create an internal IP range reserved for Lustre VPC peering.
-resource "google_compute_global_address" "lustre_ip_range" {
-  depends_on    = [time_sleep.wait_for_api_enablement]
-  project       = data.google_project.cluster.project_id
-  name          = "${local.unique_identifier_prefix}-lustre-ip-range"
-  purpose       = "VPC_PEERING"
-  address_type  = "INTERNAL"
-  prefix_length = 20
-  network       = data.google_compute_network.vpc.id
+# The range and the connection used to be managed here. They are removed from
+# the state without being destroyed, because Lustre instances may be using
+# them. Import them in the networking terraservice, see README.md.
+removed {
+  from = google_compute_global_address.lustre_ip_range
+
+  lifecycle {
+    destroy = false
+  }
 }
 
-# Establish a private VPC connection to Google's service networking.
-resource "google_service_networking_connection" "lustre_peering" {
-  depends_on              = [time_sleep.wait_for_api_enablement]
-  network                 = data.google_compute_network.vpc.id
-  service                 = "servicenetworking.googleapis.com"
-  reserved_peering_ranges = [google_compute_global_address.lustre_ip_range.name]
+removed {
+  from = google_service_networking_connection.lustre_peering
+
+  lifecycle {
+    destroy = false
+  }
 }
 
 # Create a firewall rule to allow Lustre traffic from the peering range.
@@ -57,5 +63,5 @@ resource "google_compute_firewall" "allow_lustre" {
     ports    = ["988", "6988"]
   }
 
-  source_ranges = ["${google_compute_global_address.lustre_ip_range.address}/${google_compute_global_address.lustre_ip_range.prefix_length}"]
+  source_ranges = ["${data.google_compute_global_address.lustre_ip_range.address}/${data.google_compute_global_address.lustre_ip_range.prefix_length}"]
 }

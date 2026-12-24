@@ -21,8 +21,12 @@ locals {
   network_cluster_network_name             = var.network_cluster_network_name != null ? var.network_cluster_network_name : local.unique_identifier_prefix
   network_cluster_network_nat_gateway_name = var.network_cluster_network_nat_gateway_name != null ? var.network_cluster_network_nat_gateway_name : local.unique_identifier_prefix
   network_cluster_network_router_name      = var.network_cluster_network_router_name != null ? var.network_cluster_network_router_name : local.unique_identifier_prefix
-  network_cluster_subnet_node_name         = var.network_cluster_subnet_node_name != null ? var.network_cluster_subnet_node_name : local.unique_identifier_prefix
-  network_cluster_subnet_proxy_name        = var.network_cluster_subnet_proxy_name != null ? var.network_cluster_subnet_proxy_name : "${local.unique_identifier_prefix}-proxy"
+
+  network_cluster_private_services_access_cloudsql_range_name = "google-managed-services-${local.network_cluster_network_name}"
+  network_cluster_private_services_access_lustre_range_name   = "${local.unique_identifier_prefix}-lustre-ip-range"
+
+  network_cluster_subnet_node_name  = var.network_cluster_subnet_node_name != null ? var.network_cluster_subnet_node_name : local.unique_identifier_prefix
+  network_cluster_subnet_proxy_name = var.network_cluster_subnet_proxy_name != null ? var.network_cluster_subnet_proxy_name : "${local.unique_identifier_prefix}-proxy"
 }
 
 variable "network_cluster_network_dynamic_routing_mode" {
@@ -53,6 +57,20 @@ variable "network_cluster_pod_ipv4_cidr_block" {
   default     = null
   description = "Optional IP address range in CIDR notation for the cluster's Pods (for example, \"10.64.0.0/17\"). Set non-overlapping ranges across clusters when peering VPCs. If null, GKE automatically allocates a range."
   type        = string
+}
+
+variable "network_cluster_private_services_access_cloudsql_enabled" {
+  default     = false
+  description = "Reserve a private services access IP range for Cloud SQL on the cluster VPC network and add it to the network's servicenetworking.googleapis.com connection. Required by the agent_substrate workload."
+  nullable    = false
+  type        = bool
+}
+
+variable "network_cluster_private_services_access_lustre_enabled" {
+  default     = false
+  description = "Reserve a private services access IP range for Managed Lustre on the cluster VPC network and add it to the network's servicenetworking.googleapis.com connection. Required by the lustre workload."
+  nullable    = false
+  type        = bool
 }
 
 variable "network_cluster_services_ipv4_cidr_block" {

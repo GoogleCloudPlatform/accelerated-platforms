@@ -21,7 +21,7 @@ configMapGenerator:
     name: runtime
     namespace: replaced-by-kustomize
 
-nameSuffix: -l4-gemma-4-26b-a4b
+nameSuffix: -l4-gemma-4-26b-a4b-it
 
 images:
   - name: replaced-by-kustomize

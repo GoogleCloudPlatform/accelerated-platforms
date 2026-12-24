@@ -45,6 +45,10 @@ const (
 	// OIDC ID tokens with RS256.
 	iapSigningAlgorithm  = "ES256"
 	oidcSigningAlgorithm = "RS256"
+
+	// es256SignatureBytes is the size of an ES256 JWS signature: the 32-byte R
+	// and S values, concatenated.
+	es256SignatureBytes = 64
 )
 
 // Options configures JWT verification for NewMiddleware.
@@ -53,8 +57,11 @@ type Options struct {
 	IAPAudience     string
 	IAPAudienceFile string
 	AllowedDomain   string
-	HTTPClient      *http.Client
-	Logger          *log.Logger
+	// AllowedEmails lists the email addresses that are authorized in addition
+	// to the accounts of AllowedDomain. Matching ignores case.
+	AllowedEmails []string
+	HTTPClient    *http.Client
+	Logger        *log.Logger
 }
 
 // NewMiddleware creates a Gin middleware that enforces cryptographic JWT verification
@@ -80,6 +87,12 @@ func NewMiddleware(ctx context.Context, opts Options) (gin.HandlerFunc, error) {
 	staticIAPAudience := strings.TrimSpace(opts.IAPAudience)
 	iapAudienceFile := strings.TrimSpace(opts.IAPAudienceFile)
 	allowedDomain := strings.TrimSpace(opts.AllowedDomain)
+	allowedEmails := make(map[string]bool)
+	for _, allowedEmail := range opts.AllowedEmails {
+		if normalized := strings.ToLower(strings.TrimSpace(allowedEmail)); normalized != "" {
+			allowedEmails[normalized] = true
+		}
+	}
 
 	return func(c *gin.Context) {
 		iapAudience := staticIAPAudience
@@ -98,6 +111,7 @@ func NewMiddleware(ctx context.Context, opts Options) (gin.HandlerFunc, error) {
 		}
 
 		var payload *idtoken.Payload
+		viaIAP := false
 
 		iapToken := strings.TrimSpace(c.GetHeader(IAPAssertionHeader))
 		switch {
@@ -109,6 +123,7 @@ func NewMiddleware(ctx context.Context, opts Options) (gin.HandlerFunc, error) {
 				return
 			}
 			payload = validated
+			viaIAP = true
 
 		case googleClientID != "":
 			bearerToken, hdrErr := extractBearerToken(c.GetHeader("Authorization"))
@@ -133,12 +148,22 @@ func NewMiddleware(ctx context.Context, opts Options) (gin.HandlerFunc, error) {
 		email, _ := payload.Claims["email"].(string)
 		verifiedEmail, _ := payload.Claims["email_verified"].(bool)
 
-		if allowedDomain != "" && !strings.EqualFold(hostedDomain, allowedDomain) {
-			logger.Printf("Domain mismatch: got %q, want %q for subject %q", hostedDomain, allowedDomain, payload.Subject)
-			c.AbortWithStatusJSON(http.StatusForbidden, gin.H{
-				"error": fmt.Sprintf("Access restricted to domain %q", allowedDomain),
-			})
-			return
+		// When a domain or an email allow-list is configured, the caller must
+		// match at least one of them. IAP assertions carry no email_verified
+		// claim: IAP asserts the email itself. Bearer ID tokens must have a
+		// verified email to match the allow-list.
+		if allowedDomain != "" || len(allowedEmails) > 0 {
+			domainAllowed := allowedDomain != "" && strings.EqualFold(hostedDomain, allowedDomain)
+			emailAllowed := email != "" && allowedEmails[strings.ToLower(email)] && (viaIAP || verifiedEmail)
+			if !domainAllowed && !emailAllowed {
+				logger.Printf("Access denied for subject %q: hosted domain %q does not match %q and the email is not in the allow-list", payload.Subject, hostedDomain, allowedDomain)
+				message := "Access restricted to allow-listed accounts"
+				if allowedDomain != "" {
+					message = fmt.Sprintf("Access restricted to domain %q", allowedDomain)
+				}
+				c.AbortWithStatusJSON(http.StatusForbidden, gin.H{"error": message})
+				return
+			}
 		}
 
 		c.Set("userID", payload.Subject)
@@ -152,6 +177,9 @@ func NewMiddleware(ctx context.Context, opts Options) (gin.HandlerFunc, error) {
 
 func validateIAPToken(ctx context.Context, validator *idtoken.Validator, token, audience string) (*idtoken.Payload, error) {
 	if err := requireAlgorithm(token, iapSigningAlgorithm); err != nil {
+		return nil, fmt.Errorf("verifying IAP JWT: %v", err)
+	}
+	if err := requireES256SignatureLength(token); err != nil {
 		return nil, fmt.Errorf("verifying IAP JWT: %v", err)
 	}
 	payload, err := validator.Validate(ctx, token, audience)
@@ -199,6 +227,26 @@ func requireAlgorithm(token, want string) error {
 	}
 	if header.Algorithm != want {
 		return fmt.Errorf("unexpected signing algorithm %q, want %q", header.Algorithm, want)
+	}
+	return nil
+}
+
+// requireES256SignatureLength checks that the signature segment of the compact
+// JWT token decodes to exactly the size of an ES256 signature. Versions of
+// google.golang.org/api/idtoken before v0.316.0 panic on a shorter signature.
+// This check keeps a malformed assertion a 401 whatever the library version.
+// It does not verify the signature.
+func requireES256SignatureLength(token string) error {
+	segments := strings.Split(token, ".")
+	if len(segments) != 3 {
+		return errors.New("malformed JWT")
+	}
+	signature, err := base64.RawURLEncoding.DecodeString(segments[2])
+	if err != nil {
+		return errors.New("malformed JWT signature encoding")
+	}
+	if len(signature) != es256SignatureBytes {
+		return fmt.Errorf("unexpected ES256 signature length %d, want %d", len(signature), es256SignatureBytes)
 	}
 	return nil
 }

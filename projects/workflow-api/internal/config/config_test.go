@@ -15,6 +15,7 @@
 package config
 
 import (
+	"slices"
 	"testing"
 )
 
@@ -26,6 +27,7 @@ func clearConfigEnv(t *testing.T) {
 		"IAP_AUDIENCE",
 		"IAP_AUDIENCE_FILE",
 		"ALLOWED_AUTH_DOMAIN",
+		"ALLOWED_AUTH_EMAILS",
 		"SERVER_PORT",
 		"GIN_MODE",
 		"ENABLE_SWAGGER",
@@ -181,6 +183,48 @@ func TestLoadErrors(t *testing.T) {
 
 			if cfg, err := Load(); err == nil {
 				t.Errorf("Load() = %+v, nil; want non-nil error", cfg)
+			}
+		})
+	}
+}
+
+func TestLoadAllowedAuthEmails(t *testing.T) {
+	tests := []struct {
+		name string
+		raw  string
+		want []string
+	}{
+		{
+			name: "unset",
+			raw:  "",
+			want: nil,
+		},
+		{
+			name: "single_value",
+			raw:  "batch@project.iam.gserviceaccount.com",
+			want: []string{"batch@project.iam.gserviceaccount.com"},
+		},
+		{
+			name: "list_with_spaces_and_empty_items",
+			raw:  " alice@example.com , ,batch@project.iam.gserviceaccount.com,",
+			want: []string{"alice@example.com", "batch@project.iam.gserviceaccount.com"},
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			clearConfigEnv(t)
+			t.Setenv("COMFYUI_BASE_URL", "http://127.0.0.1:8188")
+			t.Setenv("SERVER_PORT", "8080")
+			t.Setenv("GIN_MODE", "release")
+			t.Setenv("ALLOWED_AUTH_EMAILS", tc.raw)
+
+			cfg, err := Load()
+			if err != nil {
+				t.Fatalf("Load() unexpected error: %v", err)
+			}
+			if !slices.Equal(cfg.AllowedAuthEmails, tc.want) {
+				t.Errorf("Load().AllowedAuthEmails = %q, want %q", cfg.AllowedAuthEmails, tc.want)
 			}
 		})
 	}

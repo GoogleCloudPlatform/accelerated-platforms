@@ -70,7 +70,6 @@ Shell has the following tools installed:
    | Model           | l4  | RTX Pro 6000 |
    | --------------- | --- | ------------ |
    | flux.2-klein-4b | ✅  | ✅           |
-
    - 1x **NVIDIA Tesla L4 24GB**, running on a `g2-standard-16` Google
      Kubernetes Engine node:
 

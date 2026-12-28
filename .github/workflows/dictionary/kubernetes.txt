@@ -21,6 +21,7 @@ gmsa
 gvisor
 horizontalpodautoscaler
 inferenceobjectives
+inferencepoolimports
 ingressgateway
 istiod
 jobset
@@ -30,8 +31,10 @@ kubebuilder
 kubeconfig
 kubeconfigs
 kubelet
+kustomizeconfig
 limitranges
 maxpods
+microvm
 minpods
 mutatingwebhookconfigurations
 nameprefix

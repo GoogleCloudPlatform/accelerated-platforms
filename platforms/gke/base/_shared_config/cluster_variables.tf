@@ -51,6 +51,18 @@ locals {
   kubeconfig_file_name = "${local.cluster_project_id}-${local.cluster_name}"
 }
 
+variable "cluster_addons_agent_sandbox_enabled" {
+  default     = false
+  description = "Enable the Agent Sandbox add-on (https://docs.cloud.google.com/kubernetes-engine/docs/how-to/how-install-agent-sandbox)"
+  type        = bool
+}
+
+variable "cluster_addons_pod_snapshots_enabled" {
+  default     = false
+  description = "Enable the Pod Snapshots add-on (https://docs.cloud.google.com/kubernetes-engine/docs/how-to/pod-snapshots-prepare). Setting this back to false on an existing cluster does not disable the add-on in place because the dynamic block is omitted when false."
+  type        = bool
+}
+
 variable "cluster_addons_ray_operator_enabled" {
   default     = true
   description = "Enable the Ray Operator add-on (https://cloud.google.com/kubernetes-engine/docs/add-on/ray-on-gke/concepts/overview)"
@@ -109,6 +121,12 @@ variable "cluster_confidential_nodes_enabled" {
   type        = bool
 }
 
+variable "cluster_custom_compute_class_active_migration_enabled" {
+  default     = true
+  description = "Whether Custom Compute Classes enable activeMigration.optimizeRulePriority to migrate nodes toward higher-priority rules when capacity becomes available."
+  type        = bool
+}
+
 variable "cluster_database_encryption_state" {
   default     = "DECRYPTED"
   description = "The desired state of etcd encryption. ENCRYPTED or DECRYPTED"
@@ -130,6 +148,12 @@ variable "cluster_database_encryption_key_name" {
   default     = null
   description = "Name of CloudKMS key to use for the encryption of secrets in etcd. Ex. projects/my-project/locations/global/keyRings/my-ring/cryptoKeys/my-key"
   type        = string
+}
+
+variable "cluster_enable_k8s_beta_apis" {
+  default     = []
+  description = "Kubernetes Beta APIs to enable on the cluster."
+  type        = list(string)
 }
 
 variable "cluster_enable_private_endpoint" {
@@ -248,6 +272,17 @@ variable "cluster_system_node_pool_machine_type" {
   default     = "n4-standard-4"
   description = "Machine type to use for the system node pool."
   type        = string
+}
+
+variable "cluster_system_node_pool_node_locations" {
+  default     = null
+  description = "Zones for the system node pool. The system node pool creates one node in each zone, so creating it fails if any of these zones doesn't have capacity for the machine type. If null, the system node pool uses the node locations of the cluster."
+  type        = list(string)
+
+  validation {
+    condition     = var.cluster_system_node_pool_node_locations == null ? true : length(var.cluster_system_node_pool_node_locations) > 0
+    error_message = "'cluster_system_node_pool_node_locations' must be null or contain at least one zone."
+  }
 }
 
 variable "cluster_use_connect_gateway" {

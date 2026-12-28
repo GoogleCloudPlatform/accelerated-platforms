@@ -12,9 +12,9 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-FROM hashicorp/terraform:1.14.8 AS terraform
-FROM koalaman/shellcheck:v0.11.0 AS shellcheck
-FROM mvdan/shfmt:v3.13.1 AS shfmt
+FROM hashicorp/terraform:1.17.3 AS terraform
+FROM koalaman/shellcheck:v0.12.0 AS shellcheck
+FROM mvdan/shfmt:v3.15.0 AS shfmt
 
 FROM python:3.13-bookworm AS python-builder
 
@@ -28,7 +28,7 @@ RUN python -m venv /venv \
   && . /venv/bin/activate \
   && pip install -r /venv/requirements.txt
 
-FROM node:23.3-bookworm AS npm-builder
+FROM node:26-bookworm AS npm-builder
 
 SHELL ["/bin/bash", "-o", "errexit", "-o", "nounset", "-o", "pipefail", "-c"]
 

@@ -1,2 +1,2 @@
-google-cloud-pubsub==2.34.0
-requests==2.33.0
+google-cloud-pubsub==2.44.0
+requests==2.34.2

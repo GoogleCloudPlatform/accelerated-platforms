@@ -18,7 +18,7 @@ terraform {
   required_providers {
     google = {
       source  = "hashicorp/google"
-      version = "8.8.0"
+      version = "8.12.0"
     }
     helm = {
       source  = "hashicorp/helm"
@@ -26,7 +26,7 @@ terraform {
     }
     kubernetes = {
       source  = "hashicorp/kubernetes"
-      version = "3.4.0"
+      version = "3.6.0"
     }
   }
 

@@ -23,8 +23,16 @@ resource "google_storage_bucket_iam_member" "hub_models_ira_online_gpu_ksa" {
   role   = local.cluster_gcsfuse_user_role
 }
 
+# The vLLM Run:ai Model Streamer reads gs:// models via the Cloud Storage API,
+# which calls storage.buckets.get in addition to object reads.
+resource "google_storage_bucket_iam_member" "hub_models_ira_online_gpu_ksa_bucket_reader" {
+  bucket = data.google_storage_bucket.hub_models.name
+  member = local.ira_online_gpu_ksa_member
+  role   = "roles/storage.legacyBucketReader"
+}
+
 resource "google_storage_bucket_iam_member" "pod_snapshots_ira_online_gpu_ksa" {
-  for_each = toset(var.ira_online_gpu_pod_snapshots_enabled ? ["enabled"] : [])
+  for_each = toset(local.ira_online_gpu_pod_snapshots_enabled ? ["enabled"] : [])
 
   depends_on = [
     google_storage_bucket.pod_snapshots,
@@ -38,7 +46,7 @@ resource "google_storage_bucket_iam_member" "pod_snapshots_ira_online_gpu_ksa" {
 # GKE Pod snapshots are deleted by the Pod snapshot controller, which runs as
 # the GKE service agent and requires roles/storage.objectUser on the bucket.
 resource "google_storage_bucket_iam_member" "pod_snapshots_gke_service_agent" {
-  for_each = toset(var.ira_online_gpu_pod_snapshots_enabled ? ["enabled"] : [])
+  for_each = toset(local.ira_online_gpu_pod_snapshots_enabled ? ["enabled"] : [])
 
   depends_on = [
     google_storage_bucket.pod_snapshots,

@@ -62,6 +62,28 @@ while true; do
   fi
 
   if [ "${ATTEMPT}" -ge "${MAX_RETRIES}" ]; then
+    # If all active Cloud Endpoints services were already deleted and the only
+    # remaining blockers are soft-deleted ("reserved") Service Management
+    # services/<id> child resources awaiting GCP backend purge, warn and succeed
+    # rather than failing CI after ~33m of retries.
+    remaining_endpoints=$(
+      gcloud endpoints services list \
+        --format="value(serviceName)" \
+        --project="${DELETE_PROJECT_ID}" 2>/dev/null || true
+    )
+    non_service_blockers=$(
+      printf '%s\n' "${delete_output}" \
+        | grep -E '^[[:space:]]*subject:[[:space:]]*' \
+        | grep -Ev '^[[:space:]]*subject:[[:space:]]*services/' || true
+    )
+    if [[ "${delete_output}" == *"PROJECT_DELETE_CHILD_RESOURCE"* ]] \
+      && [[ "${delete_output}" == *"subject: services/"* ]] \
+      && [[ -z "${remaining_endpoints}" ]] \
+      && [[ -z "${non_service_blockers}" ]]; then
+      echo "WARNING: Project '${DELETE_PROJECT_ID}' deletion still blocked only by GCP Service Management reserved services/<id> purge after ${MAX_RETRIES} attempts; skipping wait." >&2
+      break
+    fi
+
     echo "ERROR: Failed to delete project '${DELETE_PROJECT_ID}' after ${MAX_RETRIES} attempts." >&2
     echo "${delete_output}" >&2
     exit 1

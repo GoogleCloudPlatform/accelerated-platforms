@@ -20,6 +20,10 @@ spec:
   backoffLimit: 0
   template:
     metadata:
+      annotations:
+        # The job is not retried: the cluster autoscaler must not evict the Pod when it
+        # scales down or replaces a node
+        cluster-autoscaler.kubernetes.io/safe-to-evict: "false"
       labels:
         app: data-processing
         ml-platform: data-processing
@@ -50,6 +54,10 @@ spec:
             - "python"
             - "preprocessing_finetuning.py"
           env:
+            # Ray 2.61+ defaults RAY_AUTH_MODE to token on the job submission
+            # client; match the RayCluster, which runs with auth disabled.
+            - name: "RAY_AUTH_MODE"
+              value: "disabled"
             - name: "RAY_CLUSTER_HOST"
               value: local
           resources:

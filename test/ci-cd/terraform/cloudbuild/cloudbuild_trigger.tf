@@ -111,6 +111,28 @@ resource "google_cloudbuild_trigger" "acp_ci_cd_terraform" {
 
 ###################################################################################################
 
+resource "google_cloudbuild_trigger" "container_image_dynamo_trtllm_build" {
+  filename = "test/ci-cd/cloudbuild/container-images/gpu/dynamo-trtllm/cloudbuild.yaml"
+  included_files = [
+    "container-images/gpu/dynamo-trtllm/**",
+    "test/ci-cd/cloudbuild/container-images/gpu/dynamo-trtllm/cloudbuild.yaml",
+  ]
+  location        = var.build_location
+  name            = "container-image-dynamo-trtllm-build"
+  project         = data.google_project.build.project_id
+  service_account = google_service_account.integration.id
+
+  repository_event_config {
+    repository = google_cloudbuildv2_repository.accelerated_platforms.id
+
+    pull_request {
+      branch          = "^main$|^int-"
+      comment_control = "COMMENTS_ENABLED_FOR_EXTERNAL_CONTRIBUTORS_ONLY"
+      invert_regex    = false
+    }
+  }
+}
+
 resource "google_cloudbuild_trigger" "container_image_k6_benchmark_build" {
   filename = "test/ci-cd/cloudbuild/container-images/cpu/k6-benchmark/cloudbuild.yaml"
   included_files = [
@@ -137,6 +159,7 @@ resource "google_cloudbuild_trigger" "container_image_mft_data_preparation_gemma
   filename = "test/ci-cd/cloudbuild/container-images/cpu/mft-data-preparation/gemma-it/cloudbuild.yaml"
   included_files = [
     "container-images/cpu/mft-data-preparation/gemma-it/**",
+    "modules/python/src/datapreparation/**",
     "test/ci-cd/cloudbuild/container-images/cpu/mft-data-preparation/gemma-it/cloudbuild.yaml",
   ]
   location        = var.build_location
@@ -530,6 +553,73 @@ resource "google_cloudbuild_trigger" "platforms_gke_base_core_initialize_terrafo
   included_files  = local.platforms_gke_base_core_initialize_terraform_include
   location        = var.build_location
   name            = "platforms-gke-base-core-initialize-terraform-push"
+  project         = data.google_project.build.project_id
+  service_account = google_service_account.integration.id
+
+  repository_event_config {
+    repository = google_cloudbuildv2_repository.accelerated_platforms.id
+
+    push {
+      branch       = "^main$"
+      invert_regex = false
+    }
+  }
+
+  substitutions = {
+    _WAIT_FOR_TRIGGER = google_cloudbuild_trigger.acp_ci_cd_runner_image.trigger_id
+  }
+}
+
+###################################################################################################
+
+locals {
+  platforms_gke_base_core_pod_snapshots_terraform_cb_yaml = "test/ci-cd/cloudbuild/platforms/gke/base/core/pod-snapshots.yaml"
+  platforms_gke_base_core_pod_snapshots_terraform_ignore = [
+  ]
+  platforms_gke_base_core_pod_snapshots_terraform_include = [
+    "platforms/gke/base/_shared_config/cluster_variables.tf",
+    "platforms/gke/base/_shared_config/outputs.tf",
+    "platforms/gke/base/core/container_cluster/**",
+    "platforms/gke/base/core/initialize/**",
+    "platforms/gke/base/core/networking/**",
+    "platforms/gke/base/core/workloads/cluster_credentials/**",
+    "test/ci-cd/scripts/cloudbuild/select_best_ci_region.sh",
+    "test/ci-cd/scripts/delete_project.sh",
+    "test/ci-cd/scripts/terraservice/configure_environment.sh",
+    local.platforms_gke_base_core_pod_snapshots_terraform_cb_yaml,
+  ]
+}
+
+resource "google_cloudbuild_trigger" "platforms_gke_base_core_pod_snapshots_terraform" {
+  filename        = local.platforms_gke_base_core_pod_snapshots_terraform_cb_yaml
+  ignored_files   = local.platforms_gke_base_core_pod_snapshots_terraform_ignore
+  included_files  = local.platforms_gke_base_core_pod_snapshots_terraform_include
+  location        = var.build_location
+  name            = "platforms-gke-base-core-pod-snapshots-terraform"
+  project         = data.google_project.build.project_id
+  service_account = google_service_account.integration.id
+
+  repository_event_config {
+    repository = google_cloudbuildv2_repository.accelerated_platforms.id
+
+    pull_request {
+      branch          = "^main$|^int-"
+      comment_control = "COMMENTS_ENABLED_FOR_EXTERNAL_CONTRIBUTORS_ONLY"
+      invert_regex    = false
+    }
+  }
+
+  substitutions = {
+    _WAIT_FOR_TRIGGER = google_cloudbuild_trigger.acp_ci_cd_runner_image.trigger_id
+  }
+}
+
+resource "google_cloudbuild_trigger" "platforms_gke_base_core_pod_snapshots_terraform_push" {
+  filename        = local.platforms_gke_base_core_pod_snapshots_terraform_cb_yaml
+  ignored_files   = local.platforms_gke_base_core_pod_snapshots_terraform_ignore
+  included_files  = local.platforms_gke_base_core_pod_snapshots_terraform_include
+  location        = var.build_location
+  name            = "platforms-gke-base-core-pod-snapshots-terraform-push"
   project         = data.google_project.build.project_id
   service_account = google_service_account.integration.id
 
@@ -1015,6 +1105,7 @@ locals {
   platforms_gke_base_core_workloads_terraform_include = [
     "platforms/gke/base/_shared_config/**",
     "platforms/gke/base/core/container_cluster/**",
+    "platforms/gke/base/core/custom_compute_class/**",
     "platforms/gke/base/core/initialize/**",
     "platforms/gke/base/core/networking/**",
     "platforms/gke/base/core/workloads/**",
@@ -1056,6 +1147,148 @@ resource "google_cloudbuild_trigger" "platforms_gke_base_core_workloads_terrafor
   included_files  = local.platforms_gke_base_core_workloads_terraform_include
   location        = var.build_location
   name            = "platforms-gke-base-core-workloads-terraform-push"
+  project         = data.google_project.build.project_id
+  service_account = google_service_account.integration.id
+
+  repository_event_config {
+    repository = google_cloudbuildv2_repository.accelerated_platforms.id
+
+    push {
+      branch       = "^main$"
+      invert_regex = false
+    }
+  }
+
+  substitutions = {
+    _WAIT_FOR_TRIGGER = google_cloudbuild_trigger.acp_ci_cd_runner_image.trigger_id
+  }
+}
+
+###################################################################################################
+
+locals {
+  platforms_gke_base_core_sandbox_terraform_cb_yaml = "test/ci-cd/cloudbuild/platforms/gke/base/core/sandbox.yaml"
+  platforms_gke_base_core_sandbox_terraform_ignore = [
+  ]
+  platforms_gke_base_core_sandbox_terraform_include = [
+    "platforms/gke/base/_shared_config/**",
+    "platforms/gke/base/core/container_cluster/**",
+    "platforms/gke/base/core/container_cluster_ap/**",
+    "platforms/gke/base/core/container_node_pool/**",
+    "platforms/gke/base/core/custom_compute_class/**",
+    "platforms/gke/base/core/initialize/**",
+    "platforms/gke/base/core/networking/**",
+    "platforms/gke/base/core/workloads/agent_sandbox/**",
+    "platforms/gke/base/core/workloads/cluster_credentials/**",
+    "platforms/gke/base/scripts/container_cluster/**",
+    "test/ci-cd/scripts/cloudbuild/select_best_ci_region.sh",
+    "test/ci-cd/scripts/delete_project.sh",
+    "test/ci-cd/scripts/terraservice/configure_environment.sh",
+    local.platforms_gke_base_core_sandbox_terraform_cb_yaml,
+  ]
+}
+
+resource "google_cloudbuild_trigger" "platforms_gke_base_core_sandbox_terraform" {
+  filename        = local.platforms_gke_base_core_sandbox_terraform_cb_yaml
+  ignored_files   = local.platforms_gke_base_core_sandbox_terraform_ignore
+  included_files  = local.platforms_gke_base_core_sandbox_terraform_include
+  location        = var.build_location
+  name            = "platforms-gke-base-core-sandbox-terraform"
+  project         = data.google_project.build.project_id
+  service_account = google_service_account.integration.id
+
+  repository_event_config {
+    repository = google_cloudbuildv2_repository.accelerated_platforms.id
+
+    pull_request {
+      branch          = "^main$|^int-"
+      comment_control = "COMMENTS_ENABLED_FOR_EXTERNAL_CONTRIBUTORS_ONLY"
+      invert_regex    = false
+    }
+  }
+
+  substitutions = {
+    _WAIT_FOR_TRIGGER = google_cloudbuild_trigger.acp_ci_cd_runner_image.trigger_id
+  }
+}
+
+resource "google_cloudbuild_trigger" "platforms_gke_base_core_sandbox_terraform_push" {
+  filename        = local.platforms_gke_base_core_sandbox_terraform_cb_yaml
+  ignored_files   = local.platforms_gke_base_core_sandbox_terraform_ignore
+  included_files  = local.platforms_gke_base_core_sandbox_terraform_include
+  location        = var.build_location
+  name            = "platforms-gke-base-core-sandbox-terraform-push"
+  project         = data.google_project.build.project_id
+  service_account = google_service_account.integration.id
+
+  repository_event_config {
+    repository = google_cloudbuildv2_repository.accelerated_platforms.id
+
+    push {
+      branch       = "^main$"
+      invert_regex = false
+    }
+  }
+
+  substitutions = {
+    _WAIT_FOR_TRIGGER = google_cloudbuild_trigger.acp_ci_cd_runner_image.trigger_id
+  }
+}
+
+###################################################################################################
+
+locals {
+  platforms_gke_base_core_substrate_terraform_cb_yaml = "test/ci-cd/cloudbuild/platforms/gke/base/core/substrate.yaml"
+  platforms_gke_base_core_substrate_terraform_ignore = [
+  ]
+  platforms_gke_base_core_substrate_terraform_include = [
+    "platforms/gke/base/_shared_config/**",
+    "platforms/gke/base/core/container_cluster/**",
+    "platforms/gke/base/core/container_cluster_ap/**",
+    "platforms/gke/base/core/container_node_pool/**",
+    "platforms/gke/base/core/custom_compute_class/**",
+    "platforms/gke/base/core/initialize/**",
+    "platforms/gke/base/core/networking/**",
+    "platforms/gke/base/core/workloads/agent_substrate/**",
+    "platforms/gke/base/core/workloads/cluster_credentials/**",
+    "platforms/gke/base/scripts/container_cluster/**",
+    "test/ci-cd/scripts/cloudbuild/select_best_ci_region.sh",
+    "test/ci-cd/scripts/delete_project.sh",
+    "test/ci-cd/scripts/terraservice/configure_environment.sh",
+    local.platforms_gke_base_core_substrate_terraform_cb_yaml,
+  ]
+}
+
+resource "google_cloudbuild_trigger" "platforms_gke_base_core_substrate_terraform" {
+  filename        = local.platforms_gke_base_core_substrate_terraform_cb_yaml
+  ignored_files   = local.platforms_gke_base_core_substrate_terraform_ignore
+  included_files  = local.platforms_gke_base_core_substrate_terraform_include
+  location        = var.build_location
+  name            = "platforms-gke-base-core-substrate-terraform"
+  project         = data.google_project.build.project_id
+  service_account = google_service_account.integration.id
+
+  repository_event_config {
+    repository = google_cloudbuildv2_repository.accelerated_platforms.id
+
+    pull_request {
+      branch          = "^main$|^int-"
+      comment_control = "COMMENTS_ENABLED_FOR_EXTERNAL_CONTRIBUTORS_ONLY"
+      invert_regex    = false
+    }
+  }
+
+  substitutions = {
+    _WAIT_FOR_TRIGGER = google_cloudbuild_trigger.acp_ci_cd_runner_image.trigger_id
+  }
+}
+
+resource "google_cloudbuild_trigger" "platforms_gke_base_core_substrate_terraform_push" {
+  filename        = local.platforms_gke_base_core_substrate_terraform_cb_yaml
+  ignored_files   = local.platforms_gke_base_core_substrate_terraform_ignore
+  included_files  = local.platforms_gke_base_core_substrate_terraform_include
+  location        = var.build_location
+  name            = "platforms-gke-base-core-substrate-terraform-push"
   project         = data.google_project.build.project_id
   service_account = google_service_account.integration.id
 
@@ -1261,6 +1494,7 @@ locals {
   platforms_gke_base_uc_inference_ref_arch_scripts_ignore = [
   ]
   platforms_gke_base_uc_inference_ref_arch_scripts_include = [
+    "platforms/gke/base/_shared_config/**",
     "platforms/gke/base/core/container_cluster/**",
     "platforms/gke/base/core/networking/**",
     "platforms/gke/base/core/custom_compute_class/**",
@@ -1276,17 +1510,22 @@ locals {
     "platforms/gke/base/core/workloads/lws/**",
     "platforms/gke/base/core/workloads/priority_class/**",
     "platforms/gke/base/core/deploy.sh",
+    "platforms/gke/base/core/deploy-standard.sh",
     "platforms/gke/base/core/teardown.sh",
+    "platforms/gke/base/core/teardown-standard.sh",
     "platforms/gke/base/use-cases/inference-ref-arch/kubernetes-manifests/model-download/**",
     "platforms/gke/base/use-cases/inference-ref-arch/kubernetes-manifests/online-inference-gpu/**",
     "platforms/gke/base/use-cases/inference-ref-arch/kubernetes-manifests/online-inference-tpu/**",
+    "platforms/gke/base/use-cases/inference-ref-arch/terraform/_shared_config/**",
     "platforms/gke/base/use-cases/inference-ref-arch/terraform/initialize/**",
     "platforms/gke/base/use-cases/inference-ref-arch/terraform/online_gpu/**",
     "platforms/gke/base/use-cases/inference-ref-arch/terraform/online_tpu/**",
     "platforms/gke/base/use-cases/inference-ref-arch/terraform/batch_gpu/**",
     "platforms/gke/base/use-cases/inference-ref-arch/terraform/offline_batch_gpu/**",
     "platforms/gke/base/use-cases/inference-ref-arch/terraform/deploy.sh",
+    "platforms/gke/base/use-cases/inference-ref-arch/terraform/deploy-standard.sh",
     "platforms/gke/base/use-cases/inference-ref-arch/terraform/teardown.sh",
+    "platforms/gke/base/use-cases/inference-ref-arch/terraform/teardown-standard.sh",
     local.platforms_gke_base_uc_inference_ref_arch_scripts_cb_yaml,
   ]
 }

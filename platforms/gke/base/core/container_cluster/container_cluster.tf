@@ -33,19 +33,25 @@ resource "google_container_cluster" "cluster" {
     google_project_iam_member.cluster_sa
   ]
 
-  provider                 = google-beta
-  datapath_provider        = "ADVANCED_DATAPATH"
-  deletion_protection      = false
-  enable_shielded_nodes    = true
-  location                 = local.cluster_region
-  name                     = local.cluster_name
-  network                  = local.network_cluster_network_name
-  node_locations           = local.valid_zones
-  project                  = google_project_service.cluster["container.googleapis.com"].project
-  remove_default_node_pool = true
-  subnetwork               = local.network_cluster_subnet_node_name
+  provider              = google-beta
+  datapath_provider     = "ADVANCED_DATAPATH"
+  deletion_protection   = false
+  enable_shielded_nodes = true
+  location              = local.cluster_region
+  name                  = local.cluster_name
+  network               = local.network_cluster_network_name
+  node_locations        = local.valid_zones
+  project               = google_project_service.cluster["container.googleapis.com"].project
+  subnetwork            = local.network_cluster_subnet_node_name
 
   addons_config {
+    dynamic "agent_sandbox_config" {
+      for_each = var.cluster_addons_agent_sandbox_enabled ? ["agent_sandbox_config"] : []
+      content {
+        enabled = true
+      }
+    }
+
     gcp_filestore_csi_driver_config {
       enabled = true
     }
@@ -64,6 +70,13 @@ resource "google_container_cluster" "cluster" {
 
     lustre_csi_driver_config {
       enabled = true
+    }
+
+    dynamic "pod_snapshot_config" {
+      for_each = var.cluster_addons_pod_snapshots_enabled ? ["pod_snapshot_config"] : []
+      content {
+        enabled = true
+      }
     }
 
     dynamic "ray_operator_config" {
@@ -152,11 +165,20 @@ resource "google_container_cluster" "cluster" {
     cluster_dns_scope = "CLUSTER_SCOPE"
   }
 
+  dynamic "enable_k8s_beta_apis" {
+    for_each = length(var.cluster_enable_k8s_beta_apis) > 0 ? ["enable_k8s_beta_apis"] : []
+    content {
+      enabled_apis = var.cluster_enable_k8s_beta_apis
+    }
+  }
+
   gateway_api_config {
     channel = var.cluster_gateway_api_config_channel
   }
 
   ip_allocation_policy {
+    cluster_ipv4_cidr_block  = var.network_cluster_pod_ipv4_cidr_block
+    services_ipv4_cidr_block = var.network_cluster_services_ipv4_cidr_block
   }
 
   lifecycle {
@@ -220,25 +242,6 @@ resource "google_container_cluster" "cluster" {
     }
   }
 
-  node_pool {
-    initial_node_count = 0
-    name               = "default-pool"
-
-    node_config {
-      machine_type    = var.cluster_system_node_pool_machine_type
-      service_account = data.google_service_account.cluster.email
-
-      oauth_scopes = [
-        "https://www.googleapis.com/auth/cloud-platform"
-      ]
-
-      shielded_instance_config {
-        enable_integrity_monitoring = true
-        enable_secure_boot          = true
-      }
-    }
-  }
-
   node_pool_defaults {
     node_config_defaults {
       gcfs_config {
@@ -286,6 +289,7 @@ resource "google_container_node_pool" "system" {
   initial_node_count = 1
   location           = local.cluster_region
   name               = "system"
+  node_locations     = var.cluster_system_node_pool_node_locations
   project            = google_container_cluster.cluster.project
 
   # Blocks

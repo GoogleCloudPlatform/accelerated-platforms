@@ -152,7 +152,6 @@ Service for Prometheus
 
   > Adjust the appropriate target values for `vllm:num_requests_running` or
   > `vllm:num_requests_waiting` in the yaml file.
-
   - Queue-depth
 
     ```sh

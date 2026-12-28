@@ -25,8 +25,6 @@ MY_PATH="$(
 source "${MY_PATH}/../../../../terraform/_shared_config/scripts/set_environment_variables.sh"
 
 envsubst < "${MY_PATH}/templates/job-a100.tpl.yaml" | sponge "${MY_PATH}/job-a100.yaml"
-envsubst < "${MY_PATH}/templates/job-h100.tpl.yaml" | sponge "${MY_PATH}/job-h100.yaml"
-envsubst < "${MY_PATH}/templates/job-l4.tpl.yaml" | sponge "${MY_PATH}/job-l4.yaml"
 
 envsubst < "${MY_PATH}/templates/secretproviderclass-huggingface-tokens.tpl.yaml" | sponge "${MY_PATH}/secretproviderclass-huggingface-tokens.yaml"
 

@@ -6,6 +6,18 @@ This example implements batch inference using GPUs on Google Kubernetes Engine
 This example is built on top of the
 [GKE Inference reference architecture](/docs/platforms/gke/base/use-cases/inference-ref-arch/README.md).
 
+## When to choose offline batch inference
+
+Use this JobSet-based GKE pattern for large, bounded, latency-tolerant datasets
+(such as bulk summarization, catalog enrichment, classification, or evaluation
+runs) where maximizing throughput and minimizing cost per token matters more
+than per-request latency. Pick online inference for synchronous real-time APIs,
+or async (Pub/Sub) inference for continuous event-driven or spiky requests.
+Built on the GKE Inference reference implementation (`offline_batch_gpu`
+terraservice), it downloads datasets from GCS and runs parallelized GPU workers
+via Kubernetes JobSet (scaling to zero on completion), tested with
+`meta-llama/Llama-3.3-70B-Instruct` on NVIDIA H100, H200, and RTX PRO 6000 GPUs.
+
 ## Before you begin
 
 - The

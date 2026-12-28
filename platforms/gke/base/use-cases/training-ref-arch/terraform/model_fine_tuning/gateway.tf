@@ -76,6 +76,64 @@ resource "local_file" "gcp_backend_policy" {
   filename = "${local.gateway_manifests_directory}/gcp-backend-policy-${each.key}.yaml"
 }
 
+resource "local_file" "kuberay_grafana_reference_grant" {
+  for_each = toset(var.kuberay_monitoring_enabled ? ["enabled"] : [])
+
+  content = templatefile(
+    "${path.module}/templates/gateway/reference-grant-kuberay-grafana.tftpl.yaml",
+    {
+      from_namespace       = local.mft_kubernetes_namespace
+      reference_grant_name = "${local.mft_kubernetes_namespace}-kuberay-grafana"
+      service_name         = "kuberay-grafana"
+      target_namespace     = var.kuberay_kubernetes_namespace
+    }
+  )
+  filename = "${local.gateway_manifests_directory}/reference-grant-kuberay-grafana.yaml"
+}
+
+resource "local_file" "kuberay_grafana_route" {
+  for_each = toset(var.kuberay_monitoring_enabled ? ["enabled"] : [])
+
+  content = templatefile(
+    "${path.module}/templates/gateway/http-route-kuberay-grafana.tftpl.yaml",
+    {
+      gateway_name      = local.gateway_name
+      hostname          = local.mft_endpoints["ray-dashboard"].host
+      http_route_name   = "ray-grafana-https"
+      service_name      = "kuberay-grafana"
+      service_namespace = var.kuberay_kubernetes_namespace
+      service_port      = 80
+    }
+  )
+  filename = "${local.gateway_manifests_directory}/route-ray-grafana-https.yaml"
+}
+
+resource "local_file" "kuberay_grafana_gcp_backend_policy" {
+  for_each = toset(var.kuberay_monitoring_enabled ? ["enabled"] : [])
+
+  content = templatefile(
+    "${path.module}/templates/gateway/gcp-backend-policy-iap-service.tftpl.yaml",
+    {
+      policy_name  = "kuberay-grafana"
+      service_name = "kuberay-grafana"
+    }
+  )
+  filename = "${local.gateway_manifests_directory}/gcp-backend-policy-kuberay-grafana.yaml"
+}
+
+resource "local_file" "kuberay_grafana_health_check_policy" {
+  for_each = toset(var.kuberay_monitoring_enabled ? ["enabled"] : [])
+
+  content = templatefile(
+    "${path.module}/templates/gateway/health-check-policy-kuberay-grafana.tftpl.yaml",
+    {
+      policy_name  = "kuberay-grafana"
+      service_name = "kuberay-grafana"
+    }
+  )
+  filename = "${local.gateway_manifests_directory}/health-check-policy-kuberay-grafana.yaml"
+}
+
 # Apply Kubernetes manifests
 ###############################################################################
 module "kubectl_apply_gateway_manifest" {
@@ -112,6 +170,61 @@ module "kubectl_apply_gcp_backend_policy_manifest" {
 
   kubeconfig_file = data.local_file.kubeconfig.filename
   manifest        = local_file.gcp_backend_policy[each.key].filename
+  namespace       = local.mft_kubernetes_namespace
+}
+
+module "kubectl_apply_kuberay_grafana_reference_grant" {
+  for_each = local_file.kuberay_grafana_reference_grant
+
+  depends_on = [
+    module.kubectl_apply_namespace_manifest,
+  ]
+  source = "../../../../modules/kubectl_apply"
+
+  kubeconfig_file             = data.local_file.kubeconfig.filename
+  manifest                    = each.value.filename
+  manifest_includes_namespace = true
+}
+
+module "kubectl_apply_kuberay_grafana_gcp_backend_policy" {
+  for_each = local_file.kuberay_grafana_gcp_backend_policy
+
+  depends_on = [
+    module.kubectl_apply_namespace_manifest,
+  ]
+  source = "../../../../modules/kubectl_apply"
+
+  kubeconfig_file = data.local_file.kubeconfig.filename
+  manifest        = each.value.filename
+  namespace       = var.kuberay_kubernetes_namespace
+}
+
+module "kubectl_apply_kuberay_grafana_health_check_policy" {
+  for_each = local_file.kuberay_grafana_health_check_policy
+
+  depends_on = [
+    module.kubectl_apply_namespace_manifest,
+  ]
+  source = "../../../../modules/kubectl_apply"
+
+  kubeconfig_file = data.local_file.kubeconfig.filename
+  manifest        = each.value.filename
+  namespace       = var.kuberay_kubernetes_namespace
+}
+
+module "kubectl_apply_kuberay_grafana_route" {
+  for_each = local_file.kuberay_grafana_route
+
+  depends_on = [
+    module.kubectl_apply_gateway_manifest,
+    module.kubectl_apply_kuberay_grafana_gcp_backend_policy,
+    module.kubectl_apply_kuberay_grafana_health_check_policy,
+    module.kubectl_apply_kuberay_grafana_reference_grant,
+  ]
+  source = "../../../../modules/kubectl_apply"
+
+  kubeconfig_file = data.local_file.kubeconfig.filename
+  manifest        = each.value.filename
   namespace       = local.mft_kubernetes_namespace
 }
 

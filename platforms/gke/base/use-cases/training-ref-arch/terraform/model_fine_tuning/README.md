@@ -5,6 +5,13 @@
 - The
   [GKE Training reference implementation](/platforms/gke/base/use-cases/training-ref-arch/terraform/README.md)
   is deployed and configured in your repository.
+- When `kuberay_monitoring_enabled` is `true` (the default), this terraservice
+  applies Gateway resources for Grafana into the `kuberay_kubernetes_namespace`
+  namespace, which the `core/workloads/kuberay` terraservice creates. On an
+  existing deployment created before KubeRay monitoring was added, re-run
+  `deploy-standard.sh` before you apply this terraservice. For more information,
+  see the
+  [KubeRay monitoring guide](/docs/platforms/gke/base/core/workloads/kuberay/monitoring.md).
 
 ## Apply the terraservice
 

@@ -28,6 +28,7 @@ for source_dir in "${source_dirs[@]}"; do
     python -m coverage run --append -m unittest discover "${source_dir}/tests"
 done
 
+python -m coverage run --append -m unittest discover -s test/ci-cd/scripts/platforms/gke/base/core/workloads
 python -m coverage run --append -m unittest discover -s test/ci-cd/scripts/platforms/gke/base/use-cases/inference-ref-arch
 python -m coverage run --append -m unittest discover -s test/ci-cd/scripts/platforms/gke/base/use-cases/training-ref-arch
 python -m coverage run --append -m unittest discover -s platforms/gke/base/use-cases/agent-substrate-security-demo/scripts

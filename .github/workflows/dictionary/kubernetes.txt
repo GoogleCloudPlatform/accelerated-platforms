@@ -3,6 +3,7 @@ apiextensions
 apiregistration
 apiservice
 automount
+burstable
 checkpointed
 clusterregistry
 clusterrole
@@ -55,6 +56,7 @@ podtemplate
 podtemplates
 preconfigured
 preemptible
+prestop
 priorityclass
 priorityclasses
 prioritylevelconfigurations

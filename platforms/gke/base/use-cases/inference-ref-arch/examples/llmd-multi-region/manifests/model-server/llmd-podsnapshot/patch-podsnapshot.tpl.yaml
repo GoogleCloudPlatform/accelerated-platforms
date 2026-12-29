@@ -14,18 +14,26 @@
 ---
 # Makes the llm-d model server Deployment GKE Pod snapshot ready:
 #   - runtimeClassName: gvisor and enableServiceLinks: false,
-#   - cooperative /proc/gvisor/checkpoint trigger once vLLM is healthy,
+#   - acp-mr/snapshot-group label shared with the designated snapshot-source
+#     Deployment (which is excluded from EPP routing via acp-mr/arm),
+#   - warm-up request + cooperative /proc/gvisor/checkpoint trigger before
+#     creating /tmp/pod-snapshot-ready (startupProbe gates readiness and
+#     liveness until after checkpoint/restore, so no live traffic is captured
+#     during freeze and /health liveness remains active while serving),
 #   - VLLM_HOST_IP=127.0.0.1 and removal of per-pod downward-API variables and
 #     --kv-events-config (GKE restores a container only when its command and
 #     arguments match the snapshot source pod's),
-#   - no livenessProbe (source pod is paused during checkpoint upload),
-#   - MR_POD_SNAPSHOT_MEMORY_LIMIT host memory limit for GPU checkpoint staging.
+#   - MR_POD_SNAPSHOT_MEMORY_LIMIT host memory request=limit for GPU checkpoint
+#     staging without Burstable OOM risk.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: precise-prefix-cache-routing-gpu-vllm-decode-llmd
 spec:
   template:
+    metadata:
+      labels:
+        acp-mr/snapshot-group: llmd-decode
     spec:
       enableServiceLinks: false
       runtimeClassName: gvisor
@@ -35,6 +43,7 @@ spec:
             - /bin/sh
             - -c
             - |
+              rm -f /tmp/pod-snapshot-ready
               vllm serve "$@" &
               VLLM_PID=$!
               trap 'kill -TERM "${VLLM_PID}" 2>/dev/null; wait "${VLLM_PID}"; exit $?' TERM INT
@@ -49,13 +58,23 @@ spec:
                   fi
                   sleep 2
                 done
-                echo "[podsnapshot] Model server is healthy; triggering the checkpoint at $(date -u +%H:%M:%S)."
-                if ERR="$( (echo 1 > /proc/gvisor/checkpoint) 2>&1 )"; then
-                  echo "[podsnapshot] Checkpoint complete, or restored from a snapshot, at $(date -u +%H:%M:%S)."
-                else
-                  echo "[podsnapshot] Checkpoint write returned non-zero (${ERR:-unknown}); continuing to serve."
+                echo "[podsnapshot] Sending warm-up request before checkpoint..."
+                python3 -c 'import json, urllib.request; req = urllib.request.Request("http://127.0.0.1:8000/v1/completions", data=json.dumps({"model": "${MR_SERVED_MODEL_NAME}", "prompt": "Warmup", "max_tokens": 4}).encode(), headers={"Content-Type": "application/json"}); urllib.request.urlopen(req, timeout=120).read()' || {
+                  echo "[podsnapshot] Warm-up request failed; aborting before checkpoint." >&2
+                  kill -TERM "${VLLM_PID}" 2>/dev/null
+                  wait "${VLLM_PID}"
+                  exit 1
+                }
+                echo "[podsnapshot] Triggering checkpoint at $(date -u +%H:%M:%S)."
+                if ! ERR="$( (echo 1 > /proc/gvisor/checkpoint) 2>&1 )"; then
+                  echo "[podsnapshot] Checkpoint trigger failed (${ERR:-unknown}); aborting." >&2
+                  kill -TERM "${VLLM_PID}" 2>/dev/null
+                  wait "${VLLM_PID}"
+                  exit 1
                 fi
+                echo "[podsnapshot] Checkpoint trigger returned (source resumed or pod restored) at $(date -u +%H:%M:%S)."
               fi
+              touch /tmp/pod-snapshot-ready
               wait "${VLLM_PID}"
             - vllm-podsnapshot
           env:
@@ -69,7 +88,18 @@ spec:
               $patch: delete
             - name: VLLM_HOST_IP
               value: "127.0.0.1"
-          livenessProbe: null
+          startupProbe:
+            httpGet: null
+            exec:
+              command:
+                - test
+                - -f
+                - /tmp/pod-snapshot-ready
+            periodSeconds: 2
+            timeoutSeconds: 2
+            failureThreshold: 900
           resources:
+            requests:
+              memory: "${MR_POD_SNAPSHOT_MEMORY_LIMIT}"
             limits:
               memory: "${MR_POD_SNAPSHOT_MEMORY_LIMIT}"

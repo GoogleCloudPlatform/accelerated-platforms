@@ -17,10 +17,21 @@
 # guide values) for every regional router release.
 
 router:
-  # Upstream llm-d-router-standalone v1.0.0 runs a single EPP replica (sidecar
-  # Envoy + EPP) per release so ZMQ KV-cache block events stay in one unified
-  # index per region. Mark the router pod unsafe to evict so the cluster
-  # autoscaler never consolidates the node hosting a region's active router.
+  # Run the Envoy proxy as its own horizontally scalable Deployment behind
+  # <release>-proxy:80 (replicas: 2, spread across zones) and the endpoint
+  # picker as a 2-replica StatefulSet with priorityRouting (pod 0 primary,
+  # pod 1 warm standby). This keeps a single unified KV-event index and
+  # flow-control queue per region while removing the single-pod SPOF during
+  # node upgrades and preemptions.
+  proxy:
+    mode: service
+    replicas: 2
+    failOpen: true
+    priorityRouting:
+      enabled: true
+      primaryReplicas: 1
+      standbyReplicas: 1
+
   epp:
     podAnnotations:
       cluster-autoscaler.kubernetes.io/safe-to-evict: "false"

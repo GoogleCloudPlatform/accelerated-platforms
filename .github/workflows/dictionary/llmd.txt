@@ -13,6 +13,7 @@ dset
 envoyproxy
 epp
 failedscheduling
+fcfs
 fontsize
 gaie
 gatewayclass
@@ -64,6 +65,7 @@ serviceexport
 serviceimport
 shlex
 slos
+spof
 stockouts
 subdirs
 succ

@@ -1601,8 +1601,10 @@ locals {
     "platforms/gke/base/use-cases/inference-ref-arch/terraform/cloud_storage/**",
     "platforms/gke/base/use-cases/inference-ref-arch/terraform/comfyui/**",
     "platforms/gke/base/use-cases/inference-ref-arch/terraform/initialize/**",
+    "platforms/gke/base/use-cases/inference-ref-arch/terraform/workflow_api/**",
     "platforms/gke/base/use-cases/inference-ref-arch/terraform/deploy-comfyui.sh",
     "platforms/gke/base/use-cases/inference-ref-arch/terraform/teardown-comfyui.sh",
+    "projects/workflow-api/**",
     "test/ci-cd/scripts/comfyui/**",
     local.platforms_gke_base_uc_inference_ref_arch_comfyui_scripts_cb_yaml,
   ]

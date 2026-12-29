@@ -57,8 +57,8 @@ func main() {
 		log.Println("WARNING: Neither IAP_AUDIENCE, IAP_AUDIENCE_FILE, nor GOOGLE_CLIENT_ID is set; all /api/v1 requests will fail closed with HTTP 401")
 	}
 
-	if cfg.GoogleClientID != "" && cfg.AllowedAuthDomain == "" {
-		log.Println("WARNING: GOOGLE_CLIENT_ID is set without ALLOWED_AUTH_DOMAIN; Bearer mode accepts any Google-signed ID token issued for this audience, including tokens for service accounts")
+	if cfg.GoogleClientID != "" && cfg.AllowedAuthDomain == "" && len(cfg.AllowedAuthEmails) == 0 {
+		log.Println("WARNING: GOOGLE_CLIENT_ID is set without ALLOWED_AUTH_DOMAIN or ALLOWED_AUTH_EMAILS; Bearer mode accepts any Google-signed ID token issued for this audience, including tokens for service accounts")
 	}
 
 	comfyClient, err := comfyui.NewClient(cfg.ComfyUIBaseURL)
@@ -85,6 +85,9 @@ func main() {
 	}
 	if cfg.AllowedAuthDomain != "" {
 		log.Printf("Allowed Auth Domain: %q", cfg.AllowedAuthDomain)
+	}
+	if len(cfg.AllowedAuthEmails) > 0 {
+		log.Printf("Allowed Auth Emails: %d configured", len(cfg.AllowedAuthEmails))
 	}
 	if cfg.EnableSwagger {
 		log.Printf("Swagger UI available at http://localhost%s/swagger/index.html", serverAddr)

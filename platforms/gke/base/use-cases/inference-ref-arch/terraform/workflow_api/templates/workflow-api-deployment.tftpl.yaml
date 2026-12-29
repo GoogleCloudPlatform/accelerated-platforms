@@ -60,6 +60,8 @@ spec:
               value: "${google_client_id}"
             - name: ALLOWED_AUTH_DOMAIN
               value: "${allowed_auth_domain}"
+            - name: ALLOWED_AUTH_EMAILS
+              value: "${allowed_auth_emails}"
             - name: IAP_AUDIENCE_FILE
               value: /etc/workflow-api/iap/iap_audience
           volumeMounts:

@@ -38,6 +38,12 @@ variable "workflow_api_allowed_auth_domain" {
   type        = string
 }
 
+variable "workflow_api_allowed_auth_emails" {
+  default     = []
+  description = "Optional email addresses (for example service accounts) allowed to access workflow-api, in addition to the accounts of workflow_api_allowed_auth_domain."
+  type        = list(string)
+}
+
 variable "workflow_api_artifact_repo_name" {
   default     = "workflow-api"
   description = ""

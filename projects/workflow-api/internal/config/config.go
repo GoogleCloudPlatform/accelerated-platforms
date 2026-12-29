@@ -35,6 +35,7 @@ type Config struct {
 	IAPAudience       string
 	IAPAudienceFile   string
 	AllowedAuthDomain string
+	AllowedAuthEmails []string
 	ServerPort        string
 	GinMode           string
 	EnableSwagger     bool
@@ -59,6 +60,7 @@ func Load() (*Config, error) {
 		IAPAudience:       strings.TrimSpace(getEnv("IAP_AUDIENCE", "")),
 		IAPAudienceFile:   strings.TrimSpace(getEnv("IAP_AUDIENCE_FILE", "")),
 		AllowedAuthDomain: strings.TrimSpace(getEnv("ALLOWED_AUTH_DOMAIN", "")),
+		AllowedAuthEmails: splitList(getEnv("ALLOWED_AUTH_EMAILS", "")),
 		ServerPort:        strings.TrimSpace(getEnv("SERVER_PORT", "8080")),
 		GinMode:           ginMode,
 		EnableSwagger:     enableSwagger,
@@ -95,6 +97,17 @@ func getEnv(key, fallback string) string {
 		return value
 	}
 	return fallback
+}
+
+// splitList splits a comma-separated value into its non-empty, trimmed items.
+func splitList(raw string) []string {
+	var items []string
+	for _, item := range strings.Split(raw, ",") {
+		if trimmed := strings.TrimSpace(item); trimmed != "" {
+			items = append(items, trimmed)
+		}
+	}
+	return items
 }
 
 func getEnvBool(key string, fallback bool) (bool, error) {

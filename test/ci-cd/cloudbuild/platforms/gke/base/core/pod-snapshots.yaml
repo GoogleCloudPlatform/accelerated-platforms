@@ -93,6 +93,16 @@ steps:
         set -o errexit
         set -o nounset
         set -o pipefail
+        # Don't fail the step, so that the environment is still deleted. The
+        # 'Set build status' step fails the build when the lock file exists.
+        exit_handler() {
+          if [ $$? -ne 0 ]; then
+            echo "- Verify GKE Pod Snapshots add-on and CRDs" >>/workspace/build-failed.lock
+          fi
+          exit 0
+        }
+        trap exit_handler EXIT
+
         source /workspace/platforms/gke/base/_shared_config/scripts/set_environment_variables.sh
         enabled="$(gcloud container clusters describe "$${cluster_name}" \
           --location="$${cluster_region}" \

@@ -14,7 +14,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-FROM python:3.12.16-slim
+FROM python:3.12.16-slim-bookworm
 
 RUN apt-get update && \
     apt-get -y --no-install-recommends install python3-dev gcc python3-pip git && \
@@ -26,6 +26,6 @@ RUN pip3 install --no-cache-dir -r requirements.txt
 
 COPY --from=primary logging.conf validate_fine_tuned_model.py /
 
-ENV PYTHONUNBUFFERED 1
+ENV PYTHONUNBUFFERED=1
 
-CMD python3 /validate_fine_tuned_model.py
+CMD ["python3", "/validate_fine_tuned_model.py"]

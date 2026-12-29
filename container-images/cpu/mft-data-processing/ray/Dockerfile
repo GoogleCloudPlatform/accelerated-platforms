@@ -20,9 +20,8 @@ ENV PATH=/venv/bin:${PATH}
 ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONUNBUFFERED=1
 
-RUN apt-get -y update \
-  && pip install --upgrade pip \
-  && python -m venv /venv
+RUN python -m venv /venv \
+  && pip install --no-cache-dir --upgrade pip
 
 COPY --from=primary requirements.txt /venv/requirements.txt
 

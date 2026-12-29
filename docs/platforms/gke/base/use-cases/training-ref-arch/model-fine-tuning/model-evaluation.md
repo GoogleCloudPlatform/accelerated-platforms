@@ -133,9 +133,11 @@ validate the results.
   For the meaning of the results, see
   [Accuracy Calculation](/docs/platforms/gke/base/use-cases/training-ref-arch/model-fine-tuning/README.md#accuracy-calculation).
 
-- Delete the job
+- Delete the evaluation job and the vLLM inference deployment to release the GPU
+  resources
 
   ```sh
   kubectl --namespace ${mft_kubernetes_namespace} delete \
-  --filename="${ACP_REPO_DIR}/platforms/gke/base/use-cases/training-ref-arch/kubernetes-manifests/model-fine-tuning/model-evaluation/job.yaml"
+  --filename="${ACP_REPO_DIR}/platforms/gke/base/use-cases/training-ref-arch/kubernetes-manifests/model-fine-tuning/model-evaluation/job.yaml" \
+  --filename="${ACP_REPO_DIR}/platforms/gke/base/use-cases/training-ref-arch/kubernetes-manifests/model-fine-tuning/model-evaluation/deployment-${ACCELERATOR_TYPE}.yaml"
   ```

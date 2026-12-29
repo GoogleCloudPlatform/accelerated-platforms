@@ -29,7 +29,7 @@ ENV PYTHONUNBUFFERED=1
 WORKDIR /workspace/
 
 RUN apt-get update && \
-  apt-get install -y \
+  apt-get install -y --no-install-recommends \
   git && \
   rm -rf /var/lib/apt/lists/* && \
   mkdir -p /workspace/wheels
@@ -50,18 +50,16 @@ FROM pytorch/pytorch:2.15.0-cuda13.2-cudnn9-runtime
 WORKDIR /workspace/
 
 RUN apt-get update && \
-  apt-get install -y \
+  apt-get install -y --no-install-recommends \
   git && \
   rm -rf /var/lib/apt/lists/*
-
-COPY --from=devel /workspace/wheels /workspace/wheels
-COPY --from=primary requirements.txt /workspace/
 
 # The Python environment of the base image is marked as externally managed
 # (PEP 668). The packages are installed into that environment. pip replaces the
 # torch build of the base image with the wheel of the same version from PyPI,
 # and keeps the torchvision and torchaudio builds of the base image.
-RUN pip install --break-system-packages --no-cache /workspace/wheels/*
+RUN --mount=type=bind,from=devel,source=/workspace/wheels,target=/tmp/wheels \
+  pip install --break-system-packages --no-cache-dir /tmp/wheels/*
 
 # Fail the build if the packages used for fine-tuning can't be imported, for
 # example when the torch version doesn't match the base image.

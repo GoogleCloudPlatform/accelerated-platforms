@@ -19,13 +19,14 @@
 - Change directory to the `src` directory
 
   ```
-  cd use-cases/model-fine-tuning-pipeline/data-processing/ray/src
+  cd container-images/cpu/mft-data-processing/ray/src
   ```
 
-- Copy python modules to the current directory
+- Link the `datapreprocessing` module, the container image build copies the
+  module next to the script
 
   ```
-  cp -r ${MLP_BASE_DIR}/modules/python/src/datapreprocessing .
+  ln -s ../../../../../modules/python/src/datapreprocessing datapreprocessing
   ```
 
 - Set the local `python` version
@@ -58,20 +59,27 @@
   export RAY_CLUSTER_HOST=local
   ```
 
-- Set the project for the GCS storage bucket
+- Set the project for the GCS storage buckets
 
   ```
-  gcloud config set project ${MLP_PROJECT_ID}
+  gcloud config set project "<PROJECT_ID>"
   ```
 
-- Set the GCS storage bucket name
+- Set the GCS storage bucket names
 
   ```
-  export PROCESSING_BUCKET=
+  export DATASET_BUCKET="<bucket containing the raw dataset>"
+  export OUTPUT_BUCKET="<bucket for the processed output>"
   ```
 
 - Run the `preprocessing_finetuning.py` script
 
   ```
   python preprocessing_finetuning.py
+  ```
+
+- Remove the link to the `datapreprocessing` module
+
+  ```
+  rm datapreprocessing
   ```

@@ -175,14 +175,6 @@ IAP application or resources.
 
 - Deploy the training reference implementation.
 
-  **GKE Autopilot**
-
-  ```shell
-  ${ACP_REPO_DIR}/platforms/gke/base/use-cases/training-ref-arch/terraform/deploy-ap.sh
-  ```
-
-  > The `deploy-ap.sh` script usually takes 15 to 20 minutes.
-
   **GKE Standard**
 
   ```shell
@@ -201,14 +193,6 @@ Some example patterns provided are:
 ## Clean up
 
 - Teardown the training reference implementation.
-
-  **GKE Autopilot**
-
-  ```shell
-  ${ACP_REPO_DIR}/platforms/gke/base/use-cases/training-ref-arch/terraform/teardown-ap.sh
-  ```
-
-  > The `teardown-ap.sh` script usually takes 10 to 15 minutes.
 
   **GKE Standard**
 

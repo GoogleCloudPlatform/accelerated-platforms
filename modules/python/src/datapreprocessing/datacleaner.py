@@ -14,6 +14,7 @@
 
 """Data cleaning and preprocessing routines for Ray data processing workflows."""
 
+import json
 import logging
 import os
 import re
@@ -23,7 +24,6 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from typing import List
 
-import jsonpickle
 import pandas as pd
 import ray
 from google.cloud import storage
@@ -265,7 +265,7 @@ class DataPreprocessor:
         spec_match_one = re.compile("(.*?)\\[(.*)\\](.*)")
         spec_match_two = re.compile('(.*?)=>"(.*?)"(.*?)=>"(.*?)"(.*)')
         if pd.isna(specification):
-            return jsonpickle.encode({})
+            return "{}"
 
         m = spec_match_one.match(str(specification))
         out = {}
@@ -279,7 +279,7 @@ class DataPreprocessor:
                     phrase = ""
                 else:
                     phrase += c
-        return jsonpickle.encode(out)
+        return json.dumps(out)
 
     def reformat(self, text: str) -> str:
         """Strips bracket and quote formatting characters from raw category strings.

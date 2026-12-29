@@ -5,6 +5,6 @@ pillow==13.0.0
 protobuf==7.36.2
 sentencepiece==0.2.3
 torch==2.15.0
-transformers==5.23.0
+transformers==5.25.0
 uvicorn==0.54.0
 

@@ -44,6 +44,7 @@ declare -a CORE_TERRASERVICES_APPLY=(
   "workloads/cluster_credentials"
   "workloads/auto_monitoring"
   "custom_compute_class"
+  "workloads/jobset"
   "workloads/kuberay"
   "workloads/kueue"
   "cloudbuild/initialize"

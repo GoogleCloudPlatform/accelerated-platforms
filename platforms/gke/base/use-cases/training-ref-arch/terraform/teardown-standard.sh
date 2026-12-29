@@ -73,6 +73,7 @@ if [ "${ACP_TEARDOWN_CORE_PLATFORM}" = "true" ]; then
     "cloudbuild/initialize"
     "workloads/kueue"
     "workloads/kuberay"
+    "workloads/jobset"
     "custom_compute_class"
     "workloads/auto_monitoring"
     "workloads/cluster_credentials"

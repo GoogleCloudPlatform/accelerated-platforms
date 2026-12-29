@@ -1,3 +1,5 @@
+# syntax=docker.io/docker/dockerfile:1.17.1
+
 # Copyright 2026 Google LLC
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
@@ -12,7 +14,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-FROM grafana/k6:1.7.1
+FROM grafana/k6:2.4.0
 
 USER root
 
@@ -20,8 +22,8 @@ WORKDIR /app
 # Create the /output directory and ensure k6 owns it, along with /app
 RUN mkdir -p /output && chown -R k6:k6 /app /output
 
-COPY --chown=k6:k6 scripts /app/scripts
-COPY --chmod=a+x --chown=k6:k6 entrypoint.sh /app/entrypoint.sh
+COPY --from=primary --chown=k6:k6 scripts /app/scripts
+COPY --from=primary --chmod=a+x --chown=k6:k6 entrypoint.sh /app/entrypoint.sh
 
 # Switch back to the unprivileged k6 user
 USER k6

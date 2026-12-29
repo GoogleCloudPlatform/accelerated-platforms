@@ -14,16 +14,16 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-LOCUST="/usr/local/bin/locust"
+LOCUST="locust"
 LOCUS_OPTS="-f tasks.py --host=$TARGET_HOST"
 LOCUST_MODE=${LOCUST_MODE:-standalone}
 
 export ENDPOINT=${ENDPOINT}
 export MODEL_ID=${MODEL_ID}
 
-if [[ "$LOCUST_MODE" = "master" ]]; then
+if [ "$LOCUST_MODE" = "master" ]; then
     LOCUS_OPTS="$LOCUS_OPTS --master"
-elif [[ "$LOCUST_MODE" = "worker" ]]; then
+elif [ "$LOCUST_MODE" = "worker" ]; then
     LOCUS_OPTS="$LOCUS_OPTS --worker --master-host=$LOCUST_MASTER"
 fi
 

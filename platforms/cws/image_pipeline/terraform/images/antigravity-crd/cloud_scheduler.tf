@@ -24,7 +24,7 @@ resource "google_cloud_scheduler_job" "cws_image_antigravity_crd_daily" {
   time_zone = "Etc/UTC"
 
   http_target {
-    body        = base64encode(jsonencode({ "source" : { "branchName" = "main" } }))
+    body        = base64encode(jsonencode({ "source" : { "branchName" = "main", "substitutions" = { "_NO_CACHE" = "true" } } }))
     http_method = "POST"
     uri         = "${local.cloudbuild_trigger_url_prefix}/${google_cloudbuild_trigger.cws_image_antigravity_crd.trigger_id}:run"
 

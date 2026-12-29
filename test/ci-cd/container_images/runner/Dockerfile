@@ -29,12 +29,15 @@ FROM docker:${DOCKER_VERSION} AS docker-image
 FROM registry.k8s.io/kustomize/kustomize:v${KUSTOMIZE_VERSION} AS kustomize-image
 FROM hashicorp/terraform:${TERRAFORM_VERSION} AS terraform-image
 
-FROM gcr.io/google.com/cloudsdktool/google-cloud-cli:${GCLOUD_VERSION}-alpine
+FROM gcr.io/google.com/cloudsdktool/google-cloud-cli:${GCLOUD_VERSION}-alpine AS runtime
 
 ARG KUBECTL_VALIDATE_VERSION="v0.0.4"
 
-RUN echo "Installing Alpine packages" && \
-  apk --no-cache add \
+RUN --mount=type=cache,target=/etc/apk/cache \
+  --mount=type=cache,target=/root/go/pkg/mod \
+  --mount=type=cache,target=/root/.cache/go-build \
+  echo "Installing Alpine packages" && \
+  apk add \
   coreutils \
   envsubst \
   github-cli \
@@ -50,13 +53,13 @@ RUN echo "Installing Alpine packages" && \
   echo "Installing kubectl validate" && \
   go install sigs.k8s.io/kubectl-validate@${KUBECTL_VALIDATE_VERSION}
 
-COPY --from=crane-image /usr/bin/crane /usr/bin/crane
+COPY --link --from=crane-image /usr/bin/crane /usr/bin/crane
 
-COPY --from=docker-image /usr/local/bin/docker /usr/local/bin/docker
-COPY --from=docker-image /usr/local/libexec/docker/cli-plugins/docker-buildx /usr/local/libexec/docker/cli-plugins/docker-buildx
+COPY --link --from=docker-image /usr/local/bin/docker /usr/local/bin/docker
+COPY --link --from=docker-image /usr/local/libexec/docker/cli-plugins/docker-buildx /usr/local/libexec/docker/cli-plugins/docker-buildx
 
-COPY --from=kustomize-image /app/kustomize /usr/local/bin/kustomize
+COPY --link --from=kustomize-image /app/kustomize /usr/local/bin/kustomize
 
-COPY --from=terraform-image /bin/terraform /usr/bin/terraform
+COPY --link --from=terraform-image /bin/terraform /usr/bin/terraform
 
 ENV PATH="${PATH}:/root/go/bin"

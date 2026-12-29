@@ -1,3 +1,5 @@
+# syntax=docker.io/docker/dockerfile:1.17.1
+
 # Copyright 2024 Google LLC
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
@@ -12,9 +14,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-# DEVELOPMENT DEVELOPMENT DEVELOPMENT DEVELOPMENT DEVELOPMENT DEVELOPMENT
-# DEVELOPMENT DEVELOPMENT DEVELOPMENT DEVELOPMENT DEVELOPMENT DEVELOPMENT
-# DEVELOPMENT DEVELOPMENT DEVELOPMENT DEVELOPMENT DEVELOPMENT DEVELOPMENT
 FROM pytorch/pytorch:2.5.1-cuda12.1-cudnn9-devel AS devel
 
 ENV PYTHONDONTWRITEBYTECODE=1
@@ -22,34 +21,31 @@ ENV PYTHONUNBUFFERED=1
 
 WORKDIR /workspace/
 
-RUN apt-get update && \
-    apt-get install -y \
-    git && \
-    rm -rf /var/lib/apt/lists/* && \
+RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
+    --mount=type=cache,target=/var/lib/apt,sharing=locked \
+    rm -f /etc/apt/apt.conf.d/docker-clean && \
+    apt-get update && \
+    apt-get install -y --no-install-recommends git && \
     mkdir -p /workspace/wheels
 
 COPY requirements.txt /workspace/
 
-RUN pip wheel --no-cache-dir --no-deps --wheel-dir /workspace/wheels -r /workspace/requirements.txt
+RUN --mount=type=cache,target=/root/.cache/pip \
+    pip wheel --no-deps --wheel-dir /workspace/wheels -r /workspace/requirements.txt
 
-
-
-
-
-# FINAL FINAL FINAL FINAL FINAL FINAL FINAL FINAL FINAL FINAL FINAL FINAL
-# FINAL FINAL FINAL FINAL FINAL FINAL FINAL FINAL FINAL FINAL FINAL FINAL
-# FINAL FINAL FINAL FINAL FINAL FINAL FINAL FINAL FINAL FINAL FINAL FINAL
-FROM pytorch/pytorch:2.5.1-cuda12.1-cudnn9-runtime
+FROM pytorch/pytorch:2.5.1-cuda12.1-cudnn9-runtime AS runtime
 
 WORKDIR /workspace/
 
-RUN apt-get update && \
-    apt-get install -y \
-    git && \
-    rm -rf /var/lib/apt/lists/*
+RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
+    --mount=type=cache,target=/var/lib/apt,sharing=locked \
+    rm -f /etc/apt/apt.conf.d/docker-clean && \
+    apt-get update && \
+    apt-get install -y --no-install-recommends git
 
-COPY --from=devel /workspace/wheels /workspace/wheels
 COPY requirements.txt /workspace/
-RUN pip install --no-cache /workspace/wheels/*
+
+RUN --mount=type=bind,from=devel,source=/workspace/wheels,target=/workspace/wheels \
+    pip install --no-cache-dir /workspace/wheels/*
 
 COPY fine_tune.py fsdp_config.yaml logging.conf /workspace/

@@ -12,10 +12,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-locals {
-  acp_root = "${path.module}/../../../../../../.."
-}
-
 resource "local_file" "cloudbuild_yaml" {
   content = templatefile(
     "${path.module}/templates/cloudbuild/cloudbuild.yaml.tftpl",

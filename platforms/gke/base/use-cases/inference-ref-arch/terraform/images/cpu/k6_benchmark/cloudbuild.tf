@@ -28,7 +28,7 @@ resource "terraform_data" "submit_docker_build_k6_benchmark" {
   provisioner "local-exec" {
     command     = <<-EOT
 gcloud builds submit \
---config="cloudbuild.yaml" \
+--config="container-images/cpu/k6-benchmark/cloudbuild.yaml" \
 --gcs-source-staging-dir="gs://${self.input.cloudbuild_source_bucket_name}/source" \
 --project="${self.input.cloudbuild_project_id}" \
 --quiet \
@@ -36,7 +36,7 @@ gcloud builds submit \
 --substitutions=_DESTINATION="${self.input.image_destination}"
 EOT
     interpreter = ["bash", "-c"]
-    working_dir = "${local.acp_root}/container-images/cpu/k6-benchmark"
+    working_dir = self.input.acp_root
   }
 
   triggers_replace = {

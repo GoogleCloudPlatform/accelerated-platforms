@@ -14,6 +14,8 @@ libncursesw
 libreadline
 libsqlite
 liburing
+libx
+libxtst
 libz
 malloc
 nocache

@@ -138,7 +138,7 @@ variable "ate_version" {
 }
 
 variable "custom_metrics_adapter_version" {
-  default     = "0.16.7"
+  default     = "0.16.12"
   description = "Version of Custom Metrics Adapter (https://github.com/GoogleCloudPlatform/k8s-stackdriver) to install."
   type        = string
 }
@@ -150,13 +150,13 @@ variable "inference_gateway_kubernetes_namespace" {
 }
 
 variable "inference_gateway_version" {
-  default     = "1.5.0"
+  default     = "1.6.2"
   description = "Version of Gateway API Inference Extension (https://github.com/kubernetes-sigs/gateway-api-inference-extension) to install."
   type        = string
 }
 
 variable "jobset_version" {
-  default     = "0.12.0"
+  default     = "0.13.1"
   description = "Version of JobSet (https://github.com/kubernetes-sigs/jobset/) to install."
   type        = string
 }
@@ -168,7 +168,7 @@ variable "kuberay_gmp_frontend_version" {
 }
 
 variable "kuberay_grafana_version" {
-  default     = "13.4.0"
+  default     = "13.4.1"
   description = "Version of Grafana (grafana/grafana) deployed for KubeRay monitoring dashboards."
   type        = string
 }
@@ -192,13 +192,13 @@ variable "kuberay_version" {
 }
 
 variable "kueue_version" {
-  default     = "0.17.2"
+  default     = "0.21.2"
   description = "Version of Kueue (https://github.com/kubernetes-sigs/kueue) to install."
   type        = string
 }
 
 variable "lws_version" {
-  default     = "1.0.0"
+  default     = "1.1.0"
   description = "Version of LeaderWorkerSet (LWS) (https://github.com/kubernetes-sigs/lws/) to install."
   type        = string
 }
@@ -210,7 +210,7 @@ variable "pathways_version" {
 }
 
 variable "mlflow_version" {
-  default     = "3.13.0"
+  default     = "3.19.0"
   description = "Version of MLflow (https://github.com/mlflow/mlflow) to install."
   type        = string
 }

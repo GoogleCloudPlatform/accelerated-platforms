@@ -18,19 +18,19 @@ terraform {
   required_providers {
     google = {
       source  = "hashicorp/google"
-      version = "8.8.0"
+      version = "8.12.0"
     }
     google-beta = {
       source  = "hashicorp/google-beta"
-      version = "8.8.0"
+      version = "8.12.0"
     }
     kubernetes = {
       source  = "hashicorp/kubernetes"
-      version = "2.38.0"
+      version = "3.6.0"
     }
     local = {
       source  = "hashicorp/local"
-      version = "2.5.3"
+      version = "2.9.1"
     }
   }
 

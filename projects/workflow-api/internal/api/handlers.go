@@ -210,17 +210,24 @@ func (h *APIHandler) UploadImage(c *gin.Context) {
 		return
 	}
 
-	tmpFileName := filepath.Join(os.TempDir(), fmt.Sprintf("upload_%s_%s", uuid.NewString(), safeFilename))
+	tmpDir, err := os.MkdirTemp("", fmt.Sprintf("upload_%s_*", uuid.NewString()))
+	if err != nil {
+		log.Printf("Error creating temporary upload directory: %v", err)
+		c.JSON(http.StatusInternalServerError, ErrorResponse{Error: "Failed to process uploaded file", Details: err.Error()})
+		return
+	}
+	defer func() {
+		if err := os.RemoveAll(tmpDir); err != nil {
+			log.Printf("Warning: failed to remove temporary upload directory %q: %v", tmpDir, err)
+		}
+	}()
+
+	tmpFileName := filepath.Join(tmpDir, safeFilename)
 	if err := c.SaveUploadedFile(fileHeader, tmpFileName); err != nil {
 		log.Printf("Error saving temporary upload file: %v", err)
 		c.JSON(http.StatusInternalServerError, ErrorResponse{Error: "Failed to process uploaded file", Details: err.Error()})
 		return
 	}
-	defer func() {
-		if err := os.Remove(tmpFileName); err != nil {
-			log.Printf("Warning: failed to remove temporary upload file %q: %v", tmpFileName, err)
-		}
-	}()
 
 	uploadResp, err := h.ComfyClient.UploadImage(tmpFileName, safeFilename, imageType, overwrite)
 	if err != nil {

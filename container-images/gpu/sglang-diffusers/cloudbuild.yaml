@@ -24,7 +24,7 @@ steps:
       - build
       - --build-arg=SGLANG_BASE_IMAGE=${_SGLANG_BASE_IMAGE}
       - --tag=${_DESTINATION}
-      - .
+      - container-images/gpu/sglang-diffusers
     id: "Build SGLang-Diffusers image"
     name: "mirror.gcr.io/library/docker:28.3.3-dind-alpine3.22@sha256:a56b3bdde89315ed2cc0e4906e582b5033d93bf20d9cb9510c2cdd4e7f7690b1"
     waitFor: ["-"]

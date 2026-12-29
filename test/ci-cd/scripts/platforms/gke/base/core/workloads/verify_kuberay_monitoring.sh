@@ -38,6 +38,7 @@ cleanup_and_record() {
   done
 
   if [ "${exit_code}" -ne 0 ] && [ -d /workspace ]; then
+    echo "ERROR: ${STEP_LABEL} failed with exit code ${exit_code}" >&2
     echo "- ${STEP_LABEL}" >>/workspace/build-failed.lock
     exit 0
   fi
@@ -47,7 +48,7 @@ cleanup_and_record() {
 trap cleanup_and_record EXIT
 
 KUBECONFIG_DIR="/workspace/platforms/gke/base/kubernetes/kubeconfig"
-KUBECONFIG_FILE="$(find "${KUBECONFIG_DIR}" -maxdepth 1 -type f ! -name '.*' ! -name '*.lock' -size +0c | sort | head -n 1)"
+KUBECONFIG_FILE="$(find "${KUBECONFIG_DIR}" -maxdepth 1 -type f ! -name '.*' ! -name '*.lock' -size +0c | sort | awk 'NR == 1 { print }')"
 if [ -z "${KUBECONFIG_FILE}" ]; then
   echo "ERROR: No non-empty kubeconfig file found in ${KUBECONFIG_DIR}" >&2
   ls -la "${KUBECONFIG_DIR}" >&2 || true
@@ -82,11 +83,12 @@ wait_for_url() {
 echo "Verifying GMP query frontend readiness and PromQL query..."
 wait_for_url "http://127.0.0.1:19090/-/ready"
 PROM_RESPONSE="$(curl -fsS "http://127.0.0.1:19090/api/v1/query?query=up")"
-echo "${PROM_RESPONSE}" | grep -Eq '"status":[[:space:]]*"success"'
+grep -Eq '"status":[[:space:]]*"success"' <<<"${PROM_RESPONSE}"
 
 echo "Verifying Grafana health and provisioned Ray dashboards..."
 wait_for_url "http://127.0.0.1:13000/grafana/api/health"
-curl -fsS "http://127.0.0.1:13000/grafana/api/health" | grep -Eq '"database":[[:space:]]*"ok"'
+HEALTH_RESPONSE="$(curl -fsS "http://127.0.0.1:13000/grafana/api/health")"
+grep -Eq '"database":[[:space:]]*"ok"' <<<"${HEALTH_RESPONSE}"
 for uid in \
   rayDefaultDashboard \
   rayDataDashboard \
@@ -96,7 +98,8 @@ for uid in \
   rayServeLlmDashboard \
   rayServeLlmSglangDashboard \
   rayTrainDashboard; do
-  curl -fsS "http://127.0.0.1:13000/grafana/api/dashboards/uid/${uid}" | grep -Eq "\"uid\":[[:space:]]*\"${uid}\""
+  DASHBOARD_RESPONSE="$(curl -fsS "http://127.0.0.1:13000/grafana/api/dashboards/uid/${uid}")"
+  grep -Eq "\"uid\":[[:space:]]*\"${uid}\"" <<<"${DASHBOARD_RESPONSE}"
 done
 
 echo "KubeRay GMP Prometheus & Grafana runtime verification passed."

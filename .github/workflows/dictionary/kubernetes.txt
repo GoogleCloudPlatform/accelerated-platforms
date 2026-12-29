@@ -21,6 +21,7 @@ gmsa
 gvisor
 horizontalpodautoscaler
 inferenceobjectives
+inferencepoolimports
 ingressgateway
 istiod
 jobset

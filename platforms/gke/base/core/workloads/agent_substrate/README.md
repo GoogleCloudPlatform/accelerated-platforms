@@ -25,6 +25,13 @@ explicitly.
   export TF_VAR_cluster_enable_k8s_beta_apis='["certificates.k8s.io/v1beta1/clustertrustbundles","certificates.k8s.io/v1beta1/podcertificaterequests"]'
   ```
 
+- The networking terraservice must reserve the private services access range
+  that Cloud SQL uses. Set this before applying `networking`:
+
+  ```shell
+  export TF_VAR_network_cluster_private_services_access_cloudsql_enabled="true"
+  ```
+
 - At least one bootstrap owner must be set, see
   [Bootstrap owners](#bootstrap-owners).
 
@@ -71,9 +78,22 @@ mints them by impersonating a dedicated snapshot transfer Google service account
 (`ate_transfer_service_account_name`). `atelet` has no IAM access to the
 snapshot bucket.
 
-`atelet` pulls actor images with the kubelet credential provider of the node, so
-the node service account needs read access to any private Artifact Registry
-repository that hosts actor images.
+### Actor image pulls
+
+The nodes pull the Agent Substrate images. `atelet` pulls actor images, and it
+does so as its own Workload Identity principal, not as the node service account:
+the kubelet credential provider plugin runs inside the `atelet` pod.
+
+`atelet` has no Artifact Registry access by default. List the Artifact Registry
+repositories that host your actor images in `ate_actor_image_repositories`, and
+`atelet` is granted `roles/artifactregistry.reader` on each of them. The role is
+never granted on the project. `project_id` defaults to the cluster project.
+
+```shell
+export TF_VAR_ate_actor_image_repositories='[{"location":"us-central1","repository":"my-actor-images"}]'
+```
+
+Public images and registries outside Artifact Registry need no grant.
 
 ## Known limitations
 
@@ -81,11 +101,13 @@ repository that hosts actor images.
   [`use-cases/agent-substrate-security-demo`](/platforms/gke/base/use-cases/agent-substrate-security-demo/README.md)
   both own the `ate-system` namespace and the `*.ate.dev` CRDs. Do not deploy
   both on the same cluster.
-- **Private services access.** This workload and the
-  [`lustre`](/platforms/gke/base/core/workloads/lustre) workload each manage a
-  `servicenetworking.googleapis.com` connection on the cluster VPC, and a VPC
-  has only one. Each one sets its own reserved range on that connection, so do
-  not deploy both on the same cluster.
+- **Private services access.** A VPC network has a single
+  `servicenetworking.googleapis.com` connection. It is managed by the
+  [`networking`](/platforms/gke/base/core/networking/private_services_access.tf)
+  terraservice, which adds a reserved range for each workload that enables one,
+  so this workload can share a cluster with the
+  [`lustre`](/platforms/gke/base/core/workloads/lustre/README.md) workload.
+  Destroy this workload before the `networking` terraservice.
 - **Namespaces and CRDs are kept on destroy.** They are updated in place so that
   a change does not delete live custom resources, and are therefore not removed
   when the terraservice is destroyed.

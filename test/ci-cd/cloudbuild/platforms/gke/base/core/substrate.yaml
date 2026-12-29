@@ -32,6 +32,7 @@ steps:
       - TF_VAR_ate_authz_bootstrap_owners='["system:serviceaccount:ate-system:ate-client"]'
       - TF_VAR_cluster_check_custom_compute_classes_healthy="false"
       - TF_VAR_cluster_enable_k8s_beta_apis='["certificates.k8s.io/v1beta1/clustertrustbundles","certificates.k8s.io/v1beta1/podcertificaterequests"]'
+      - TF_VAR_network_cluster_private_services_access_cloudsql_enabled="true"
       - TF_VAR_platform_default_project_id="${PROJECT_ID}-$${PROJECT_SUFFIX}"
       - TF_VAR_platform_name="ch${SHORT_SHA}"
     entrypoint: "test/ci-cd/scripts/terraservice/configure_environment.sh"

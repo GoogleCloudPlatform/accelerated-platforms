@@ -23,11 +23,3 @@ resource "google_project_service" "lustre_googleapis_com" {
   project                    = data.google_project.cluster.project_id
   service                    = "lustre.googleapis.com"
 }
-
-# Required for VPC Peering with Managed Services.
-resource "google_project_service" "servicenetworking_googleapis_com" {
-  disable_dependent_services = false
-  disable_on_destroy         = false
-  project                    = data.google_project.cluster.project_id
-  service                    = "servicenetworking.googleapis.com"
-}

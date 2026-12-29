@@ -44,7 +44,7 @@ This example is built on top of the
   - **Gemma 4 26B A4B Instruction-Tuned**:
 
     ```shell
-    export HF_MODEL_ID="google/gemma-4-26B-A4B-it"
+    export HF_MODEL_ID="google/gemma-4-26b-a4b-it"
     ```
 
   - **Gemma 4 31B Instruction-Tuned**:

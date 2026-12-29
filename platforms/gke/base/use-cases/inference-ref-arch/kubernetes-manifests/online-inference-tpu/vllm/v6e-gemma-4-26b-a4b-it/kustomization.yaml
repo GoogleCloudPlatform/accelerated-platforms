@@ -26,7 +26,7 @@ images:
     newName: vllm/vllm-tpu
     newTag: gemma4
 
-nameSuffix: -v6e-gemma-4-26b-a4b
+nameSuffix: -v6e-gemma-4-26b-a4b-it
 
 patches:
   - path: patch-vllm-args.yaml

@@ -32,3 +32,4 @@ python -m unittest discover -s test/ci-cd/scripts/platforms/gke/base/use-cases/i
 python -m unittest discover -s test/ci-cd/scripts/platforms/gke/base/use-cases/training-ref-arch
 python -m unittest discover -s platforms/gke/base/use-cases/agent-substrate-security-demo/scripts
 python -m unittest discover -s platforms/gke/base/use-cases/inference-ref-arch/examples/llmd-multi-region/bench
+python -m unittest discover -s platforms/gke/base/use-cases/inference-ref-arch/examples/llmd-tiered-torchtpu-fallback/tests

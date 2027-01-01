@@ -1,0 +1,151 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: reasoning-tier-route
+  namespace: replaced-by-kustomize
+  labels:
+    app.kubernetes.io/part-of: llmd-tiered-torchtpu-fallback
+    llm-d.ai/tier: reasoning
+spec:
+  parentRefs:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: llm-tiered-inference-gateway
+  rules:
+    # Deterministic GPU fallback override (used by router retry/circuit breaker or testing)
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /v1/chat/completions
+          headers:
+            - name: X-Model-Tier
+              value: reasoning
+            - name: X-Accelerator-Override
+              value: gpu
+        - path:
+            type: PathPrefix
+            value: /v1/completions
+          headers:
+            - name: X-Model-Tier
+              value: reasoning
+            - name: X-Accelerator-Override
+              value: gpu
+      backendRefs:
+        - group: inference.networking.k8s.io
+          kind: InferencePool
+          name: reasoning-gpu-pool
+          weight: 100
+    # Primary Reasoning Tier: 100% Cloud TPU v6e pool (failover handled by adaptive-model-router)
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /v1/chat/completions
+          headers:
+            - name: X-Model-Tier
+              value: reasoning
+        - path:
+            type: PathPrefix
+            value: /v1/chat/completions
+          headers:
+            - name: X-Model-Id
+              value: deepseek-ai/DeepSeek-V4-Pro
+        - path:
+            type: PathPrefix
+            value: /v1/completions
+          headers:
+            - name: X-Model-Tier
+              value: reasoning
+        - path:
+            type: PathPrefix
+            value: /v1/models
+          headers:
+            - name: X-Model-Tier
+              value: reasoning
+      backendRefs:
+        - group: inference.networking.k8s.io
+          kind: InferencePool
+          name: reasoning-tpu-pool
+          weight: 100
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: fast-tier-route
+  namespace: replaced-by-kustomize
+  labels:
+    app.kubernetes.io/part-of: llmd-tiered-torchtpu-fallback
+    llm-d.ai/tier: fast
+spec:
+  parentRefs:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: llm-tiered-inference-gateway
+  rules:
+    # Deterministic GPU fallback override (used by router retry/circuit breaker or testing)
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /v1/chat/completions
+          headers:
+            - name: X-Model-Tier
+              value: fast
+            - name: X-Accelerator-Override
+              value: gpu
+        - path:
+            type: PathPrefix
+            value: /v1/completions
+          headers:
+            - name: X-Model-Tier
+              value: fast
+            - name: X-Accelerator-Override
+              value: gpu
+      backendRefs:
+        - group: inference.networking.k8s.io
+          kind: InferencePool
+          name: fast-gpu-pool
+          weight: 100
+    # Primary Fast Tier: 100% Cloud TPU v6e-4 pool (failover handled by adaptive-model-router)
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /v1/chat/completions
+          headers:
+            - name: X-Model-Tier
+              value: fast
+        - path:
+            type: PathPrefix
+            value: /v1/chat/completions
+          headers:
+            - name: X-Model-Id
+              value: google/gemma-4-31b-it
+        - path:
+            type: PathPrefix
+            value: /v1/completions
+          headers:
+            - name: X-Model-Tier
+              value: fast
+        - path:
+            type: PathPrefix
+            value: /v1/models
+          headers:
+            - name: X-Model-Tier
+              value: fast
+      backendRefs:
+        - group: inference.networking.k8s.io
+          kind: InferencePool
+          name: fast-tpu-pool
+          weight: 100

@@ -1,0 +1,181 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+---
+apiVersion: inference.networking.k8s.io/v1
+kind: InferencePool
+metadata:
+  name: reasoning-tpu-pool
+  namespace: replaced-by-kustomize
+  labels:
+    app.kubernetes.io/part-of: llmd-tiered-torchtpu-fallback
+    llm-d.ai/model: reasoning
+    llm-d.ai/accelerator: tpu-v6e
+spec:
+  targetPorts:
+    - number: 8000
+  selector:
+    matchLabels:
+      llm-d.ai/model: reasoning
+      llm-d.ai/accelerator: tpu-v6e
+      llm-d.ai/lws-role: leader
+  endpointPickerRef:
+    group: ""
+    kind: Service
+    name: reasoning-tpu-epp
+    port:
+      number: 9002
+    failureMode: FailClose
+---
+apiVersion: inference.networking.k8s.io/v1
+kind: InferencePool
+metadata:
+  name: reasoning-gpu-pool
+  namespace: replaced-by-kustomize
+  labels:
+    app.kubernetes.io/part-of: llmd-tiered-torchtpu-fallback
+    llm-d.ai/model: reasoning
+    llm-d.ai/accelerator: gpu
+spec:
+  targetPorts:
+    - number: 8000
+  selector:
+    matchLabels:
+      llm-d.ai/model: reasoning
+      llm-d.ai/accelerator: gpu
+      llm-d.ai/lws-role: leader
+  endpointPickerRef:
+    group: ""
+    kind: Service
+    name: reasoning-gpu-epp
+    port:
+      number: 9002
+    failureMode: FailClose
+---
+apiVersion: inference.networking.k8s.io/v1
+kind: InferencePool
+metadata:
+  name: fast-tpu-pool
+  namespace: replaced-by-kustomize
+  labels:
+    app.kubernetes.io/part-of: llmd-tiered-torchtpu-fallback
+    llm-d.ai/model: fast
+    llm-d.ai/accelerator: tpu-v6e
+spec:
+  targetPorts:
+    - number: 8000
+  selector:
+    matchLabels:
+      llm-d.ai/model: fast
+      llm-d.ai/accelerator: tpu-v6e
+      llm-d.ai/role: decode
+  endpointPickerRef:
+    group: ""
+    kind: Service
+    name: fast-tpu-epp
+    port:
+      number: 9002
+    failureMode: FailClose
+---
+apiVersion: inference.networking.k8s.io/v1
+kind: InferencePool
+metadata:
+  name: fast-gpu-pool
+  namespace: replaced-by-kustomize
+  labels:
+    app.kubernetes.io/part-of: llmd-tiered-torchtpu-fallback
+    llm-d.ai/model: fast
+    llm-d.ai/accelerator: gpu
+spec:
+  targetPorts:
+    - number: 8000
+  selector:
+    matchLabels:
+      llm-d.ai/model: fast
+      llm-d.ai/accelerator: gpu
+      llm-d.ai/role: decode
+  endpointPickerRef:
+    group: ""
+    kind: Service
+    name: fast-gpu-epp
+    port:
+      number: 9002
+    failureMode: FailClose
+---
+apiVersion: networking.gke.io/v1
+kind: GCPBackendPolicy
+metadata:
+  name: reasoning-tpu-pool-policy
+  namespace: replaced-by-kustomize
+  labels:
+    app.kubernetes.io/part-of: llmd-tiered-torchtpu-fallback
+spec:
+  default:
+    logging:
+      enabled: true
+    timeoutSec: 3600
+  targetRef:
+    group: inference.networking.k8s.io
+    kind: InferencePool
+    name: reasoning-tpu-pool
+---
+apiVersion: networking.gke.io/v1
+kind: GCPBackendPolicy
+metadata:
+  name: reasoning-gpu-pool-policy
+  namespace: replaced-by-kustomize
+  labels:
+    app.kubernetes.io/part-of: llmd-tiered-torchtpu-fallback
+spec:
+  default:
+    logging:
+      enabled: true
+    timeoutSec: 3600
+  targetRef:
+    group: inference.networking.k8s.io
+    kind: InferencePool
+    name: reasoning-gpu-pool
+---
+apiVersion: networking.gke.io/v1
+kind: GCPBackendPolicy
+metadata:
+  name: fast-tpu-pool-policy
+  namespace: replaced-by-kustomize
+  labels:
+    app.kubernetes.io/part-of: llmd-tiered-torchtpu-fallback
+spec:
+  default:
+    logging:
+      enabled: true
+    timeoutSec: 3600
+  targetRef:
+    group: inference.networking.k8s.io
+    kind: InferencePool
+    name: fast-tpu-pool
+---
+apiVersion: networking.gke.io/v1
+kind: GCPBackendPolicy
+metadata:
+  name: fast-gpu-pool-policy
+  namespace: replaced-by-kustomize
+  labels:
+    app.kubernetes.io/part-of: llmd-tiered-torchtpu-fallback
+spec:
+  default:
+    logging:
+      enabled: true
+    timeoutSec: 3600
+  targetRef:
+    group: inference.networking.k8s.io
+    kind: InferencePool
+    name: fast-gpu-pool

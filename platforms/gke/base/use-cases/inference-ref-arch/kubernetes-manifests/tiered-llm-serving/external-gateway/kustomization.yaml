@@ -1,0 +1,72 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+---
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+replacements:
+  - source:
+      fieldPath: data.INFERENCE_KUBERNETES_NAMESPACE
+      kind: ConfigMap
+      name: tiered-deployment
+    targets:
+      - fieldPaths:
+          - metadata.namespace
+        select:
+          kind: ConfigMap
+      - fieldPaths:
+          - metadata.namespace
+        select:
+          kind: Gateway
+      - fieldPaths:
+          - metadata.namespace
+        select:
+          kind: HTTPRoute
+      - fieldPaths:
+          - metadata.namespace
+        select:
+          kind: GCPBackendPolicy
+  - source:
+      fieldPath: data.EXTERNAL_GATEWAY_ADDRESS_NAME
+      kind: ConfigMap
+      name: tiered-deployment
+    targets:
+      - fieldPaths:
+          - spec.addresses.0.value
+        select:
+          kind: Gateway
+  - source:
+      fieldPath: data.EXTERNAL_GATEWAY_SSL_CERT_NAME
+      kind: ConfigMap
+      name: tiered-deployment
+    targets:
+      - fieldPaths:
+          - spec.listeners.0.tls.options.[networking.gke.io/pre-shared-certs]
+        select:
+          kind: Gateway
+  - source:
+      fieldPath: data.EXTERNAL_GATEWAY_HOSTNAME
+      kind: ConfigMap
+      name: tiered-deployment
+    targets:
+      - fieldPaths:
+          - spec.hostnames.0
+        select:
+          kind: HTTPRoute
+
+resources:
+  - ../base
+  - gateway.yaml
+  - httproute.yaml
+  - gcp-backend-policy-iap.yaml

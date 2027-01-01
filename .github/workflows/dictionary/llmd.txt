@@ -1,8 +1,11 @@
 autoscalingmetrics
+chromedp
 chunklist
+cmpl
 conds
 cvc
 datagen
+datalayer
 disagg
 disaggregatedset
 disaggregatedsets
@@ -26,9 +29,12 @@ gproxy
 healthcheckpolicy
 hftoken
 hmsuµn
+httproutes
 ignorecase
 inferencepool
+inferencepools
 isnan
+kimi
 leaderworkerset
 leaderworkersets
 lineterminator
@@ -39,9 +45,12 @@ lognormal
 lws
 lwt
 mcsd
+mistralai
+mktemp
 mmss
 modelserver
 modelservice
+moonshotai
 mreuw
 mrusc
 multiclusteringress
@@ -58,6 +67,7 @@ postcondition
 ppcr
 rdma
 reportgen
+restrictor
 rproxy
 rstrip
 serviceexport

@@ -1,0 +1,15 @@
+{
+  "openai_base_url": "http://adaptive-model-router.${INFERENCE_KUBERNETES_NAMESPACE}.svc.cluster.local:8080/v1",
+  "inference_gateway_url": "http://${INTERNAL_GATEWAY_IP}/v1",
+  "headless_chrome_cdp_url": "http://127.0.0.1:9222",
+  "mcpServers": {
+    "gke": {
+      "transport": "stdio",
+      "description": "Placeholder GKE cluster inspection MCP client entry"
+    },
+    "google-developer-knowledge": {
+      "transport": "stdio",
+      "description": "Placeholder Google Cloud Developer Docs MCP client entry"
+    }
+  }
+}

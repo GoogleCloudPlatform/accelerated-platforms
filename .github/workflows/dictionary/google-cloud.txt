@@ -50,6 +50,7 @@ gkeconnect
 gkee
 gkegw
 gkehub
+gkenode
 gkerecommender
 googleapi
 googlecloud

@@ -30,5 +30,7 @@ spec:
   storageConfigName: agent-substrate-pod-snapshots
   triggerConfig:
     type: workload
-    postCheckpoint: resume
+    # Stop after checkpoint so the pod cannot mutate the ReadWriteOnce PVC
+    # (antigravity-git-worktree) and cause restore inconsistencies.
+    postCheckpoint: stop
   snapshotScope: whole-pod

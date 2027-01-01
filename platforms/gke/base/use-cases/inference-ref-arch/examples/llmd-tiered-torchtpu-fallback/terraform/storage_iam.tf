@@ -41,6 +41,10 @@ resource "google_storage_bucket" "vllm_snapshots" {
   project                     = data.google_project.cluster.project_id
   uniform_bucket_level_access = true
 
+  hierarchical_namespace {
+    enabled = true
+  }
+
   soft_delete_policy {
     retention_duration_seconds = 0
   }
@@ -52,6 +56,10 @@ resource "google_storage_bucket" "agent_snapshots" {
   name                        = local.agent_snapshots_bucket_name
   project                     = data.google_project.cluster.project_id
   uniform_bucket_level_access = true
+
+  hierarchical_namespace {
+    enabled = true
+  }
 
   soft_delete_policy {
     retention_duration_seconds = 0
@@ -89,17 +97,27 @@ resource "google_secret_manager_secret_iam_member" "llm_serving_hf_token" {
   secret_id = local.huggingface_hub_access_token_read_secret_manager_secret_name
 }
 
+# GKE Pod snapshot controller runs as the GKE service agent and requires
+# roles/storage.objectUser to manage and delete snapshots in the bucket.
 resource "google_storage_bucket_iam_member" "gke_agent_vllm_snapshots" {
   bucket = google_storage_bucket.vllm_snapshots.name
   member = "serviceAccount:service-${data.google_project.cluster.number}@container-engine-robot.iam.gserviceaccount.com"
-  role   = "roles/storage.objectAdmin"
+  role   = "roles/storage.objectUser"
 }
 
-# Agent Substrate PodSnapshotStorageConfig uses tokenSource: federatedP4SA, so
-# the GKE service agent handles snapshot storage operations without granting
-# bucket IAM to any workload KSA in var.agent_substrate_namespace.
+# Agent Substrate PodSnapshotStorageConfig uses tokenSource: federatedP4SA:
+# the GKE node service agent (gcp-sa-gkenode) requires roles/storage.admin to
+# mint path-restricted downscoped tokens, and the GKE service agent
+# (container-engine-robot) requires roles/storage.objectUser for controller
+# snapshot cleanup, with no bucket IAM granted to any workload KSA.
+resource "google_storage_bucket_iam_member" "gke_node_agent_snapshots" {
+  bucket = google_storage_bucket.agent_snapshots.name
+  member = "serviceAccount:service-${data.google_project.cluster.number}@gcp-sa-gkenode.iam.gserviceaccount.com"
+  role   = "roles/storage.admin"
+}
+
 resource "google_storage_bucket_iam_member" "gke_agent_agent_snapshots" {
   bucket = google_storage_bucket.agent_snapshots.name
   member = "serviceAccount:service-${data.google_project.cluster.number}@container-engine-robot.iam.gserviceaccount.com"
-  role   = "roles/storage.objectAdmin"
+  role   = "roles/storage.objectUser"
 }
